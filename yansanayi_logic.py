@@ -836,6 +836,12 @@ _BEDINGUNG_ZELLE = re.compile(
 _XLOOKUP_STAMMDATEN = re.compile(
     r"(_xlfn\.XLOOKUP\(1,)((?:\([^()]*\)\*)*\([^()]*\)),(Stammdaten!\$([A-Z]{1,3})\$\d+:\$\4\$\d+)")
 _KLT_VALUE = re.compile(r"VLOOKUP\(VALUE\((\$[NR]\d+)\),")
+# XLOOKUP auf Stammdaten per Lagerort (C) + Norm-Nr (G) - Ersatz per Warenempfaenger (D) + Norm-Nr,
+# wenn der Lagerort anders geschrieben ist als in den Stammdaten (z. B. "AB1-270X" statt "AB1")
+_XLOOKUP_PER_ORT = re.compile(
+    r'_xlfn\.XLOOKUP\(1,\(Stammdaten!\$C\$2:\$C\$(\d+)&""=\$?C\$?(\d+)&""\)\*'
+    r'(\(Stammdaten!\$G\$2:\$G\$\d+&""=\$?G\$?\d+&""\)(?:\*\([^()]*\))*),(Stammdaten!\$[A-Z]{1,3}\$2:\$[A-Z]{1,3}\$\d+)\)'
+    r'(?!,_xlfn\.XLOOKUP\(1,\(Stammdaten!\$D\$2)')
 # Spalten, die zuerst kundenbezogen in den Stammdaten (Lagerort + Norm-Nr)
 # suchen - Spalte im Planungsblatt = Spalte in "Stammdaten" (Werk,
 # Abladestelle, Lagerort SAP, Teile-Nr, Gewicht, Fuellmenge). Wert: (Spalte,
@@ -871,6 +877,9 @@ def verbessere_formel(text: str, spalte: str, zeile: int, bis: int) -> tuple[str
     - "leer": XLOOKUP auf Stammdaten ueberspringt Zeilen, in denen das
       gesuchte Feld leer ist (sonst 0 -> #DIV/0! bei Palettenanzahl/Hoehe).
     - "klt": KLT Gewicht auch fuer Text-KLT ("SCH").
+    - "empf": findet die Stammdaten-Suche per Lagerort nichts (anders
+      geschrieben, z. B. "AB1-270X" statt "AB1"), dann per Warenempfaenger
+      (Spalte D) + Norm-Nr - nicht in Spalte D selbst (die liefert D).
     Rueckgabe: (neue Formel, Arten der Aenderungen). Mehrfach anwendbar."""
     gleich = text.startswith("=")
     f = text[1:] if gleich else text
@@ -905,6 +914,13 @@ def verbessere_formel(text: str, spalte: str, zeile: int, bis: int) -> tuple[str
         filt = f'({m.group(3)}<>"")'
         return m.group(0) if filt in m.group(2) else f"{m.group(1)}{m.group(2)}*{filt},{m.group(3)}"
     schritt("leer", _XLOOKUP_STAMMDATEN.sub(gefuellt, f))
+
+    def per_empf(m):
+        bis, r, rest, rueck = m.group(1), m.group(2), m.group(3), m.group(4)
+        ersatz = f'_xlfn.XLOOKUP(1,(Stammdaten!$D$2:$D${bis}&""=$D{r}&"")*{rest},{rueck})'
+        return f"IFERROR({m.group(0)},{ersatz})"
+    if spalte != "D":
+        schritt("empf", _XLOOKUP_PER_ORT.sub(per_empf, f))
     f = _stammdaten_bereiche_angleichen(f, bis)
     return ("=" if gleich else "") + f, arten
 
@@ -918,6 +934,8 @@ def formel_korrekturen(arten: Counter) -> list[str]:
                  "Teile-Nr.), erst dann aus „Werke“/„Maliteslimalan“/„Almanca Hilfsdaten“",
         "leer": "Leere Felder in den Stammdaten werden übersprungen statt als 0 gelesen (kein #DIV/0! mehr)",
         "klt": "KLT Gewicht (Spalte S) rechnet auch für KLT-Art „SCH“",
+        "empf": "Ist der Lagerort anders geschrieben als in den Stammdaten (z. B. „AB1-270X“ statt „AB1“), "
+                "suchen Teile-Nr., Füllmenge, Palette, KLT usw. über Warenempfänger + Norm-Nr.",
     }
     return [f"{text} ({_stk(arten[art])} Formeln)" for art, text in texte.items() if arten.get(art)]
 

@@ -191,7 +191,11 @@ wie das Dashboard Dispo, ändert sie aber nicht. Wichtig:
   Zugänge nie committen – auch nicht in Tests oder Beispielen.
 - Formeln der Planungsblätter: `ys.verbessere_formel` (Vorlage per lxml und erzeugte Planungsdatei per
   openpyxl) – Zahl/Text egal, A/B/D/F/H/J zuerst Stammdaten (Lagerort + Norm-Nr), leere Stammdaten-Felder
-  überspringen. Mit Bereichen rechnende Formeln müssen Array-Formeln sein (`braucht_array`). Formeln nur mit
+  überspringen, Ersatz per Warenempfänger (D) + Norm-Nr, wenn der Lagerort anders geschrieben ist (nie in
+  Spalte D selbst). Mit Bereichen rechnende Formeln müssen Array-Formeln sein (`braucht_array`).
+  `schliesse_formel_luecken` ergänzt einzelne fehlende Formeln einer Spalte (geteilte Formeln zählen mit).
+- KLT/Karton nur übertragen, wenn eindeutig (`leite_ab` → `eindeutig`): manche Kunden nutzen je
+  Artikel beides. Formeln nur mit
   `tests/excel_auswerter.py` prüfen – die App schreibt A–J als Werte und verdeckt Formelfehler, LibreOffice
   24.2 kennt XLOOKUP/LET nicht.
 - Bekannte Schwäche des VW-Loaders (nicht geändert): `loaders.lade_bedarf` liest Abladestelle/

@@ -639,7 +639,8 @@ def _baue_formel_vorlage(pfad: Path) -> Path:
     for zeile in (["Abladestelle", "Firmenname", "Werk"], ["33", "KUNDE Z CV", "WZ1"], ["AB01", "KUNDE A GMBH", "WERK-1"]):
         werke.append(zeile)                                            # "33" als Text wie in der echten Vorlage
     mali = wb.create_sheet("Maliteslimalan")
-    for zeile in (["Teslimat yeri", "Malı teslim alan"], ["33", "8000000033"], ["AB01", "8000000001"]):
+    for zeile in (["Teslimat yeri", "Malı teslim alan"], ["33", "8000000033"], ["AB01", "8000000001"],
+                  ["33-ALT", "8000000033"]):            # andere Schreibweise desselben Lagerorts
         mali.append(zeile)
     wb.create_sheet("Bestellnr.").append(["Teslimat yeri", "Malı teslim alan"])
     hd = wb.create_sheet("Almanca Hilfsdaten")
@@ -732,15 +733,18 @@ def test_verbessere_formel_wiederholbar_und_gleiche_bereiche():
     f = ('=IF(OR($K5="",$G5="",$C5=""),"",IFERROR(_xlfn.XLOOKUP(1,(Stammdaten!$C$2:$C$1733=$C5)*'
          '(Stammdaten!$G$2:$G$2632=$G5),Stammdaten!$N$2:$N$1733),"PRÜFEN"))')
     neu, arten = ys.verbessere_formel(f, "N", 5, 100)
-    assert arten == {"typ", "leer"}
-    assert neu.count("$2632") == 4 and "$1733" not in neu              # gleich grosse Bereiche fuer XLOOKUP
+    assert arten == {"typ", "leer", "empf"}
+    assert neu.count("$2632") == 8 and "$1733" not in neu              # gleich grosse Bereiche fuer XLOOKUP
     assert '(Stammdaten!$N$2:$N$2632<>"")' in neu and '(Stammdaten!$C$2:$C$2632&""=$C5&"")' in neu
+    assert '(Stammdaten!$D$2:$D$2632&""=$D5&"")' in neu                # Ersatz per Warenempfaenger
     assert ys.verbessere_formel(neu, "N", 5, 100) == (neu, set())
     a = '=IF($C7="","",IFERROR(VLOOKUP($C7,Werke!$A:$C,3,FALSE),"PRÜFEN"))'
     neu_a, arten_a = ys.verbessere_formel(a, "A", 7, 500)
-    assert arten_a == {"typ", "stamm"} and ys.braucht_array("A", neu_a)
+    assert arten_a == {"typ", "stamm", "empf"} and ys.braucht_array("A", neu_a)
     assert ys.verbessere_formel(neu_a, "A", 7, 500)[0] == neu_a
     assert not ys.braucht_array("K", '=IF(OR($I5="",$J5=""),"",$I5/$J5)')
+    d = '=IF($C7="","",IFERROR(VLOOKUP($C7,Maliteslimalan!$A:$B,2,FALSE),"PRÜFEN"))'
+    assert "Stammdaten!$D$2:$D$500&" not in ys.verbessere_formel(d, "D", 7, 500)[0]   # D sucht nicht per D
 
 
 def test_teile_nr_von_anderem_werk_desselben_kunden(tmp_path, vorlage):
@@ -853,3 +857,49 @@ def test_kundenblatt_verpackung_in_der_ableitung(tmp_path, vorlage, alte_planung
     assert "Kundenblatt (Artikel)" in artikel["Quelle"]
     beobachtet = _zeile(abl, 8000000090, K1)              # eigene Beobachtung (alte Planung) gewinnt
     assert (beobachtet["Paletten"], beobachtet["Anzahl "]) == ("EUROP", 48)
+
+
+def test_lagerort_anders_geschrieben_findet_ueber_warenempfaenger(tmp_path):
+    """SAP schreibt den Lagerort anders als die Stammdaten (z. B. "AB1-270X" statt
+    "AB1"): Teile-Nr, Füllmenge, Palette, KLT kommen über Warenempfänger + Norm-Nr."""
+    neu = tmp_path / "neu.xlsx"
+    neu.write_bytes(sd.schreibe_vorlage(_baue_formel_vorlage(tmp_path / "alt.xlsx"), _formel_ableitung()).datei)
+    m = xl.Mappe(neu)
+    for blatt in ("Almanca", "DHL UPS"):
+        m.leere_eingaben()
+        w = _eintragen(m, blatt, {5: ("33-ALT", NX, 10000)})[5]
+        assert ys._artikelnr(w["D"]) == 8000000033, blatt
+        assert (w["F"], w["J"], w["N"], w["R"]) == ("TZ-1", 200, "EUROP", "003147"), blatt
+
+
+def test_fehlende_formel_in_einer_zeile_wird_ergaenzt(tmp_path):
+    alt = _baue_formel_vorlage(tmp_path / "alt.xlsx")
+    wb = openpyxl.load_workbook(alt)
+    wb["Almanca"]["N6"] = None                          # wie in der echten Vorlage: Zeile 6 ohne Paletten-Formel
+    wb.save(alt)
+    erg = sd.schreibe_vorlage(alt, _formel_ableitung())
+    assert any("fehlende Formel" in k for k in erg.korrekturen)
+    neu = tmp_path / "neu.xlsx"
+    neu.write_bytes(erg.datei)
+    n6 = openpyxl.load_workbook(neu)["Almanca"]["N6"].value
+    assert isinstance(n6, ArrayFormula) and "$K6" in n6.text and "$K5" not in n6.text
+    m = xl.Mappe(neu)
+    assert _eintragen(m, "Almanca", {6: (33, NX, 10000)})[6]["N"] == "EUROP"
+
+
+def test_klt_oder_karton_nur_wenn_eindeutig(tmp_path, vorlage):
+    """Nutzt ein Kunde mit derselben Palette KLT und Karton (je Artikel), wird
+    KLT/Karton nicht auf andere Artikel übertragen - bei nur einer Art schon."""
+    S6, K3 = 999100076, 999100093
+    plan = _alte_planung(tmp_path / "W49_Planung_01.12_Test.xlsx", [
+        [("AB7", 8000000070, "T-71", S1, 0.02, "1800", 60, 30, "", "europ/2", 10, 1, "sch", 0.4),
+         ("Kunde S", None, "T-74", S4, 0.01, "4000", 500, 8, "", "europ/2", 10, 1, 3147, 0.57),
+         (None, None, "T-76", S6, 0.01, "500", 100, 5, "", "europ/2", 10, 1, "", None)],
+        [("Kunde K", 8000000090, "K-1", K1, 0.04, "8448", 176, 48, "", "europ", 25, 1, 3147, 0.57),
+         (None, 8000000090, "K-3", K3, 0.04, "1000", 100, 10, "", "europ", 25, 1, "", None)],
+    ], plants=[("AB7", 8000000070)])
+    abl = sd.leite_ab([sd.lese_alte_planung(plan)], None, vorlage)
+    gemischt = _zeile(abl, "AB7", S6)
+    assert gemischt["Paletten"] == "EUROP/2" and gemischt["KLT Art"] == ""     # offen statt geraten
+    eindeutig = _zeile(abl, "Kunde K", K3)
+    assert eindeutig["KLT Art"] == "003147" and "KLT Art: gleicher Kunde" in eindeutig["Quelle"]

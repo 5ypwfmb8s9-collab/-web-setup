@@ -281,6 +281,9 @@ vorhandenen Zeilen nur leere Felder – vorhandene Werte bleiben):
 - Jeder Lagerort der Stammdaten bekommt eine Zeile in „Werke“ und
   „Maliteslimalan“ (dazu die Abladestellen-Codes aus den Planungen und der
   Tabelle „Plant → Cari“); nur Fehlendes wird ergänzt.
+- **KLT oder Karton** wird nur von anderen Artikeln/Kunden übernommen, wenn
+  dort immer dasselbe verladen wurde – nutzt ein Kunde je Artikel beides, bleibt es
+  offen („PRÜFEN“) statt geraten.
 - **Kundenblatt** (Blatt „Kunden-Info“, siehe unten): Palette, KLT-Art und max.
   Kisten je Palette des Kunden gelten für Kombinationen ohne eigene
   Beobachtung – vor Schlüssen aus anderen Artikeln oder Kunden; eine
@@ -294,7 +297,10 @@ steht „33“ als Text); Werk, Abladestelle, Lagerort SAP, Teile-Nr., Gewicht u
 Füllmenge zuerst aus den Stammdaten für genau diesen Lagerort + Norm-Nr. (eine
 Norm-Nr. bei zwei Kunden hat zwei Teile-Nr. – „Almanca Hilfsdaten“ sucht nur
 je Norm-Nr. und zeigt dann „PRÜFEN“), danach wie bisher; leere
-Stammdaten-Felder werden übersprungen statt als 0 gelesen. Dieselben
+Stammdaten-Felder werden übersprungen statt als 0 gelesen. Ist der Lagerort
+anders geschrieben als in den Stammdaten (z. B. „AB1-270X“ statt „AB1“),
+suchen die Formeln über Warenempfänger + Norm-Nr. Fehlt in einer Zeile eine
+Formel, die sonst in jeder Zeile steht (z. B. Paletten), wird sie ergänzt. Dieselben
 Korrekturen bekommt jede von der App erzeugte Planungsdatei
 (`ys.verbessere_formel`). `tests/excel_auswerter.py` rechnet die Formeln in den
 Tests nach (XLOOKUP/LET/FILTER/UNIQUE, Tabellen, Zahl-/Text-Regeln wie Excel).

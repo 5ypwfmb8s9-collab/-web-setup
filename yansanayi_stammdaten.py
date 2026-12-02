@@ -36,8 +36,11 @@ Regeln je Warenempfaenger + Norm-Nr
   Norm-Nr) zaehlt hier nicht. Verlaedt die alte Planung eine andere Menge je
   Kiste als SAP-Kutu, steht das in den Widerspruechen.
 - Palettenart / KLT-Art: neueste Beobachtung fuer genau diese Kombination;
+  sonst das Kundenblatt (Blatt "Kunden-Info", Artikel-Regel vor Kundenzeile);
   sonst, was dieser Kunde zuletzt mit derselben KLT-Art genommen hat; sonst
   derselbe Artikel bei anderen Kunden. "-" (keine eigene Palette) zaehlt nicht.
+  KLT oder Karton wird nur uebertragen, wenn dort immer dasselbe genommen
+  wurde - nutzt ein Kunde beides (z. B. je Artikel), bleibt es offen.
 - Max. Kisten je Palette (Spalte M "Anzahl"): beobachtete volle Paletten
   (Palettenanzahl >= 2 -> Kisten/Paletten) haben Vorrang. KLT 003147: sonst
   der Kundenwert fuer volle Paletten, sonst Standard (EUROP 64 = 16 je Lage x 4,
@@ -363,6 +366,12 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
         spitze = max(anzahl.values())
         return next(w for w in reversed(werte) if anzahl[w] == spitze)
 
+    def eindeutig(df, spalte):
+        """Einziger beobachteter Wert, sonst None - KLT oder Karton haengt oft vom
+        Artikel ab (manche Kunden: im selben Werk beides), dann nicht raten."""
+        werte = {w for w in df[spalte] if w and w != "-"} if spalte in df and not df.empty else set()
+        return next(iter(werte)) if len(werte) == 1 else None
+
     # Kunden-/Artikelwerte fuer Kombinationen ohne eigene Beobachtung
     def kundenwert(gruppe, klt=None, palette=None):
         """(neueste Palettenart, groesste beobachtete Kisten je volle Palette)
@@ -472,14 +481,15 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
             q["Paletten"] = "gleicher Kunde" if palette is not None else ""
         if klt is None and palette is not None and not plan.empty:
             k = plan[(plan["Gruppe"] == gruppe) & (plan["Palette"] == palette)]
-            klt = haeufigste(k, "KLT") if not k.empty else None
+            klt = eindeutig(k, "KLT")          # nur, wenn der Kunde mit dieser Palette immer dasselbe nimmt
             q["KLT Art"] = "gleicher Kunde" if klt else ""
         if (palette is None or klt is None) and not plan.empty:
             a = plan[(plan["Norm-Nr"] == norm) & plan["Palette"].notna()]
             if palette is None and not a.empty:
                 palette, q["Paletten"] = haeufigste(a, "Palette"), "gleicher Artikel (anderer Kunde)"
             if klt is None and not a.empty:
-                klt, q["KLT Art"] = haeufigste(a, "KLT"), "gleicher Artikel (anderer Kunde)"
+                klt = eindeutig(a, "KLT")
+                q["KLT Art"] = "gleicher Artikel (anderer Kunde)" if klt else q["KLT Art"]
         if not eigene.empty and eigene["Palette"].nunique() > 1:
             widersprueche.append({"Warenempfänger": empf, "Norm-Nr": norm, "Feld": "Paletten",
                                   "SAP": "", "Planung": " / ".join(map(str, eigene["Palette"].unique())),
@@ -693,6 +703,10 @@ class _Blatt:
     def formeln(self):
         return self.baum.iter(f"{{{NS}}}f")
 
+    def zelle_element(self, r: int, spalte: str):
+        z = self.zeilen.get(r)
+        return z.find(f"m:c[@r='{spalte}{r}']", NSMAP) if z is not None else None
+
     def formel_text(self, r: int, spalte: str) -> str:
         z = self.zeilen.get(r)
         c = z.find(f"m:c[@r='{spalte}{r}']", NSMAP) if z is not None else None
@@ -759,6 +773,61 @@ def _formel_zelle(ref: str, formel: str, stil: str | None, dynamisch: bool) -> e
     f = etree.SubElement(c, f"{{{NS}}}f", t="array", ref=ref)
     f.text = formel
     return c
+
+
+def _formel_fuer_zeile(text: str, von: int, nach: int) -> str:
+    """Formel einer Planungszeile fuer eine andere Zeile (Bezuege auf die eigene Zeile, z. B. $C5 -> $C6)."""
+    return re.sub(r"(?<![A-Za-z0-9_.$])(\$?[A-Z]{1,3})%d(?!\d)" % von, lambda m: f"{m.group(1)}{nach}", text)
+
+
+def schliesse_formel_luecken(b: "_Blatt") -> int:
+    """Fehlt in einer Planungszeile die Formel einer Spalte, die sonst in jeder
+    Zeile steht (z. B. Paletten in Zeile 6), wird sie aus der Zeile darueber
+    uebernommen. Rueckgabe: Anzahl ergaenzter Formeln."""
+    zeilen = [r for r in sorted(b.zeilen) if r >= ys.ERSTE_DATENZEILE and b.formel_text(r, "A")]
+    if len(zeilen) < 3:
+        return 0
+    def hat_formel(r, spalte):       # auch geteilte Formeln (t="shared" ohne eigenen Text)
+        c = b.zelle_element(r, spalte)
+        return c is not None and c.find("m:f", NSMAP) is not None
+
+    spalten = {}
+    for r in zeilen:
+        for c in b.zeilen[r].findall("m:c", NSMAP):
+            if c.find("m:f", NSMAP) is not None:
+                spalten[_spalte(c.get("r"))] = spalten.get(_spalte(c.get("r")), 0) + 1
+    neu = 0
+    for spalte, anzahl in spalten.items():
+        fehlend = len(zeilen) - anzahl          # Formelspalte: fehlt nur in wenigen Zeilen
+        if fehlend == 0 or fehlend > max(2, len(zeilen) // 10):
+            continue
+        def eigene(z):                 # Vorbild: eigene Formel (nicht geteilt)
+            c = b.zelle_element(z, spalte)
+            f = c.find("m:f", NSMAP) if c is not None else None
+            return f is not None and f.get("t") != "shared" and bool(f.text)
+
+        for i, r in enumerate(zeilen):
+            if hat_formel(r, spalte):
+                continue
+            vorbild = next((z for z in reversed(zeilen[:i]) if eigene(z)), None) or \
+                next((z for z in zeilen[i + 1:] if eigene(z)), None)
+            if vorbild is None:
+                continue
+            alt = b.zelle_element(vorbild, spalte)
+            kopie = etree.fromstring(etree.tostring(alt))
+            for v in kopie.findall("m:v", NSMAP):
+                kopie.remove(v)
+            f = kopie.find("m:f", NSMAP)
+            f.text = _formel_fuer_zeile(f.text, vorbild, r)
+            if f.get("ref"):
+                f.set("ref", f"{spalte}{r}")
+
+            def bauen(ref, _stil, k=kopie):
+                k.set("r", ref)
+                return k
+            b.setze_element(r, spalte, bauen, None, ueberschreiben=True)
+            neu += 1
+    return neu
 
 
 def kunden_formel(zeile: int, spalten: tuple) -> str:
@@ -1002,6 +1071,12 @@ def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = No
         if neu_formeln:
             korrekturen.append(f"Spalten AG/AH (Avis / Abholung, Kunden-Hinweise) zeigen je Zeile die Kunden-Info "
                                f"zum Warenempfänger ({ys._stk(neu_formeln)} Formeln)")
+
+    # Formel-Luecken in den Planungsblaettern schliessen (z. B. Paletten in einer Zeile ohne Formel)
+    luecken = sum(schliesse_formel_luecken(blatt(n)) for n in ys.PLANUNGSBLAETTER if n in pfade)
+    if luecken:
+        korrekturen.append(f"{luecken} fehlende Formel(n) in den Planungsblättern ergänzt "
+                           "(aus der Zeile darüber, z. B. Paletten)")
 
     # Formeln: Bereiche, Zahl/Text, Stammdaten zuerst, leere Felder, KLT "SCH"
     # (ys.verbessere_formel), Staplerfahrer-Spalte
