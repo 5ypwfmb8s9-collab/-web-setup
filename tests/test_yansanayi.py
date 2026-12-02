@@ -331,13 +331,22 @@ def test_kisten_grenze_einstellbar(daten, vorlage):
 
 # --- Vorlage reparieren / pruefen ---------------------------------------------------------
 
+def _ftext(wert):
+    return wert.text if isinstance(wert, ArrayFormula) else wert
+
+
 def test_vorlage_wird_in_der_planungsdatei_repariert(daten, vorlage):
     erg, wb = _plane(daten, vorlage)
     a6 = wb["Almanca"]["A6"].value
-    assert "Werke!$A:$C" in a6 and "$C$3" not in a6
-    assert "'Almanca Hilfsdaten'!$A:$B" in wb["DHL UPS"]["F6"].value
+    assert isinstance(a6, ArrayFormula)                     # sucht zuerst in den Stammdaten (Bereiche)
+    assert "Werke!$A:$C" in a6.text and "$C$3" not in a6.text
+    assert 'VLOOKUP($C6&"",Werke!$A:$C,3,FALSE)' in a6.text and "VLOOKUP(--$C6,Werke" in a6.text   # Zahl oder Text
+    f6 = wb["DHL UPS"]["F6"].value
+    assert isinstance(f6, ArrayFormula) and "'Almanca Hilfsdaten'!$A:$B" in f6.text
+    assert f6.text.index("Stammdaten!$F$2") < f6.text.index("Almanca Hilfsdaten")   # kundenbezogen zuerst
     n6 = wb["Almanca"]["N6"].value.text
     assert "Stammdaten!$N$2:$N$4," not in n6 and "Stammdaten!$N$2:$N$507," in n6   # letzte Zeile 7 + 500
+    assert '(Stammdaten!$C$2:$C$507&""=$C6&"")' in n6
     assert 'MATCH("Teile Nummer ",' in wb["Planung für Staplerfahrer"]["C5"].value
     assert wb["DHL UPS"]["F4"].value == "Teile Nummer "
     assert wb["Rückstände"]["A1"].value == "TÄGLICHE PLANUNGSÜBERSICHT YAN SANAYI"
@@ -491,22 +500,28 @@ def test_palette_klt_und_kisten_je_palette(ableitung):
     assert _zeile(ableitung, "AB7", S1)["Werk"] == "Kunde S"
 
 
-def test_kundenwert_volle_paletten_und_fuellmenge_aus_planung(ableitung):
+def test_kundenwert_volle_paletten_und_fuellmenge_aus_sap(ableitung):
     k1 = _zeile(ableitung, 8000000090, K1)                # SAP ohne Abladestelle -> Warenempfaenger als Lagerort
     assert (k1["Paletten"], k1["KLT Art"], k1["Anzahl "]) == ("EUROP", "003147", 48)   # Kunde laedt 48 statt 64
-    assert k1["Füllmenge"] == 176 and k1["VW NR."] == "K-1"                              # Planung vor SAP (88)
+    assert k1["Füllmenge"] == 88 and k1["VW NR."] == "K-1" and k1["Artikel"] == 0.044   # SAP Kutu / Net ağırlık
     w = ableitung.widersprueche
-    assert ((w["Norm-Nr"] == K1) & (w["Feld"] == "Füllmenge") & (w["SAP"] == 88)).any()
+    assert ((w["Norm-Nr"] == K1) & (w["Feld"] == "Füllmenge") & (w["SAP"] == 88) & (w["Planung"] == 176)
+            & (w["verwendet"] == "SAP (Kutu)")).any()
     assert ((w["Norm-Nr"] == S2) & (w["Feld"] == "Paletten")).any()                      # EUROP (W43) vs EUROP/2
     m1 = _zeile(ableitung, "Kunde M", M1)                 # nur Planung: Kundenname als Lagerort
     assert m1["Artikel"] == 0.05 and "Gewichtsliste" in m1["Quelle"]
 
 
-def test_werke_und_abladestellen_nur_ergaenzt_was_fehlt(ableitung):
-    assert set(ableitung.werke["Abladestelle"]) == {"AB7", "AB8"}
-    assert set(ableitung.werke["Firmenname"]) == {"Kunde S"}
-    assert dict(zip(ableitung.abladestellen["Teslimat yeri"], ableitung.abladestellen["Malı teslim alan"])) == {
-        "AB7": "8000000070", "AB8": "8000000080"}
+def test_werke_und_abladestellen_fuer_jeden_lagerort(ableitung):
+    # jeder Lagerort der Stammdaten bekommt eine Zeile (Spalten A/B/D der Planung suchen dort)
+    werke = {w: (f, k) for w, f, k in ableitung.werke.itertuples(index=False)}
+    assert werke["AB7"] == ("Kunde S", "Kunde S") and werke["AB8"] == ("Kunde S", "Kunde S")   # Code-Kunde
+    assert werke["8000000090"] == ("KUNDE K GMBH", "")                 # ohne Werk: Werk bleibt leer ...
+    assert _zeile(ableitung, 8000000090, K1)["Werk"] == "KUNDE K GMBH"  # ... Spalte A zeigt den Firmennamen
+    assert werke["Kunde M"][0] == "Kunde M"
+    assert "AB01" not in werke                                          # steht schon in der Vorlage
+    mali = dict(zip(ableitung.abladestellen["Teslimat yeri"], ableitung.abladestellen["Malı teslim alan"]))
+    assert mali["AB7"] == "8000000070" and mali["8000000090"] == "8000000090" and mali["Kunde M"] == "8000000095"
 
 
 def test_neue_vorlage_geschrieben_rest_bleibt_gleich(ableitung, vorlage, tmp_path):
@@ -546,6 +561,195 @@ def test_app_nutzt_neue_stammdaten(ableitung, vorlage, tmp_path):
         "Kundenmaterial": ["", "K-1"], "Füllmenge SAP": [None, 88], "Gewicht/Stk SAP": [None, 0.044],
     })
     p = ys.ergaenze_positionen(positionen, geladen)
-    assert p.loc[0, "Lagerort (Planung)"] == "Kunde M" and p.loc[0, "Lagerort Ersatz"] == "Stammdaten"
+    assert p.loc[0, "Lagerort (Planung)"] == "Kunde M" and p.loc[0, "Lagerort Ersatz"] in ("Werk", "Stammdaten")
     assert p.loc[0, "Teile-Nr"] == "M-1" and p.loc[0, "Teile-Nr Quelle"] == "Stammdaten"
-    assert p.loc[1, "Füllmenge"] == 176 and p.loc[1, "Füllmenge Quelle"] == "Stammdaten"
+    assert p.loc[1, "Füllmenge"] == 88 and p.loc[1, "Füllmenge Quelle"] == "Stammdaten"   # = SAP-Kutu
+
+
+# --- Formeln der Vorlage beim Eintippen (echte Formelformen, nachgerechnet) -------------
+
+import excel_auswerter as xl
+from openpyxl.worksheet.table import Table
+
+NX, NY = 999100201, 999100202     # NX: zwei Kunden mit eigener Teile-Nr, NY: Kunde ohne Verpackungsdaten
+SAPF = "'SAP Format Neu (Endtabelle)'"
+
+
+def _let(tabelle, spalte, r, wert="_xlpm.v"):
+    """Formel wie in der echten Vorlage: Treffer in einer Hilfsdaten-Tabelle,
+    "PRÜFEN" bei mehreren verschiedenen Werten."""
+    return (f'_xlfn.LET(_xlpm.k,{tabelle}[Norm Kodu]&"",_xlpm.v,{tabelle}[{spalte}],_xlpm.m,_xlpm.k=($G{r}&""),'
+            f'IF(SUM(--_xlpm.m)=0,"PRÜFEN",_xlfn.LET(_xlpm.u,_xlfn.UNIQUE(_xlfn._xlws.FILTER(IF(_xlpm.v="",'
+            f'"PRÜFEN",{wert}),_xlpm.m)),IF(ROWS(_xlpm.u)>1,"PRÜFEN",INDEX(_xlpm.u,1)))))')
+
+
+def _stamm(spalte, r, ref="C"):
+    return (f"_xlfn.XLOOKUP(1,(Stammdaten!${ref}$2:${ref}$9=${ref}{r})*(Stammdaten!$G$2:$G$9=$G{r}),"
+            f"Stammdaten!${spalte}$2:${spalte}$9)")
+
+
+def _sap_format(art, r):
+    return (f"_xlfn.XLOOKUP(1,({SAPF}!$A$2:$A$3=$D{r})*({SAPF}!$B$2:$B$3=$G{r})*({SAPF}!$C$2:$C$3={art}),"
+            f"{SAPF}!$E$2:$E$3)")
+
+
+def _baue_formel_vorlage(pfad: Path) -> Path:
+    """Vorlage mit den Formeln der echten Yansanayi-Vorlage (A/B/D/E per Lagerort,
+    F/H/J aus den Hilfsdaten-Tabellen per LET, N/Q/R per XLOOKUP auf Stammdaten)."""
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for blatt in ("Almanca", "DHL UPS", "Rückstände"):
+        ws = wb.create_sheet(blatt)
+        ws["A1"] = "TÄGLICHE PLANUNGSÜBERSICHT"
+        for i, name in enumerate(KOPF_PLANUNG, start=1):
+            ws.cell(row=4, column=i, value=name)
+        for r in range(5, 12):
+            ws[f"A{r}"] = f'=IF($C{r}="","",IFERROR(VLOOKUP($C{r},Werke!$A:$C,3,FALSE),"PRÜFEN"))'
+            ws[f"B{r}"] = f'=IF($C{r}="","",IFERROR(VLOOKUP($C{r},Werke!$A:$C,2,FALSE),"PRÜFEN"))'
+            ws[f"D{r}"] = f'=IF($C{r}="","",IFERROR(VLOOKUP($C{r},Maliteslimalan!$A:$B,2,FALSE),"PRÜFEN"))'
+            ws[f"E{r}"] = f'=IF($C{r}="","",IFERROR(VLOOKUP($C{r},Bestellnr.!$A:$B,2,FALSE),"000006"))'
+            if blatt == "Almanca":
+                ws[f"F{r}"] = ArrayFormula(f"F{r}", f'=IF($G{r}="","",{_let("Hilfsdaten_Artikel", "Malzeme Kodu", r)})')
+                ws[f"H{r}"] = ArrayFormula(f"H{r}", f'=IF($G{r}="","",{_let("Hilfsdaten_Gewichte", "Malzeme Ağırlığı", r)})')
+                j_wert = 'IFERROR(--_xlpm.v,"PRÜFEN")'
+                ws[f"J{r}"] = ArrayFormula(f"J{r}", f'=IF($G{r}="","",{_let("Hilfsdaten_Fuellmengen", "Kutu Ici", r, j_wert)})')
+            else:
+                for sp, bereich in (("F", "$A:$B"), ("H", "$F:$G"), ("J", "$C:$D")):
+                    ws[f"{sp}{r}"] = f"=IF($G{r}=\"\",\"\",IFERROR(VLOOKUP($G{r},'Almanca Hilfsdaten'!{bereich},2,FALSE),\"PRÜFEN\"))"
+            ws[f"K{r}"] = f'=IF(OR($I{r}="",$J{r}="",$J{r}=0),"",$I{r}/$J{r})'
+            ws[f"N{r}"] = ArrayFormula(f"N{r}", (
+                f'=IF(OR($K{r}="",$G{r}="",$C{r}=""),"",IF($K{r}<5,"-",IFERROR({_stamm("N", r)},IFERROR('
+                f'_xlfn.SWITCH({_sap_format(1, r)},"K812","111444","K814","VWPAL","K835","99C159"),"PRÜFEN"))))'))
+            ws[f"Q{r}"] = ArrayFormula(f"Q{r}", (
+                f'=IF(OR($C{r}="",$G{r}="",$I{r}="",$J{r}="",$J{r}=0),"",IF($N{r}="-",0,ROUNDUP(($I{r}/$J{r})/'
+                f'IFERROR({_stamm("M", r)},IFERROR({_stamm("M", r, "A")},IF($N{r}="111444",30,60))),0)))'))
+            ws[f"R{r}"] = ArrayFormula(f"R{r}", (
+                f'=IF(OR($K{r}="",$G{r}="",$C{r}=""),"",IFERROR({_stamm("R", r)},IFERROR('
+                f'_xlfn.SWITCH({_sap_format(3, r)},"K810","003147","K811","004147"),"PRÜFEN")))'))
+    stamm = wb.create_sheet("Stammdaten")
+    stamm.append(["Werk", "Abladestelle", "Lagerort", "Lagerort SAP", "Bestellnr. *", "VW NR.", "Norm NR.",
+                  "Artikel", "Menge", "Füllmenge", "Packeinheiten", "Anzahl Pro Lage", "Anzahl ", "Paletten",
+                  "Typ Ladehilfsmittel", "Paletten Gewicht", "Palettenanzahl", "KLT Art"])
+    stamm.append(["14", "VW", "KOD72", 8000000014, None, "N-1", 999100299, 0.01, None, 50, None, 10, 30, 111444,
+                  None, None, None, "003147"])
+    # schon vorhanden: AB01 + NX ohne Teile-Nr, mit eigener Fuellmenge und Verpackung
+    stamm.append(["WERK-1", "KUNDE A GMBH", "AB01", 8000000001, None, None, NX, None, None, 77, None, None, 30,
+                  "EUROP/2", None, None, None, "SCH"])
+    werke = wb.create_sheet("Werke")
+    for zeile in (["Abladestelle", "Firmenname", "Werk"], ["33", "KUNDE Z CV", "WZ1"], ["AB01", "KUNDE A GMBH", "WERK-1"]):
+        werke.append(zeile)                                            # "33" als Text wie in der echten Vorlage
+    mali = wb.create_sheet("Maliteslimalan")
+    for zeile in (["Teslimat yeri", "Malı teslim alan"], ["33", "8000000033"], ["AB01", "8000000001"]):
+        mali.append(zeile)
+    wb.create_sheet("Bestellnr.").append(["Teslimat yeri", "Malı teslim alan"])
+    hd = wb.create_sheet("Almanca Hilfsdaten")
+    hd.append(["Norm Kodu", "Malzeme Kodu", "Norm Kodu", "Kutu Ici", "Malzeme Açıklaması", "Norm Kodu",
+               "Malzeme Ağırlığı", None, "Art", "Gewicht"])
+    hd.append([NX, "TZ-1", NX, 1000, "x", NX, 0.0034, None, "EUROP", 25])   # NX: zwei Kunden ->
+    hd.append([NX, "TA-1", NX, 88, "x", NX, 0.044, None, "EUROP/2", 10])     #     Konflikt -> "PRÜFEN"
+    hd.append([NY, "TY-1", NY, 500, "x", NY, 0.01, None, "003147", 0.57])
+    for name, ref in (("Hilfsdaten_Artikel", "A1:B4"), ("Hilfsdaten_Fuellmengen", "C1:E4"),
+                      ("Hilfsdaten_Gewichte", "F1:G4")):
+        hd.add_table(Table(displayName=name, ref=ref))
+    sapf = wb.create_sheet("SAP Format Neu (Endtabelle)")
+    sapf.append(["Malı teslim alan", "Malzeme", "Ambalajlama Çeşidi", "Tanım", "Ambalaj Malzeme Kodu"])
+    sapf.append([8000000014, 999100299, 1, "PALET", "K812"])
+    sapf.append([8000000014, 999100299, 3, "KLT - KUTU", "K810"])
+    wb.save(pfad)
+    return pfad
+
+
+def _formel_ableitung():
+    spalten = ["Werk", "Abladestelle", "Lagerort", "Lagerort SAP", "VW NR.", "Norm NR.", "Artikel", "Füllmenge",
+               "Anzahl Pro Lage", "Anzahl ", "Paletten", "Paletten Gewicht", "KLT Art", "KLT Gewicht"]
+    stamm = pd.DataFrame([
+        ["WZ1", "KUNDE Z", "33", 8000000033, "TZ-1", NX, 0.044, 200, 16, 64, "EUROP", 25, "003147", 0.57],
+        ["WERK-1", "KUNDE A GMBH", "AB01", 8000000001, "TA-1", NX, 0.044, 88, None, 30, "EUROP", 25, "SCH", 0.4],
+        ["", "KUNDE X", "KX", 8000000009, "TY-1", NY, 0.01, 500, None, None, None, None, "", None],
+    ], columns=spalten)
+    leer = pd.DataFrame()
+    return sd.Ableitung(stamm, pd.DataFrame([{"Abladestelle": "KX", "Firmenname": "KUNDE X", "Werk": "KUNDE X"}]),
+                        pd.DataFrame([{"Teslimat yeri": "KX", "Malı teslim alan": "8000000009"}]), leer, leer)
+
+
+def _eintragen(mappe, blatt, zeilen):
+    for r, (lagerort, norm, menge) in zeilen.items():
+        mappe.setze(blatt, f"C{r}", lagerort)
+        mappe.setze(blatt, f"G{r}", norm)
+        mappe.setze(blatt, f"I{r}", menge)
+    return {r: xl.zeile_auswerten(mappe, blatt, r, ["A", "B", "D", "E", "F", "H", "J", "K", "N", "Q", "R"]) for r in zeilen}
+
+
+def test_alte_vorlage_zeigt_den_fehler_beim_eintippen(tmp_path):
+    """So sah es beim Nutzer aus: 33 eingetippt (Zahl), in "Werke" steht "33"
+    (Text) -> PRÜFEN; Norm-Nr bei zwei Kunden -> Teile-Nr/Fuellmenge PRÜFEN."""
+    m = xl.Mappe(_baue_formel_vorlage(tmp_path / "alt.xlsx"))
+    w = _eintragen(m, "Almanca", {5: (33, NX, 10000)})[5]
+    assert (w["A"], w["D"], w["F"], w["J"]) == ("PRÜFEN", "PRÜFEN", "PRÜFEN", "PRÜFEN")
+    assert isinstance(w["K"], xl.XlErr) and isinstance(w["N"], xl.XlErr)          # #WERT! in der ganzen Zeile
+
+
+def test_neue_vorlage_findet_alles_beim_eintippen(tmp_path):
+    alt = _baue_formel_vorlage(tmp_path / "alt.xlsx")
+    erg = sd.schreibe_vorlage(alt, _formel_ableitung())
+    neu = tmp_path / "neu.xlsx"
+    neu.write_bytes(erg.datei)
+    assert erg.neue_zeilen == 2 and erg.ergaenzte_zeilen == 1
+    assert "ergänzt: VW NR., Artikel" in erg.status[1]                 # AB01: nur leere Felder gefuellt
+    m = xl.Mappe(neu)
+    for blatt in ("Almanca", "DHL UPS"):
+        m.leere_eingaben()
+        w = _eintragen(m, blatt, {5: (33, NX, 10000), 6: ("33", NX, 10000), 7: ("ab01", NX, 880),
+                                  8: ("KX", NY, 5000)})
+        for r in (5, 6):                                               # 33 als Zahl und als Text
+            assert (w[r]["A"], w[r]["B"], w[r]["D"]) == ("WZ1", "KUNDE Z", 8000000033), (blatt, r)
+            assert (w[r]["F"], w[r]["H"], w[r]["J"], w[r]["K"]) == ("TZ-1", 0.044, 200, 50), (blatt, r)
+            assert (w[r]["N"], w[r]["Q"], w[r]["R"]) == ("EUROP", 1, "003147"), (blatt, r)
+        # AB01: eigene Teile-Nr (gleiche Norm-Nr, anderer Kunde); vorhandene Werte (77, EUROP/2) bleiben
+        assert (w[7]["F"], w[7]["J"], w[7]["N"], w[7]["R"]) == ("TA-1", 77, "EUROP/2", "SCH"), blatt
+        # ohne Verpackungsdaten: PRÜFEN statt 0 / #DIV/0!, Rest aus den Stammdaten bzw. Werke
+        assert (w[8]["A"], w[8]["D"], w[8]["F"], w[8]["J"]) == ("KUNDE X", 8000000009, "TY-1", 500), blatt
+        assert (w[8]["N"], w[8]["Q"], w[8]["R"]) == ("PRÜFEN", 1, "PRÜFEN"), blatt
+        assert not [(r, s, v) for r, z in w.items() for s, v in z.items() if isinstance(v, xl.XlErr)], blatt
+
+
+def test_vorlage_zweimal_schreiben_aendert_nichts_mehr(tmp_path):
+    erste = tmp_path / "erste.xlsx"
+    erste.write_bytes(sd.schreibe_vorlage(_baue_formel_vorlage(tmp_path / "alt.xlsx"), _formel_ableitung()).datei)
+    erg = sd.schreibe_vorlage(erste, _formel_ableitung())
+    assert erg.neue_zeilen == 0 and erg.ergaenzte_zeilen == 0
+    zweite = tmp_path / "zweite.xlsx"
+    zweite.write_bytes(erg.datei)
+    a, b = openpyxl.load_workbook(erste), openpyxl.load_workbook(zweite)
+    for blatt, ref in (("Almanca", "A5"), ("Almanca", "F5"), ("Almanca", "N5"), ("DHL UPS", "J6")):
+        assert _ftext(a[blatt][ref].value) == _ftext(b[blatt][ref].value), (blatt, ref)
+    assert isinstance(b["DHL UPS"]["F5"].value, ArrayFormula)
+    with zipfile.ZipFile(zweite) as z:
+        assert 'cm="1"' not in z.read("xl/worksheets/sheet2.xml").decode()   # ohne metadata.xml kein cm
+
+
+def test_verbessere_formel_wiederholbar_und_gleiche_bereiche():
+    f = ('=IF(OR($K5="",$G5="",$C5=""),"",IFERROR(_xlfn.XLOOKUP(1,(Stammdaten!$C$2:$C$1733=$C5)*'
+         '(Stammdaten!$G$2:$G$2632=$G5),Stammdaten!$N$2:$N$1733),"PRÜFEN"))')
+    neu, arten = ys.verbessere_formel(f, "N", 5, 100)
+    assert arten == {"typ", "leer"}
+    assert neu.count("$2632") == 4 and "$1733" not in neu              # gleich grosse Bereiche fuer XLOOKUP
+    assert '(Stammdaten!$N$2:$N$2632<>"")' in neu and '(Stammdaten!$C$2:$C$2632&""=$C5&"")' in neu
+    assert ys.verbessere_formel(neu, "N", 5, 100) == (neu, set())
+    a = '=IF($C7="","",IFERROR(VLOOKUP($C7,Werke!$A:$C,3,FALSE),"PRÜFEN"))'
+    neu_a, arten_a = ys.verbessere_formel(a, "A", 7, 500)
+    assert arten_a == {"typ", "stamm"} and ys.braucht_array("A", neu_a)
+    assert ys.verbessere_formel(neu_a, "A", 7, 500)[0] == neu_a
+    assert not ys.braucht_array("K", '=IF(OR($I5="",$J5=""),"",$I5/$J5)')
+
+
+def test_teile_nr_von_anderem_werk_desselben_kunden(tmp_path, vorlage):
+    zeilen = [_bedarf_zeile("W1", "PL1", "4500000101", 8000000101, "Kunde J GmbH & Co. KG", NY, "2026-01-05", 100,
+                            2000000101, "KUNDE J WERK 1", 500, 0.01, teile="J-77"),
+              _bedarf_zeile("W2", "PL2", "4500000102", 8000000102, "KUNDE J GMBH & CO.KG", NY, "2026-02-05", 100,
+                            2000000102, "KUNDE J WERK 2", 500, 0.01, teile="")]
+    sap = ys.lade_bedarf(_schreibe(tmp_path / "EXPORT_20260301_100000.xlsx", BEDARF_KOPF, zeilen))
+    abl = sd.leite_ab([], sap, vorlage)
+    werk2 = _zeile(abl, "PL2", NY)
+    assert werk2["VW NR."] == "J-77" and "anderes Werk" in werk2["Quelle"]
+    assert (werk2["Füllmenge"], werk2["Artikel"]) == (500, 0.01)

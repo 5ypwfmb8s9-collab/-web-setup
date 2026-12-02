@@ -176,12 +176,19 @@ wie das Dashboard Dispo, ändert sie aber nicht. Wichtig:
 - Kundendaten: Die Yansanayi-Vorlage wird nur lokal gemerkt (`.yansanayi_vorlage.xlsx`, gitignored),
   nicht ins Repository legen ohne Rückfrage.
 - Stammdaten-Ableitung (`yansanayi_stammdaten.py`): alte Planungen (Layout „PLANUNG SAP“) + SAP-Historie →
-  neue Zeilen im Blatt „Stammdaten“. Die Vorlage wird per lxml direkt im XML geändert (nicht mit openpyxl
+  neue Zeilen im Blatt „Stammdaten“, bei vorhandenen Zeilen nur leere Felder. Füllmenge = SAP-Kutu,
+  Gewicht = Net ağırlık, Teile-Nr = Müşteri malzemesi (Planung nur als Ersatz). In „Werke“ nur das echte
+  Werk schreiben (die App liest dort Werk je Firma und bildet daraus den Lagerort). Die Vorlage wird per lxml direkt im XML geändert (nicht mit openpyxl
   speichern – das verliert Kopf-/Fußzeilenbilder, customXml und die Excel-365-Formel-Metadaten). Spalte C
   der Stammdaten muss genau so geschrieben werden wie die Planung Spalte C schreibt
   (`planung_erstellung._lagerort_zellwert`), sonst finden die XLOOKUP-Formeln nichts.
 - In `ergaenze_positionen` haben Stammdaten Vorrang bei der Füllmenge (wie VW) und richten den Lagerort aus,
-  wenn SAP keine Abladestelle liefert.
+  wenn SAP keine Abladestelle liefert. Je Feld zählt die erste Stammdaten-Zeile mit Wert (wie die Formeln).
+- Formeln der Planungsblätter: `ys.verbessere_formel` (Vorlage per lxml und erzeugte Planungsdatei per
+  openpyxl) – Zahl/Text egal, A/B/D/F/H/J zuerst Stammdaten (Lagerort + Norm-Nr), leere Stammdaten-Felder
+  überspringen. Mit Bereichen rechnende Formeln müssen Array-Formeln sein (`braucht_array`). Formeln nur mit
+  `tests/excel_auswerter.py` prüfen – die App schreibt A–J als Werte und verdeckt Formelfehler, LibreOffice
+  24.2 kennt XLOOKUP/LET nicht.
 - Bekannte Schwäche des VW-Loaders (nicht geändert): `loaders.lade_bedarf` liest Abladestelle/
   Kundenmaterial ohne `dtype=str` – stehen an einem Tag nur Ziffern in der Spalte, gehen führende
   Nullen verloren („00420“ → 420). Der Yansanayi-Loader liest diese Spalten als Text.

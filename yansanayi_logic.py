@@ -51,6 +51,7 @@ import json
 import math
 import re
 import shutil
+from collections import Counter
 from copy import copy
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -310,9 +311,15 @@ def lade_vorlage(pfad) -> Vorlagendaten:
                 if norm is None or not _text(ort):
                     continue
                 eintrag = {"Lagerort": _text(ort), "Füllmenge": _zahl(fuell), "Teile-Nr": _text(teile)}
-                daten.stamm_je_ort.setdefault((_schluessel(ort), norm), eintrag)
+                ziele = [(daten.stamm_je_ort, (_schluessel(ort), norm))]
                 if _artikelnr(empf) is not None:
-                    daten.stamm_je_empf.setdefault((_artikelnr(empf), norm), eintrag)
+                    ziele.append((daten.stamm_je_empf, (_artikelnr(empf), norm)))
+                for ziel, key in ziele:
+                    vorhanden = ziel.setdefault(key, dict(eintrag))
+                    # wie die Excel-Formeln: je Feld die erste Zeile, in der es gefuellt ist
+                    for feld in ("Füllmenge", "Teile-Nr"):
+                        if not vorhanden[feld] and eintrag[feld]:
+                            vorhanden[feld] = eintrag[feld]
 
     if "Tabelle1" in xl.sheet_names:
         t1 = pd.read_excel(xl, sheet_name="Tabelle1")
@@ -767,6 +774,110 @@ _NACHSCHLAGE_BLAETTER = r"(?:'Almanca Hilfsdaten'|Werke|Maliteslimalan|Bestellnr
 _BEGRENZTER_BEREICH = re.compile(_NACHSCHLAGE_BLAETTER.replace("(?:", "(") + r"!\$([A-Z]{1,3})\$1:\$([A-Z]{1,3})\$\d+")
 _STAMMDATEN_BEREICH = re.compile(r"Stammdaten!\$([A-Z]{1,3})\$2:\$([A-Z]{1,3})\$(\d+)")
 
+# Formeln der Planungsblaetter, die mit eingetippten Werten nichts finden:
+# VLOOKUP($C5, ...) per Lagerort/Norm-Nr - Excel unterscheidet Zahl und Text
+# (33 eingetippt ist eine Zahl, in "Werke" steht "33" als Text)
+_VLOOKUP_EINGABE = re.compile(
+    r"VLOOKUP\((\$?[CG]\$?\d+),((?:'(?:[^']|'')+'|[A-Za-z_][\w.]*)!\$?[A-Z]{1,3}\$?\d*:\$?[A-Z]{1,3}\$?\d*),"
+    r"(\d+),(FALSE|0)\)")
+# Bedingung in XLOOKUP(1,(Bereich=Zelle)*(...), ...) - ebenfalls typgenau
+_BEDINGUNG_ZELLE = re.compile(
+    r"\(((?:Stammdaten|'SAP Format Neu \(Endtabelle\)')!\$[A-Z]{1,3}\$\d+:\$[A-Z]{1,3}\$\d+)=(\$?[A-Z]{1,3}\$?\d+)\)")
+# XLOOKUP(1, Bedingungen, Stammdaten!$X$2:$X$n) - liefert bei leerer Zelle 0 statt "nicht gefunden"
+_XLOOKUP_STAMMDATEN = re.compile(
+    r"(_xlfn\.XLOOKUP\(1,)((?:\([^()]*\)\*)*\([^()]*\)),(Stammdaten!\$([A-Z]{1,3})\$\d+:\$\4\$\d+)")
+_KLT_VALUE = re.compile(r"VLOOKUP\(VALUE\((\$[NR]\d+)\),")
+# Spalten, die zuerst kundenbezogen in den Stammdaten (Lagerort + Norm-Nr)
+# suchen - Spalte im Planungsblatt = Spalte in "Stammdaten" (Werk,
+# Abladestelle, Lagerort SAP, Teile-Nr, Gewicht, Fuellmenge). Wert: (Spalte,
+# auf die die Formel prueft "IF($X5="",...", Umwandlung des Treffers: "--" = Zahl).
+_STAMMDATEN_ZUERST = {"A": ("C", ""), "B": ("C", ""), "D": ("C", ""),
+                      "F": ("G", ""), "H": ("G", "--"), "J": ("G", "--")}
+
+
+def _stammdaten_bereiche_angleichen(formel: str, bis: int) -> str:
+    """Alle Stammdaten-Bereiche einer Formel enden in derselben Zeile (XLOOKUP
+    braucht gleich grosse Bereiche) - mindestens bei `bis`."""
+    enden = [int(m.group(3)) for m in _STAMMDATEN_BEREICH.finditer(formel)]
+    if not enden:
+        return formel
+    ziel = max([bis, *enden])
+    return _STAMMDATEN_BEREICH.sub(lambda m: f"Stammdaten!${m.group(1)}$2:${m.group(2)}${ziel}", formel)
+
+
+def verbessere_formel(text: str, spalte: str, zeile: int, bis: int) -> tuple[str, set]:
+    """Formel einer Planungszeile so umbauen, dass sie findet, was in der
+    Vorlage steht - egal, ob Lagerort/Norm-Nr als Zahl oder Text eingetippt
+    sind (gilt fuer die Vorlage und die erzeugte Planungsdatei):
+
+    - "typ": VLOOKUP per Spalte C/G erst als Text, dann als Zahl; XLOOKUP-
+      Bedingungen auf Stammdaten / SAP Format Neu vergleichen als Text.
+    - "stamm": Werk (A), Abladestelle (B), Lagerort SAP (D), Teile-Nr (F),
+      Gewicht (H), Fuellmenge (J) zuerst aus den Stammdaten fuer genau diesen
+      Lagerort + Norm-Nr (dieselbe Norm-Nr hat je Kunde eine andere Teile-Nr,
+      derselbe Lagerort kann mehrere Warenempfaenger haben), erst dann wie
+      bisher aus "Werke"/"Maliteslimalan" bzw. "Almanca Hilfsdaten" (dort
+      "PRÜFEN", sobald ein Artikel mehrere Werte hat). Gewicht notfalls aus
+      jeder Stammdaten-Zeile mit dieser Norm-Nr.
+    - "leer": XLOOKUP auf Stammdaten ueberspringt Zeilen, in denen das
+      gesuchte Feld leer ist (sonst 0 -> #DIV/0! bei Palettenanzahl/Hoehe).
+    - "klt": KLT Gewicht auch fuer Text-KLT ("SCH").
+    Rueckgabe: (neue Formel, Arten der Aenderungen). Mehrfach anwendbar."""
+    gleich = text.startswith("=")
+    f = text[1:] if gleich else text
+    arten = set()
+
+    def schritt(art, neu):
+        nonlocal f
+        if neu != f:
+            arten.add(art)
+            f = neu
+
+    schritt("typ", _VLOOKUP_EINGABE.sub(
+        lambda m: f'IFERROR(VLOOKUP({m[1]}&"",{m[2]},{m[3]},{m[4]}),VLOOKUP(--{m[1]},{m[2]},{m[3]},{m[4]}))', f))
+    schritt("klt", _KLT_VALUE.sub(lambda m: f"VLOOKUP(IFERROR(VALUE({m[1]}),{m[1]}),", f))
+    if spalte in _STAMMDATEN_ZUERST:
+        pruef, wandel = _STAMMDATEN_ZUERST[spalte]
+        m = re.fullmatch(rf'IF\(\${pruef}{zeile}="","",(.*)\)', f, re.DOTALL)
+        if m and f"Stammdaten!${spalte}$" not in m.group(1):
+            def bereich(s):
+                return f"Stammdaten!${s}$2:${s}${bis}"
+            norm = f'({bereich("G")}&""=$G{zeile}&"")'
+            belegt = f'({bereich(spalte)}<>"")'
+            such = f'{wandel}_xlfn.XLOOKUP(1,({bereich("C")}&""=$C{zeile}&"")*{norm}*{belegt},{bereich(spalte)})'
+            if spalte == "H":
+                such = f"{such},IFERROR({wandel}_xlfn.XLOOKUP(1,{norm}*{belegt},{bereich(spalte)})"
+                schritt("stamm", f'IF(${pruef}{zeile}="","",IFERROR({such},{m.group(1)})))')
+            else:
+                schritt("stamm", f'IF(${pruef}{zeile}="","",IFERROR({such},{m.group(1)}))')
+    schritt("typ", _BEDINGUNG_ZELLE.sub(lambda m: f'({m[1]}&""={m[2]}&"")', f))
+
+    def gefuellt(m):
+        filt = f'({m.group(3)}<>"")'
+        return m.group(0) if filt in m.group(2) else f"{m.group(1)}{m.group(2)}*{filt},{m.group(3)}"
+    schritt("leer", _XLOOKUP_STAMMDATEN.sub(gefuellt, f))
+    f = _stammdaten_bereiche_angleichen(f, bis)
+    return ("=" if gleich else "") + f, arten
+
+
+def formel_korrekturen(arten: Counter) -> list[str]:
+    """Texte fuer die Anzeige: was verbessere_formel wie oft geaendert hat."""
+    texte = {
+        "typ": "Lagerort und Norm-Nr. werden gefunden, egal ob als Zahl oder Text eingetippt (z. B. Lagerort 33)",
+        "stamm": "Werk, Abladestelle, Lagerort SAP, Teile-Nr., Gewicht und Füllmenge kommen zuerst aus den "
+                 "Stammdaten für genau diesen Lagerort + Norm-Nr. (dieselbe Norm-Nr. hat je Kunde eine andere "
+                 "Teile-Nr.), erst dann aus „Werke“/„Maliteslimalan“/„Almanca Hilfsdaten“",
+        "leer": "Leere Felder in den Stammdaten werden übersprungen statt als 0 gelesen (kein #DIV/0! mehr)",
+        "klt": "KLT Gewicht (Spalte S) rechnet auch für KLT-Art „SCH“",
+    }
+    return [f"{text} ({_stk(arten[art])} Formeln)" for art, text in texte.items() if arten.get(art)]
+
+
+def braucht_array(spalte: str, text: str) -> bool:
+    """A/B/D/F/H/J mit Stammdaten-Suche rechnen mit Bereichen - nur als
+    Array-Formel richtig (sonst schneidet Excel die Bereiche auf eine Zeile)."""
+    return spalte in _STAMMDATEN_ZUERST and "_xlfn.XLOOKUP(1,(Stammdaten!" in text
+
 
 def _formel_text(wert):
     if isinstance(wert, ArrayFormula):
@@ -807,31 +918,35 @@ def repariere_vorlage(wb) -> list[str]:
     korrekturen = []
     letzte_stamm = _letzte_zeile(wb["Stammdaten"]) if "Stammdaten" in wb.sheetnames else 0
 
-    def stamm_ersatz(m):
-        bis = max(int(m.group(3)), letzte_stamm + 500)
-        return f"Stammdaten!${m.group(1)}$2:${m.group(2)}${bis}"
-
-    geaendert = 0
+    geaendert, arten_zahl = 0, Counter()
     for blatt in PLANUNGSBLAETTER:
         if blatt not in wb.sheetnames:
             continue
         # nur vorhandene Zellen (das leere Raster bis Zeile ~2.300 nicht anlegen)
-        for (zeile, _spalte), zelle in list(wb[blatt]._cells.items()):
+        for (zeile, spalte_nr), zelle in list(wb[blatt]._cells.items()):
             if zeile < ERSTE_DATENZEILE:
                 continue
             alt = zelle.value
             text = _formel_text(alt)
-            if not text or "!" not in text:
+            if not text:
                 continue
             neu = _BEGRENZTER_BEREICH.sub(lambda m: f"{m.group(1)}!${m.group(2)}:${m.group(3)}", text)
+            bereiche = neu
             if letzte_stamm:
-                neu = _STAMMDATEN_BEREICH.sub(stamm_ersatz, neu)
+                spalte = openpyxl.utils.get_column_letter(spalte_nr)
+                neu, arten = verbessere_formel(neu, spalte, zeile, letzte_stamm + 500)
+                arten_zahl.update(arten)
+                bereiche = _stammdaten_bereiche_angleichen(bereiche, letzte_stamm + 500)
+                if braucht_array(spalte, neu) and not isinstance(alt, ArrayFormula):
+                    alt = ArrayFormula(zelle.coordinate, text)
+            if bereiche != text:
+                geaendert += 1
             if neu != text:
                 _setze_formel(zelle, alt, neu)
-                geaendert += 1
     if geaendert:
         korrekturen.append(f"Nachschlage-Bereiche in {_stk(geaendert)} Formelzellen erweitert "
                            "(Werke, Almanca Hilfsdaten, Maliteslimalan, Bestellnr., Stammdaten)")
+    korrekturen += formel_korrekturen(arten_zahl)
 
     if "Almanca" in wb.sheetnames:
         kopf_f = wb["Almanca"]["F4"].value if _text(wb["Almanca"]["F4"].value) else None

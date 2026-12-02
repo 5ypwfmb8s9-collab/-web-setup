@@ -402,9 +402,11 @@ def _render_stammdaten_ableiten() -> None:
         st.caption(
             "Alte Planungen (Blatt „Almanca“ im Format „PLANUNG SAP“, z. B. W48_Planung_….xlsx) und optional einen "
             "SAP-Bedarfsexport über einen langen Zeitraum hochladen. Daraus werden je Kunde, Abladestelle und Artikel "
-            "Palettenart, KLT-Art, max. Kisten je Palette, Füllmenge und Teile-Nr des Kunden abgeleitet und als neue "
-            "Zeilen in die Stammdaten deiner Vorlage geschrieben. Bestehende Zeilen bleiben unverändert, sonst wird "
-            "in der Vorlage nur korrigiert, was zu leeren Feldern führt. Jede Zeile steht mit Quelle in der Prüfliste."
+            "Palettenart, KLT-Art, max. Kisten je Palette, Füllmenge (SAP-Kutu), Gewicht (Net ağırlık) und Teile-Nr "
+            "des Kunden abgeleitet und in die Stammdaten deiner Vorlage geschrieben: neue Kombinationen als neue Zeilen, "
+            "bei vorhandenen Zeilen nur leere Felder. Vorhandene Werte bleiben unverändert. Die Formeln der Vorlage "
+            "werden so korrigiert, dass sie beim Eintippen von Lagerort + Norm-Nr. alles finden. Jede Zeile steht mit "
+            "Quelle in der Prüfliste."
         )
         basis = _basis_vorlage()
         if basis is None:
@@ -440,7 +442,7 @@ def _render_stammdaten_ableiten() -> None:
                 ergebnis = sd.schreibe_vorlage(basis[0], ableitung)
                 st.session_state["ys_stamm_ergebnis"] = {
                     "ableitung": ableitung, "ergebnis": ergebnis,
-                    "herleitung": sd.herleitung_excel(ableitung, ergebnis.korrekturen),
+                    "herleitung": sd.herleitung_excel(ableitung, ergebnis.korrekturen, ergebnis.status),
                     "quellen": [p.name for p in pfade], "planungen": len(planungen), "bedarf": len(bedarf),
                     "name": f"{Path(basis[1].replace(' (gemerkt)', '')).stem}_Stammdaten.xlsx",
                 }
@@ -451,12 +453,14 @@ def _render_stammdaten_ableiten() -> None:
         s = abl.stammdaten
         mit_palette = int(s["Paletten"].notna().sum()) if not s.empty else 0
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Neue Stammdaten-Zeilen", len(s))
+        m1.metric("Neue Stammdaten-Zeilen", erg.neue_zeilen)
         m2.metric("mit Beleg aus alten Planungen", int((s["Belege Planung"] != "").sum()) if not s.empty else 0)
         m3.metric("mit Palette + KLT", mit_palette)
         m4.metric("Widersprüche", len(abl.widersprueche))
-        st.caption(f"Quellen: {res['planungen']} alte Planung(en), {res['bedarf']} Bedarfsexport(e). "
-                   f"Neue Zeilen in „Stammdaten“ {erg.stammdaten_zeilen[0]}–{erg.stammdaten_zeilen[1]}.")
+        zeilen = (f"Neue Zeilen in „Stammdaten“ {erg.stammdaten_zeilen[0]}–{erg.stammdaten_zeilen[1]}"
+                  if erg.neue_zeilen else "Keine neuen Zeilen")
+        st.caption(f"Quellen: {res['planungen']} alte Planung(en), {res['bedarf']} Bedarfsexport(e). {zeilen}, "
+                   f"{erg.ergaenzte_zeilen} vorhandene Zeilen ergänzt.")
         for korrektur in erg.korrekturen:
             st.markdown(f"- {korrektur}")
         if not abl.widersprueche.empty:

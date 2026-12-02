@@ -260,8 +260,9 @@ Im Reiter „Dispo Pro X Yansanayi“ unter **„🧱 Stammdaten aus alten Planu
 ableiten“** (`yansanayi_stammdaten.py`): alte Planungen (Blatt „Almanca“ im
 Format „PLANUNG SAP“, z. B. `W48_Planung_24.11.xlsx`) und optional einen
 SAP-Bedarfsexport über einen langen Zeitraum hochladen → je Kunde
-(Warenempfänger), Abladestelle und Artikel werden abgeleitet und als neue
-Zeilen in das Blatt „Stammdaten“ der Vorlage geschrieben:
+(Warenempfänger), Abladestelle und Artikel werden abgeleitet und in das Blatt
+„Stammdaten“ der Vorlage geschrieben (neue Kombinationen als neue Zeilen, bei
+vorhandenen Zeilen nur leere Felder – vorhandene Werte bleiben):
 
 - **Palettenart** (EUROP, EUROP/2, 111444) und **KLT-Art** (003147 oder SCH =
   Karton): neueste Beobachtung der Kombination, sonst was der Kunde mit
@@ -271,22 +272,37 @@ Zeilen in das Blatt „Stammdaten“ der Vorlage geschrieben:
   KLT 003147 sonst Standard (EUROP 64 = 16 je Lage × 4, EUROP/2 32, 111444 30)
   oder die Obergrenze des Kunden (z. B. 48); Karton sonst 30. **Anzahl Pro
   Lage** nur bei KLT (16 / 8 / 10).
-- **Füllmenge**: was laut alten Planungen wirklich verladen wurde (teils 2 SAP-
-  Kutu je KLT), sonst SAP-Kutu. **Teile-Nr des Kunden** und **Gewicht** aus SAP,
-  sonst aus der Planung bzw. der Gewichtsliste. Dieselbe Norm-Nr hat je Kunde
-  ihre eigene Teile-Nr.
-- Abladestellen-Codes eines Kunden mit vielen Werken (aus den Planungen und der
-  Tabelle „Plant → Cari“) mit Warenempfänger-Nr in „Werke“ und
-  „Maliteslimalan“; nur Fehlendes wird ergänzt, vorhandene Zeilen bleiben.
+- **Füllmenge** = SAP-Kutu (Spalte BF), **Gewicht** = Net ağırlık (Spalte BE),
+  **Teile-Nr des Kunden** = Müşteri malzemesi – jeweils die neueste SAP-Zeile
+  mit Wert; sonst aus der alten Planung bzw. der Gewichtsliste, die Teile-Nr
+  notfalls von einem anderen Werk desselben Kunden. Dieselbe Norm-Nr hat je
+  Kunde ihre eigene Teile-Nr. Verlädt eine alte Planung eine andere Menge je
+  Kiste als SAP-Kutu, steht das in der Prüfliste („Widersprüche“).
+- Jeder Lagerort der Stammdaten bekommt eine Zeile in „Werke“ und
+  „Maliteslimalan“ (dazu die Abladestellen-Codes aus den Planungen und der
+  Tabelle „Plant → Cari“); nur Fehlendes wird ergänzt.
+
+Die **Formeln** der Planungsblätter werden so korrigiert, dass beim Eintippen
+von Lagerort + Norm-Nr. alles gefunden wird (sonst „PRÜFEN“, #WERT!, #DIV/0!):
+Lagerort/Norm-Nr. als Zahl oder Text (33 eingetippt ist eine Zahl, in „Werke“
+steht „33“ als Text); Werk, Abladestelle, Lagerort SAP, Teile-Nr., Gewicht und
+Füllmenge zuerst aus den Stammdaten für genau diesen Lagerort + Norm-Nr. (eine
+Norm-Nr. bei zwei Kunden hat zwei Teile-Nr. – „Almanca Hilfsdaten“ sucht nur
+je Norm-Nr. und zeigt dann „PRÜFEN“), danach wie bisher; leere
+Stammdaten-Felder werden übersprungen statt als 0 gelesen. Dieselben
+Korrekturen bekommt jede von der App erzeugte Planungsdatei
+(`ys.verbessere_formel`). `tests/excel_auswerter.py` rechnet die Formeln in den
+Tests nach (XLOOKUP/LET/FILTER/UNIQUE, Tabellen, Zahl-/Text-Regeln wie Excel).
 
 Die neue Vorlage wird direkt im Excel-XML geschrieben – Kopf-/Fußzeilenbilder,
 Checkboxen und Excel-365-Formeln bleiben unverändert. Zusätzlich korrigiert:
 Nachschlage-Bereiche (Stammdaten, Werke, Hilfsdaten), KLT-Gewicht für „SCH“,
 Staplerfahrer-Blatt (Spalte „Teile Nummer“). Herunterladen oder mit
 „✅ Neue Vorlage übernehmen“ sofort verwenden; die **Prüfliste** (Herleitung,
-Widersprüche, Kombinationen ohne Verpackungsdaten) gibt es als eigene Datei.
-In der Planung haben die Stammdaten Vorrang vor SAP (Füllmenge) bzw. füllen
-Lücken (Teile-Nr, Lagerort ohne SAP-Abladestelle). Braucht das Paket `lxml`
+wo jede Zeile in der Vorlage steht, Widersprüche, Kombinationen ohne
+Verpackungsdaten) gibt es als eigene Datei. In der Planung haben die
+Stammdaten Vorrang (Füllmenge – abgeleitet = SAP-Kutu) bzw. füllen Lücken
+(Teile-Nr, Lagerort ohne SAP-Abladestelle). Braucht das Paket `lxml`
 (steht in `requirements.txt`).
 
 ## Zentral hosten (Streamlit Community Cloud)
@@ -373,6 +389,8 @@ Power-Automate-Variante (mit simulierten HTTP-Antworten) ab.
 - `yansanayi_stammdaten.py` – Stammdaten aus alten Planungen + SAP-Historie
   ableiten und in die Vorlage schreiben (Tests ebenfalls in
   `tests/test_yansanayi.py`).
+- `tests/excel_auswerter.py` – kleiner Excel-Formel-Auswerter für die Tests
+  (rechnet die Formeln der Planungszeilen nach, wie Excel 365).
 - `requirements.txt` – Python-Abhaengigkeiten.
 - `.streamlit/secrets.toml.example` – Vorlage fuer die (nicht
   eingecheckte) `secrets.toml` mit den Flow-URLs (nur fuer die

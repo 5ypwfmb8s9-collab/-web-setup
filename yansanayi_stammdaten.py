@@ -15,18 +15,26 @@ Quellen
    Warenempfaenger) und eine Gewichtsliste stehen.
 2. SAP-Bedarfshistorie (Bedarfsexport ueber lange Zeit, gleiche Spalten wie der
    taegliche Bedarf): je Warenempfaenger + Artikel die Teile-Nr des Kunden
-   (Müşteri malzemesi), Kutu (= Fuellmenge, je Kombination immer eindeutig),
-   Gewicht und Abladestelle.
-3. Die Vorlage selbst: vorhandene Stammdaten, Werke, Maliteslimalan bleiben;
-   ergaenzt wird nur, was fehlt.
+   (Müşteri malzemesi), Kutu (Spalte BF, = Fuellmenge, je Kombination immer
+   eindeutig), Net ağırlık (Spalte BE, Gewicht je Stueck) und Abladestelle.
+   Verpackung steht dort nicht ("Kutu Tipi" leer, "Koli"/"Palet" kaum
+   gefuellt und nicht eindeutig).
+3. Die Vorlage selbst: vorhandene Werte in Stammdaten, Werke, Maliteslimalan
+   bleiben; ergaenzt wird, was fehlt - neue Zeilen und leere Felder
+   vorhandener Zeilen. Jeder Lagerort der Stammdaten bekommt eine Zeile in
+   "Werke" und "Maliteslimalan" (dort suchen Werk, Abladestelle, Lagerort SAP).
 
 Regeln je Warenempfaenger + Norm-Nr
 -----------------------------------
 - Lagerort (Spalte C, Schluessel der Excel-Formeln): wie in der Planung -
   SAP-Abladestelle, sonst Abladestellen-Code aus der Planung, sonst der
   Ersatz der App (Werk / Warenempfaenger), sonst der Kundenname der Planung.
-- Teile-Nr, Fuellmenge, Gewicht: zuerst SAP (neueste Zeile), sonst neueste
-  alte Planung, Gewicht notfalls aus der Gewichtsliste.
+- Teile-Nr, Fuellmenge (Kutu), Gewicht (Net ağırlık): zuerst SAP (neueste
+  Zeile mit Wert), sonst neueste alte Planung, Gewicht notfalls aus der
+  Gewichtsliste. Teile-Nr notfalls von einem anderen Werk desselben Kunden
+  (gleicher SAP-Firmenname), wenn es dort genau eine gibt. Nur kundenbezogene Quellen - "Almanca Hilfsdaten" (nur je
+  Norm-Nr) zaehlt hier nicht. Verlaedt die alte Planung eine andere Menge je
+  Kiste als SAP-Kutu, steht das in den Widerspruechen.
 - Palettenart / KLT-Art: neueste Beobachtung fuer genau diese Kombination;
   sonst, was dieser Kunde zuletzt mit derselben KLT-Art genommen hat; sonst
   derselbe Artikel bei anderen Kunden. "-" (keine eigene Palette) zaehlt nicht.
@@ -45,6 +53,7 @@ import io
 import math
 import re
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -206,7 +215,7 @@ class Ableitung:
     werke: pd.DataFrame           # neue Zeilen fuer "Werke" (Abladestelle, Firmenname, Werk)
     abladestellen: pd.DataFrame   # neue Zeilen fuer "Maliteslimalan" (Code, Warenempfaenger)
     widersprueche: pd.DataFrame   # SAP vs. Planung, mehrere Varianten
-    uebersprungen: pd.DataFrame   # schon in der Vorlage vorhanden
+    uebersprungen: pd.DataFrame   # (nicht mehr benutzt - vorhandene Zeilen werden ergaenzt)
 
 
 def _sap_kombis(sap_bedarf: pd.DataFrame | None, vorlage: ys.Vorlagendaten) -> pd.DataFrame:
@@ -220,11 +229,17 @@ def _sap_kombis(sap_bedarf: pd.DataFrame | None, vorlage: ys.Vorlagendaten) -> p
     p["Warenempfänger"] = p["Warenempfänger"].map(ys._artikelnr)
     p["Norm-Nr"] = p["Norm-Nr"].map(ys._artikelnr)
     p = p.sort_values("Ladedatum")
-    letzte = p.groupby(["Warenempfänger", "Norm-Nr"]).tail(1).set_index(["Warenempfänger", "Norm-Nr"])
-    anzahl = p.groupby(["Warenempfänger", "Norm-Nr"]).size()
-    teile = p.groupby(["Warenempfänger", "Norm-Nr"])["Teile-Nr"].agg(lambda s: sorted({t for t in s if t}))
-    letzte["SAP Zeilen"] = anzahl
-    letzte["SAP Teile-Nr alle"] = teile
+    gruppen = p.groupby(["Warenempfänger", "Norm-Nr"])
+    letzte = gruppen.tail(1).set_index(["Warenempfänger", "Norm-Nr"])
+    letzte["SAP Zeilen"] = gruppen.size()
+    letzte["SAP Teile-Nr alle"] = gruppen["Kundenmaterial"].agg(lambda s: sorted({ys._text(t) for t in s if ys._text(t)}))
+
+    def neuester(spalte, wandle):
+        return gruppen[spalte].agg(lambda s: next((w for w in reversed([wandle(x) for x in s]) if w), None))
+    # direkt aus SAP (nicht aus der Vorlage - sonst bleibt ein alter Stammdatenwert ewig stehen)
+    letzte["SAP Teile-Nr"] = neuester("Kundenmaterial", ys._text)
+    letzte["SAP Kutu"] = neuester("Füllmenge SAP", ys._zahl)
+    letzte["SAP Gewicht"] = neuester("Gewicht/Stk SAP", ys._zahl)
     return letzte
 
 
@@ -321,6 +336,17 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
         voll = k[(k["Palettenanzahl"] >= 2) & (k["Palette"] == (palette if palette is not None else art))]
         return art, (int(voll["je Palette"].max()) if not voll.empty else None)
 
+    # Teile-Nr anderer Werke desselben Kunden (gleicher Firmenname in SAP, ohne
+    # Gross/Klein und Satzzeichen): Werke eines Kunden haben dieselben Teile-Nr
+    def firma_key(name):
+        return re.sub(r"[^0-9A-Z]", "", ys._text(name).upper())
+    teile_je_firma = {}
+    if not sap.empty:
+        for (_, n), z in sap.iterrows():
+            t = ys._text(z["SAP Teile-Nr"])
+            if t:
+                teile_je_firma.setdefault((firma_key(z["Firma SAP"]), n), {}).setdefault(re.sub(r"\s", "", t).upper(), t)
+
     zeilen, widersprueche = [], []
     for empf, norm in sorted(kombis, key=lambda k: (k[0], k[1])):
         s = sap.loc[(empf, norm)] if (empf, norm) in sap.index else None
@@ -337,20 +363,23 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
             lagerort, q["Lagerort"] = (code, "Planung (Code)") if code else ((name or str(empf)), "Planung (Kundenname)")
             werk = code_firma if code and code in code_kunde_codes else (name or "")
             firma = firma_plan or name or ""
-        teile = s["Teile-Nr"] if s is not None and s["Teile-Nr"] else None
+        teile = (ys._text(s["SAP Teile-Nr"]) or None) if s is not None else None
         q["Teile-Nr"] = "SAP" if teile else ""
         if not teile and not b.empty:
             teile = neueste(b, "Kundenmaterial")
             q["Teile-Nr"] = "Planung" if teile else ""
-        # Fuellmenge: was wirklich verladen wurde (alte Planung) vor SAP-Kutu -
-        # in mehreren Faellen packt das Lager genau 2 SAP-Kutu in ein KLT.
-        fuell = ys._zahl(neueste(b, "Füllmenge")) if not b.empty else None
-        q["Füllmenge"] = "Planung" if fuell else ""
-        if not fuell and s is not None:
-            fuell = ys._zahl(s["Füllmenge"])
-            q["Füllmenge"] = "SAP (Kutu)" if fuell else ""
-        gewicht = ys._zahl(s["Gewicht/Stk"]) if s is not None else None
-        q["Gewicht"] = "SAP" if gewicht else ""
+        if not teile and s is not None:
+            andere = teile_je_firma.get((firma_key(s["Firma SAP"]), norm), {})
+            if len(andere) == 1:
+                teile, q["Teile-Nr"] = next(iter(andere.values())), "SAP gleicher Kunde (anderes Werk)"
+        # Fuellmenge: SAP-Kutu (Spalte BF), sonst was die alte Planung verladen hat
+        fuell = ys._zahl(s["SAP Kutu"]) if s is not None else None
+        q["Füllmenge"] = "SAP (Kutu)" if fuell else ""
+        if not fuell and not b.empty:
+            fuell = ys._zahl(neueste(b, "Füllmenge"))
+            q["Füllmenge"] = "Planung" if fuell else ""
+        gewicht = ys._zahl(s["SAP Gewicht"]) if s is not None else None
+        q["Gewicht"] = "SAP (Net ağırlık)" if gewicht else ""
         if not gewicht and not b.empty:
             gewicht = ys._zahl(neueste(b, "Gewicht"))
             q["Gewicht"] = "Planung" if gewicht else ""
@@ -360,10 +389,10 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
 
         # Widersprueche SAP <-> Planung
         if s is not None and not b.empty:
-            f_sap = ys._zahl(s["Füllmenge"])
-            if fuell and f_sap and f_sap != fuell:
+            f_plan = ys._zahl(neueste(b, "Füllmenge"))
+            if fuell and f_plan and f_plan != fuell:
                 widersprueche.append({"Warenempfänger": empf, "Norm-Nr": norm, "Feld": "Füllmenge",
-                                      "SAP": f_sap, "Planung": fuell, "Beleg": beleg(b), "verwendet": "Planung"})
+                                      "SAP": fuell, "Planung": f_plan, "Beleg": beleg(b), "verwendet": "SAP (Kutu)"})
             t_plan = neueste(b, "Kundenmaterial")
             if teile and t_plan and re.sub(r"\W", "", t_plan).upper() != re.sub(r"\W", "", teile).upper():
                 widersprueche.append({"Warenempfänger": empf, "Norm-Nr": norm, "Feld": "Teile-Nr",
@@ -429,7 +458,9 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
             q["Anzahl"] = quelle_anzahl if anzahl else ""
 
         zeilen.append({
-            "Werk": werk, "Abladestelle": firma, "Lagerort": lagerort, "Lagerort SAP": empf,
+            # Spalte A der Planung: ohne Werk der Firmenname (sonst steht dort 0). In
+            # "Werke" nur das echte Werk - die App liest dort Werk je Firma.
+            "Werk": werk or firma, "_werk": werk, "Abladestelle": firma, "Lagerort": lagerort, "Lagerort SAP": empf,
             "VW NR.": teile or "", "Norm NR.": norm, "Artikel": gewicht, "Füllmenge": fuell,
             "Anzahl Pro Lage": pro_lage, "Anzahl ": anzahl, "Paletten": palette,
             "Paletten Gewicht": GEWICHT_PALETTE.get(palette) if palette is not None else None,
@@ -441,7 +472,6 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
         })
 
     stamm = pd.DataFrame(zeilen)
-    uebersprungen = pd.DataFrame()
     if not stamm.empty:
         stamm["_key"] = [(ys._schluessel(l), int(n)) for l, n in zip(stamm["Lagerort"], stamm["Norm NR."])]
         # gleicher Schluessel (Lagerort + Norm) fuer mehrere Warenempfaenger: die
@@ -449,24 +479,40 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
         stamm["_rang"] = [(1 if bel else 0, d if pd.notna(d) else pd.Timestamp(0))
                           for bel, d in zip(stamm["Belege Planung"], stamm["Letzter Bedarf SAP"])]
         stamm = stamm.sort_values("_rang", ascending=False).drop_duplicates("_key", keep="first")
-        if vorlage_stammdaten_keys:
-            vorhanden = stamm["_key"].isin(vorlage_stammdaten_keys)
-            uebersprungen = stamm[vorhanden].drop(columns=["_key", "_rang"])
-            stamm = stamm[~vorhanden]
+        # schon in der Vorlage: dort fuellt schreibe_vorlage nur die leeren Felder
+        stamm["In Vorlage"] = stamm["_key"].isin(vorlage_stammdaten_keys or set())
         stamm = stamm.sort_values(["Abladestelle", "Lagerort", "Norm NR."],
                                   key=lambda s: s.map(lambda x: str(x).casefold())).drop(columns=["_key", "_rang"])
         stamm = stamm.reset_index(drop=True)
 
-    werke_neu = []
+    # Werke + Maliteslimalan: Werk (A), Abladestelle (B) und Lagerort SAP (D)
+    # der Planung suchen per Lagerort - jeder Lagerort braucht dort eine Zeile.
+    werke_neu, mali_neu = [], []
+    werke_da, mali_da = set(werke_codes or ()), set(mali_codes or ())
+
+    def neu_werk(code, firma, werk):
+        k = ys._schluessel(code)
+        if k and k not in werke_da:
+            werke_da.add(k)
+            werke_neu.append({"Abladestelle": ys._text(code), "Firmenname": firma or "", "Werk": werk or ""})
+
+    def neu_mali(code, empf):
+        k = ys._schluessel(code)
+        if k and empf and k not in mali_da:
+            mali_da.add(k)
+            mali_neu.append({"Teslimat yeri": ys._text(code), "Malı teslim alan": str(int(empf))})
+
     for code, e in sorted(code_zu_empf.items()):
-        if werke_codes is not None and code.upper() in werke_codes:
-            continue
         firma = code_firma if code in code_kunde_codes else ""
-        werke_neu.append({"Abladestelle": code, "Firmenname": firma, "Werk": firma or code})
-    mali_neu = [{"Teslimat yeri": c, "Malı teslim alan": str(e)} for c, e in sorted(code_zu_empf.items())
-                if mali_codes is None or c.upper() not in mali_codes]
+        neu_werk(code, firma, firma or code)
+        neu_mali(code, e)
+    if not stamm.empty:
+        for _, g in stamm.groupby(stamm["Lagerort"].map(ys._schluessel), sort=True):
+            neu_werk(g["Lagerort"].iloc[0], haeufigste(g, "Abladestelle"), haeufigste(g, "_werk"))
+            neu_mali(g["Lagerort"].iloc[0], haeufigste(g, "Lagerort SAP"))
+    stamm = stamm.drop(columns=["_werk"], errors="ignore")
     return Ableitung(stamm, pd.DataFrame(werke_neu), pd.DataFrame(mali_neu), pd.DataFrame(widersprueche),
-                     uebersprungen)
+                     pd.DataFrame())
 
 
 # --- 3. In die Vorlage schreiben (nur geaenderte Zellen, Rest bleibt bitgenau) ------
@@ -559,6 +605,14 @@ class _Blatt:
         v = c.find("m:v", NSMAP)
         return v.text if v is not None else ""
 
+    def ist_leer(self, r: int, spalte: str, shared: list) -> bool:
+        """Keine Zelle, oder Zelle ohne Formel und ohne Wert."""
+        z = self.zeilen.get(r)
+        c = z.find(f"m:c[@r='{spalte}{r}']", NSMAP) if z is not None else None
+        if c is None:
+            return True
+        return c.find("m:f", NSMAP) is None and self.wert_text(r, spalte, shared).strip() == ""
+
     def letzte_belegte_zeile(self, spalten: str) -> int:
         letzte = 1
         for r, z in self.zeilen.items():
@@ -600,9 +654,36 @@ STAMMDATEN_SPALTEN = {"A": "Werk", "B": "Abladestelle", "C": "Lagerort", "D": "L
 @dataclass
 class Vorlagenergebnis:
     datei: bytes
-    stammdaten_zeilen: tuple          # (erste, letzte) Zeile der neuen Stammdaten
+    stammdaten_zeilen: tuple          # (erste, letzte) Zeile der neuen Stammdaten, (0, 0) = keine
     formel_bereich_bis: int           # Stammdaten-Formelbereiche reichen bis hier
     korrekturen: list
+    status: dict = field(default_factory=dict)   # Index der abgeleiteten Zeile -> "neu (Zeile n)" / "ergänzt ..."
+    neue_zeilen: int = 0
+    ergaenzte_zeilen: int = 0
+
+
+def _stammdaten_wert(spalte: str, wert):
+    """Wert fuer eine Stammdaten-Zelle (None = nichts schreiben)."""
+    if wert is None or (isinstance(wert, float) and math.isnan(wert)) or wert == "":
+        return None
+    if spalte == "C":
+        return pe._lagerort_zellwert(wert)
+    if spalte == "D":
+        return int(wert)
+    return wert
+
+
+def _stammdaten_index(st: _Blatt, shared: list) -> dict:
+    """(Lagerort, Norm-Nr) -> erste Zeile im Blatt "Stammdaten" (wie XLOOKUP;
+    Lagerort ohne Gross/Klein, 33 = "33")."""
+    index = {}
+    for r in sorted(st.zeilen):
+        if r < 2:
+            continue
+        key = (ys._schluessel(st.wert_text(r, "C", shared)), ys._artikelnr(st.wert_text(r, "G", shared)))
+        if key[0] and key[1] is not None:
+            index.setdefault(key, r)
+    return index
 
 
 def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = None) -> Vorlagenergebnis:
@@ -625,30 +706,42 @@ def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = No
 
     korrekturen = []
 
-    # Stammdaten anhaengen (Kennzeile + Daten), Stil wie die letzte vorhandene Zeile
+    # Stammdaten: vorhandene Zeilen (gleicher Lagerort + Norm-Nr) nur in leeren
+    # Feldern ergaenzen, neue Zeilen anhaengen (Kennzeile + Daten, Stil wie die
+    # letzte vorhandene Zeile)
     st = blatt("Stammdaten")
+    vorhanden = _stammdaten_index(st, shared)
     letzte = st.letzte_belegte_zeile("ABCDEFGH")
     vorbild = {s: st.stil(letzte, s) for s in "ABCDEFGHIJKLMNOPQRS"}
-    kennzeile = letzte + 2
-    st.setze(kennzeile, "A", f"Yan Sanayi – aus alten Planungen und SAP abgeleitet (Stand {stand:%d.%m.%Y}, "
-                             "Herleitung siehe separate Liste)", vorbild["A"], ueberschreiben=True)
-    r = kennzeile
-    for r, (_, z) in enumerate(ableitung.stammdaten.iterrows(), start=kennzeile + 1):
-        for spalte, feld in STAMMDATEN_SPALTEN.items():
-            wert = z[feld]
-            if spalte == "C":
-                wert = pe._lagerort_zellwert(wert)
-            elif spalte == "D":
-                wert = int(wert)
-            elif isinstance(wert, float) and math.isnan(wert):
-                wert = None
-            if wert is None or wert == "":
-                continue
-            st.setze(r, spalte, wert, vorbild.get(spalte) if st.stil(r, spalte) is None else None, ueberschreiben=False)
-    erste, letzte_neu = kennzeile + 1, r
-    st.dimension_bis(letzte_neu)
-    bis = max(1733, letzte_neu + 500)
-    korrekturen.append(f"Stammdaten: {len(ableitung.stammdaten)} Zeilen ergänzt (Zeile {erste}–{letzte_neu})")
+    status, neue = {}, []
+    for i, z in ableitung.stammdaten.iterrows():
+        werte = {sp: _stammdaten_wert(sp, z[feld]) for sp, feld in STAMMDATEN_SPALTEN.items()}
+        werte = {sp: w for sp, w in werte.items() if w is not None}
+        r0 = vorhanden.get((ys._schluessel(z["Lagerort"]), ys._artikelnr(z["Norm NR."])))
+        if r0 is None:
+            neue.append((i, werte))
+            continue
+        leer = [sp for sp in werte if sp not in ("C", "G") and st.ist_leer(r0, sp, shared)]
+        for sp in leer:
+            st.setze(r0, sp, werte[sp], vorbild.get(sp) if st.stil(r0, sp) is None else None, ueberschreiben=True)
+        status[i] = (f"vorhanden (Zeile {r0}), ergänzt: " + ", ".join(STAMMDATEN_SPALTEN[sp].strip() for sp in leer)
+                     if leer else f"vorhanden (Zeile {r0}), nichts zu ergänzen")
+    ergaenzt = sum(1 for t in status.values() if "ergänzt" in t)
+    erste = letzte_neu = 0
+    if neue:
+        kennzeile = letzte + 2
+        st.setze(kennzeile, "A", f"Yan Sanayi – aus alten Planungen und SAP abgeleitet (Stand {stand:%d.%m.%Y}, "
+                                 "Herleitung siehe separate Liste)", vorbild["A"], ueberschreiben=True)
+        for r, (i, werte) in enumerate(neue, start=kennzeile + 1):
+            for sp, wert in werte.items():
+                st.setze(r, sp, wert, vorbild.get(sp) if st.stil(r, sp) is None else None, ueberschreiben=False)
+            status[i] = f"neu (Zeile {r})"
+        erste, letzte_neu = kennzeile + 1, kennzeile + len(neue)
+        st.dimension_bis(letzte_neu)
+        korrekturen.append(f"Stammdaten: {len(neue)} neue Zeilen (Zeile {erste}–{letzte_neu})")
+    if ergaenzt:
+        korrekturen.append(f"Stammdaten: in {ergaenzt} vorhandenen Zeilen leere Felder gefüllt")
+    bis = max(1733, max(letzte_neu, letzte) + 500)
 
     # Werke + Maliteslimalan anhaengen
     for name, df, spalten in (("Werke", ableitung.werke, ("A", "B", "C")),
@@ -661,13 +754,16 @@ def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = No
         for i, (_, z) in enumerate(df.iterrows()):
             for s, feld in zip(spalten, df.columns):
                 if _text(z[feld]):
-                    b.setze(start + i, s, z[feld], stile[s])
+                    b.setze(start + i, s, _text(z[feld]) if s == "A" else z[feld], stile[s])
         b.dimension_bis(start + len(df) - 1)
         korrekturen.append(f"{name}: {len(df)} Zeilen ergänzt")
 
-    # Formeln: Bereiche, KLT-Gewicht fuer Text-KLT (SCH), Staplerfahrer-Spalte
+    # Formeln: Bereiche, Zahl/Text, Stammdaten zuerst, leere Felder, KLT "SCH"
+    # (ys.verbessere_formel), Staplerfahrer-Spalte
     kopf_f = blatt("Almanca").wert_text(4, "F", shared) if "Almanca" in pfade else ""
-    zaehler = {"bereiche": 0, "klt": 0, "stapler": 0}
+    dynamisch = "xl/metadata.xml" in teile     # Excel-365-Formeln: cm="1" wie in der Vorlage
+    zaehler = {"bereiche": 0, "stapler": 0}
+    arten = Counter()
     for name in ys.PLANUNGSBLAETTER + ("Planung für Staplerfahrer",):
         if name not in pfade:
             continue
@@ -676,13 +772,21 @@ def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = No
                 continue
             text = f.text
             neu = ys._BEGRENZTER_BEREICH.sub(lambda m: f"{m.group(1)}!${m.group(2)}:${m.group(3)}", text)
-            neu = ys._STAMMDATEN_BEREICH.sub(lambda m: f"Stammdaten!${m.group(1)}$2:${m.group(2)}${max(int(m.group(3)), bis)}", neu)
+            neu = ys._stammdaten_bereiche_angleichen(neu, bis)
             if neu != text:
                 zaehler["bereiche"] += 1
-            klt = re.sub(r"VLOOKUP\(VALUE\(\$R(\d+)\),", r"VLOOKUP(IFERROR(VALUE($R\1),$R\1),", neu)
-            if klt != neu:
-                zaehler["klt"] += 1
-                neu = klt
+            zelle = f.getparent()
+            ref = zelle.get("r", "")
+            spalte = _spalte(ref) if ref else ""
+            zeile = int(ref[len(spalte):]) if ref else 0
+            if name in ys.PLANUNGSBLAETTER and zeile >= ys.ERSTE_DATENZEILE:
+                neu, a = ys.verbessere_formel(neu, spalte, zeile, bis)
+                arten.update(a)
+                if ys.braucht_array(spalte, neu) and f.get("t") != "array":
+                    f.set("t", "array")
+                    f.set("ref", ref)
+                    if dynamisch:
+                        zelle.set("cm", "1")
             if kopf_f and kopf_f.strip() != "VW NR." and 'MATCH("VW NR.",' in neu:
                 neu = neu.replace('MATCH("VW NR.",', 'MATCH("' + kopf_f.replace('"', '""') + '",')
                 zaehler["stapler"] += 1
@@ -691,8 +795,7 @@ def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = No
     if zaehler["bereiche"]:
         korrekturen.append(f"Nachschlage-Bereiche in {ys._stk(zaehler['bereiche'])} Formeln erweitert "
                            f"(Stammdaten bis Zeile {bis}, Werke/Hilfsdaten/Maliteslimalan ganze Spalten)")
-    if zaehler["klt"]:
-        korrekturen.append(f"KLT Gewicht (Spalte S) rechnet jetzt auch für KLT-Art „SCH“ ({ys._stk(zaehler['klt'])} Formeln)")
+    korrekturen += ys.formel_korrekturen(arten)
     if zaehler["stapler"]:
         korrekturen.append(f"„Planung für Staplerfahrer“ liest Spalte „{kopf_f.strip()}“ ({ys._stk(zaehler['stapler'])} Formeln)")
 
@@ -719,7 +822,7 @@ def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = No
     with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as zout:
         for n in namen:
             zout.writestr(n, teile[n])
-    return Vorlagenergebnis(puffer.getvalue(), (erste, letzte_neu), bis, korrekturen)
+    return Vorlagenergebnis(puffer.getvalue(), (erste, letzte_neu), bis, korrekturen, status, len(neue), ergaenzt)
 
 
 def vorlage_schluessel(vorlage_pfad) -> tuple[set, set, set]:
@@ -739,14 +842,18 @@ def vorlage_schluessel(vorlage_pfad) -> tuple[set, set, set]:
     return keys, werke, mali
 
 
-def herleitung_excel(ableitung: Ableitung, korrekturen: list) -> bytes:
-    """Liste zum Nachpruefen: jede neue Stammdaten-Zeile mit Quelle,
-    Widersprueche, uebersprungene Zeilen, Werke/Abladestellen."""
+def herleitung_excel(ableitung: Ableitung, korrekturen: list, status: dict | None = None) -> bytes:
+    """Liste zum Nachpruefen: jede abgeleitete Stammdaten-Zeile mit Quelle und
+    wo sie in der Vorlage steht (neu / vorhandene Zeile ergaenzt),
+    Widersprueche, Werke/Abladestellen, Aenderungen an der Vorlage."""
     stamm = ableitung.stammdaten.copy()
     if "Letzter Bedarf SAP" in stamm:
         stamm["Letzter Bedarf SAP"] = pd.to_datetime(stamm["Letzter Bedarf SAP"]).dt.date
+    if status is not None and not stamm.empty:
+        stamm.insert(0, "In der Vorlage", [status.get(i, "") for i in stamm.index])
+    stamm = stamm.drop(columns=["In Vorlage"], errors="ignore")
     tabellen = {
-        "Stammdaten neu": stamm,
+        "Stammdaten abgeleitet": stamm,
         "Widersprüche": ableitung.widersprueche,
         "Schon in Vorlage": ableitung.uebersprungen,
         "Werke neu": ableitung.werke,
