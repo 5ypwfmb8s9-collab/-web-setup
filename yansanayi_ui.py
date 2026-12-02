@@ -76,6 +76,7 @@ def _lade(dateien, merken: bool) -> None:
     for datei in dateien:
         (ordner / Path(datei.name).name).write_bytes(datei.getvalue())
     funde = ys.finde_dateien(ordner)
+    st.session_state["ys_ordner"] = str(ordner)
     st.session_state["ys_erkannt"] = {typ: Path(p).name for typ, (p, _d) in funde.items()}
 
     vorlage_pfad, vorlage_name = None, ""
@@ -370,6 +371,117 @@ def _render_pruefung(daten: dict, vorlage) -> None:
             st.markdown(f"- {korrektur}")
 
 
+def _basis_vorlage() -> tuple[Path, str] | None:
+    """Vorlage, auf die neue Stammdaten aufgesetzt werden: die geladene,
+    sonst die gemerkte."""
+    vorlage = st.session_state.get("ys_vorlage")
+    if vorlage is not None and not vorlage.probleme and Path(vorlage.pfad).exists():
+        return Path(vorlage.pfad), st.session_state.get("ys_vorlage_name") or Path(vorlage.pfad).name
+    gemerkt = ys.gemerkte_vorlage()
+    if gemerkt:
+        return gemerkt[0], f"{gemerkt[1].get('name')} (gemerkt)"
+    return None
+
+
+def _uebernehme_vorlage(inhalt: bytes, name: str) -> None:
+    """Neue Vorlage merken und die geladenen Tagesdaten damit neu rechnen."""
+    pfad = Path(tempfile.mkdtemp(prefix="ys_stamm_")) / name
+    pfad.write_bytes(inhalt)
+    ys.merke_vorlage(pfad, name)
+    vorlage = ys.lade_vorlage(ys.LOKALE_VORLAGE)
+    st.session_state["ys_vorlage"] = vorlage
+    st.session_state["ys_vorlage_name"] = f"{name} (gemerkt)"
+    st.session_state.pop("ys_planung", None)
+    ordner = st.session_state.get("ys_ordner")
+    if ordner and Path(ordner).exists():
+        st.session_state["ys_daten"] = ys.lade_und_berechne(ys.finde_dateien(ordner), vorlage)
+
+
+def _render_stammdaten_ableiten() -> None:
+    with st.expander("🧱 Stammdaten aus alten Planungen ableiten (Palette, KLT, Füllmenge, Teile-Nr je Kunde)"):
+        st.caption(
+            "Alte Planungen (Blatt „Almanca“ im Format „PLANUNG SAP“, z. B. W48_Planung_….xlsx) und optional einen "
+            "SAP-Bedarfsexport über einen langen Zeitraum hochladen. Daraus werden je Kunde, Abladestelle und Artikel "
+            "Palettenart, KLT-Art, max. Kisten je Palette, Füllmenge und Teile-Nr des Kunden abgeleitet und als neue "
+            "Zeilen in die Stammdaten deiner Vorlage geschrieben. Bestehende Zeilen bleiben unverändert, sonst wird "
+            "in der Vorlage nur korrigiert, was zu leeren Feldern führt. Jede Zeile steht mit Quelle in der Prüfliste."
+        )
+        basis = _basis_vorlage()
+        if basis is None:
+            st.info("Zuerst die Planungsvorlage oben hochladen – auf sie werden die Stammdaten aufgesetzt.")
+            return
+        st.caption(f"Basis: {basis[1]}")
+        dateien = st.file_uploader("Alte Planungen + optional SAP-Bedarfshistorie (.xlsx)", type=["xlsx"],
+                                   accept_multiple_files=True, key="ys_stamm_upload")
+        if dateien and st.button("🧱 Stammdaten ableiten", key="ys_stamm_start"):
+            try:
+                import yansanayi_stammdaten as sd  # braucht lxml (requirements.txt)
+            except ImportError as fehler:
+                st.error(f"Dafür fehlt ein Python-Paket ({fehler}). DISPO PRO einmal neu starten "
+                         "(Start_VW_AI.bat installiert es) oder „pip install lxml“.")
+                return
+            from dispo_dashboard import loaders
+            with st.spinner("Alte Planungen und SAP-Daten werden ausgewertet ..."):
+                ordner = Path(tempfile.mkdtemp(prefix="ys_stamm_in_"))
+                pfade = []
+                for datei in dateien:
+                    pfad = ordner / Path(datei.name).name
+                    pfad.write_bytes(datei.getvalue())
+                    pfade.append(pfad)
+                planungen = [sd.lese_alte_planung(p) for p in pfade if sd.ist_alte_planung(p)]
+                bedarf = [ys.lade_bedarf(p) for p in pfade if loaders.dateityp(p) == "bedarf"]
+                if not planungen and not bedarf:
+                    st.error("Keine alte Planung und kein Bedarfsexport erkannt.")
+                    return
+                sap = pd.concat(bedarf, ignore_index=True) if bedarf else None
+                vorlage = ys.lade_vorlage(basis[0])
+                keys, werke, mali = sd.vorlage_schluessel(basis[0])
+                ableitung = sd.leite_ab(planungen, sap, vorlage, keys, werke, mali)
+                ergebnis = sd.schreibe_vorlage(basis[0], ableitung)
+                st.session_state["ys_stamm_ergebnis"] = {
+                    "ableitung": ableitung, "ergebnis": ergebnis,
+                    "herleitung": sd.herleitung_excel(ableitung, ergebnis.korrekturen),
+                    "quellen": [p.name for p in pfade], "planungen": len(planungen), "bedarf": len(bedarf),
+                    "name": f"{Path(basis[1].replace(' (gemerkt)', '')).stem}_Stammdaten.xlsx",
+                }
+        res = st.session_state.get("ys_stamm_ergebnis")
+        if not res:
+            return
+        abl, erg = res["ableitung"], res["ergebnis"]
+        s = abl.stammdaten
+        mit_palette = int(s["Paletten"].notna().sum()) if not s.empty else 0
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Neue Stammdaten-Zeilen", len(s))
+        m2.metric("mit Beleg aus alten Planungen", int((s["Belege Planung"] != "").sum()) if not s.empty else 0)
+        m3.metric("mit Palette + KLT", mit_palette)
+        m4.metric("Widersprüche", len(abl.widersprueche))
+        st.caption(f"Quellen: {res['planungen']} alte Planung(en), {res['bedarf']} Bedarfsexport(e). "
+                   f"Neue Zeilen in „Stammdaten“ {erg.stammdaten_zeilen[0]}–{erg.stammdaten_zeilen[1]}.")
+        for korrektur in erg.korrekturen:
+            st.markdown(f"- {korrektur}")
+        if not abl.widersprueche.empty:
+            st.markdown("**Widersprüche** (zum Nachprüfen – verwendet wurde die Spalte „verwendet“):")
+            _tabelle(abl.widersprueche, "ys_stamm_widersprueche", maximal=300)
+        ohne = s[s["Paletten"].isna()] if not s.empty else s
+        if not ohne.empty:
+            st.markdown(f"**{len(ohne)} Kombinationen ohne Verpackungsdaten** (Kunde/Artikel in keiner alten Planung) "
+                        "– bitte Palette und KLT Art einmal in den Stammdaten ergänzen:")
+            _tabelle(ohne[["Abladestelle", "Lagerort", "Lagerort SAP", "VW NR.", "Norm NR.", "Füllmenge",
+                           "Letzter Bedarf SAP"]], "ys_stamm_ohne", daten=["Letzter Bedarf SAP"], maximal=300)
+        d1, d2, d3 = st.columns(3)
+        d1.download_button("📥 Neue Vorlage herunterladen", data=erg.datei, file_name=res["name"],
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           key="ys_stamm_download")
+        d2.download_button("📥 Prüfliste (Herleitung) herunterladen", data=res["herleitung"],
+                           file_name="Stammdaten_Herleitung.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           key="ys_stamm_herleitung")
+        if d3.button("✅ Neue Vorlage übernehmen (merken)", key="ys_stamm_uebernehmen"):
+            _uebernehme_vorlage(erg.datei, res["name"])
+            st.session_state.pop("ys_stamm_ergebnis", None)
+            st.rerun()
+
+
 def render_yansanayi_tab() -> None:
     st.title(ys.TITEL)
     st.markdown('<span class="vwai-badge">✨ Yan Sanayi – Planung & Bestand</span>', unsafe_allow_html=True)
@@ -378,6 +490,7 @@ def render_yansanayi_tab() -> None:
         "und Rückstände je Firma ansehen, Planung erstellen. Die VW-Reiter bleiben davon unberührt."
     )
     _render_datenquelle()
+    _render_stammdaten_ableiten()
     daten = st.session_state.get("ys_daten")
     if not daten:
         return

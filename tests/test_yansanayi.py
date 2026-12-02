@@ -5,6 +5,7 @@ Bedarf-/Bestand-/ZMM1000-Export vom 02.12.2026) und eine kleine, selbst
 gebaute Vorlage mit denselben Blaettern/Spalten wie die Yansanayi-Vorlage -
 keine Kundendaten im Repository. Ein Test laeuft zusaetzlich mit der echten
 Vorlagen-Struktur (dispo_dashboard/planung_vorlage.xlsx)."""
+import dataclasses
 import io
 from pathlib import Path
 
@@ -115,6 +116,8 @@ def _baue_vorlage(pfad: Path) -> Path:
             ws[f"N{r}"] = ArrayFormula(
                 f"N{r}", f'=IFERROR(INDEX(Stammdaten!$N$2:$N$4,MATCH(1,(Stammdaten!$C$2:$C$4=$C{r})'
                          f'*(Stammdaten!$G$2:$G$4=$G{r}),0)),"PRÜFEN")')
+            ws[f"S{r}"] = (f'=IF(OR($R{r}="",$R{r}="PRÜFEN"),"",IFERROR(VLOOKUP(VALUE($R{r}),'
+                           f'\'Almanca Hilfsdaten\'!$I$1:$J$3,2,FALSE),"PRÜFEN"))')
             ws[f"W{r}"] = False
     stamm = wb.create_sheet("Stammdaten")
     stamm.append(["Werk", "Abladestelle", "Lagerort", "Lagerort SAP", "Bestellnr. *", "VW NR.", "Norm NR.",
@@ -204,7 +207,8 @@ def test_firma_teile_nr_fuellmenge_aus_sap_sonst_vorlage(daten):
     p = daten["positionen"].set_index("Norm-Nr")
     assert p.loc[A_TEIL, "Firma"] == "KUNDE A WERK 1"            # Name aus Tabelle1
     assert p.loc[A_TEIL, "Firma SAP"] == "KUNDE A GMBH"
-    assert p.loc[A_PAL, "Füllmenge"] == 88 and p.loc[A_PAL, "Füllmenge Quelle"] == "SAP"
+    assert p.loc[A_PAL, "Füllmenge"] == 88 and p.loc[A_PAL, "Füllmenge Quelle"] == "Stammdaten"
+    assert p.loc[A_TEIL, "Füllmenge"] == 400 and p.loc[A_TEIL, "Füllmenge Quelle"] == "SAP"
     assert p.loc[A_PAL, "Teile-Nr"] == "TB-0124"
 
 
@@ -221,8 +225,11 @@ def test_ersatz_fuer_fehlende_werte_nur_wenn_eindeutig(exporte, vorlage, tmp_pat
     p = ys.lade_und_berechne(dateien, vorlage)["positionen"].set_index("Norm-Nr")
     assert p.loc[A_RUND, "Füllmenge"] == 1000 and p.loc[A_RUND, "Füllmenge Quelle"] == "Vorlage"
     assert p.loc[A_RUND, "Teile-Nr"] == "TD-1"
-    assert pd.isna(p.loc[A_PAL, "Füllmenge"])            # Vorlage widersprüchlich (1.000 / 88) -> kein Ersatz
-    assert p.loc[A_PAL, "Teile-Nr"] == ""
+    assert p.loc[A_PAL, "Füllmenge"] == 88 and p.loc[A_PAL, "Füllmenge Quelle"] == "Stammdaten"
+    assert p.loc[A_PAL, "Teile-Nr"] == ""                 # weder SAP, Stammdaten noch eindeutig in Hilfsdaten
+    ohne_stamm = dataclasses.replace(vorlage, stamm_je_ort={}, stamm_je_empf={})
+    p2 = ys.lade_und_berechne(dateien, ohne_stamm)["positionen"].set_index("Norm-Nr")
+    assert pd.isna(p2.loc[A_PAL, "Füllmenge"])           # Hilfsdaten widersprüchlich (1.000 / 88) -> kein Ersatz
 
 
 def test_lagerort_ersatz_und_werk_aus_vorlage(daten):
@@ -374,3 +381,171 @@ def test_mit_echter_vorlagen_struktur(daten):
     wb = openpyxl.load_workbook(io.BytesIO(erg.datei))
     assert A_PAL in _zeilen(wb["Almanca"])
     assert wb["Almanca"]["AB4"].value == "Schon ausgebucht"
+
+
+# --- Stammdaten aus alten Planungen (yansanayi_stammdaten.py) --------------------------
+
+import zipfile
+
+import yansanayi_stammdaten as sd
+
+KOPF_ALT = ["WERK", "ABL. STELLE", "VW NR.", "Norm NR.", "Gewicht part", "MENGE", "FÜLL-MENGE", "PACK-EINHEITEN",
+            "Abholdatum", "Paletten", "Paletten Gewicht", "Palettenanzahl", "KLT Art", "KLT Gewicht"]
+S1, S2, S3, S4, S5, K1, K2, M1, X1 = (999100071, 999100072, 999100073, 999100074, 999100075, 999100091,
+                                       999100092, 999100095, 999100081)
+
+
+def _alte_planung(pfad: Path, bloecke, plants=()) -> Path:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Almanca"
+    ws["A1"] = "PLANUNG SAP"
+    for i, k in enumerate(KOPF_ALT, start=1):
+        ws.cell(row=2, column=i, value=k)
+    r = 3
+    for block in bloecke:
+        for zeile in block:
+            for i, wert in enumerate(zeile, start=1):
+                ws.cell(row=r, column=i, value=wert)
+            r += 1
+        ws.cell(row=r, column=4, value="#N/A")   # Trennzeile wie in den echten Planungen
+        r += 1
+    if plants:
+        ws.cell(row=40, column=20, value="Plant")
+        ws.cell(row=40, column=21, value="Cari")
+        for j, (code, empf) in enumerate(plants, start=41):
+            ws.cell(row=j, column=20, value=code)
+            ws.cell(row=j, column=21, value=empf)
+        ws.cell(row=50, column=20, value="Norm Kodu")
+        ws.cell(row=50, column=21, value="Malzeme Ağırlığı")
+        ws.cell(row=51, column=20, value=M1)
+        ws.cell(row=51, column=21, value=0.05)
+    wb.save(pfad)
+    return pfad
+
+
+@pytest.fixture
+def alte_planungen(tmp_path):
+    w48 = _alte_planung(tmp_path / "W48_Planung_24.11_Test.xlsx", [
+        # Code-Block: Code in A, Warenempfaenger in B, Kundenname in A der 2. Zeile
+        [("AB7", 8000000070, "T-71", S1, 0.02, "1800", 60, 30, "Karton", "europ/2", 10, 1, "sch", 0.4),
+         ("Kunde S", None, "T-72", S2, 0.03, "6000", 100, 60, "Karton", "europ/2", 10, 2, "sch", 0.4),
+         (None, None, "T-73", S3, 0.01, "1000", 250, 4, "KLT", "-", 0, 0, 3147, 0.57),
+         (None, None, "T-74", S4, 0.01, "4000", 500, 8, "KLT", "europ/2", 10, 1, 3147, 0.57),
+         (None, None, "T-75", S5, 0.01, "2000", 250, 8, "KLT", "europ/2", 10, 1, 3147, 0.57)],
+        # Mischpaletten: 40 KLT auf 5 Paletten -> 8 je Palette (kein echter Kundenwert)
+        [("AB7", 8000000070, "T-81", X1, 0.01, "10000", 250, 40, "KLT", "europ", 25, 5, 3147, 0.57)],
+        # Kunde mit Namen und KLT auf EUROP: volle Paletten mit 48 KLT
+        [("Kunde K", 8000000090, "K-1", K1, 0.04, "8448", 176, 48, "KLT", "europ", 25, 1, 3147, 0.57),
+         (None, 8000000090, "K-2", K2, 0.04, "33600", 350, 96, "KLT", "europ", 25, 2, 3147, 0.57)],
+        # Kunde nur in der Planung (nicht in SAP), ohne Code
+        [("Kunde M", 8000000095, "M-1", M1, None, "500", 100, 5, "", "europ", 25, 1, "sch", 0.4)],
+    ], plants=[("AB7", 8000000070), ("AB8", 8000000080)])
+    w43 = _alte_planung(tmp_path / "W43_Planung_19.10_Test.xlsx", [
+        [("AB7", "#N/A", "T-72", S2, 0.03, "3000", 100, 30, "", "europ", 25, 1, "SCH", 0.4)],
+    ])
+    return [sd.lese_alte_planung(w43), sd.lese_alte_planung(w48)]
+
+
+@pytest.fixture
+def sap_historie(tmp_path):
+    zeilen = [_bedarf_zeile("", "", "4500000090", 8000000090, "KUNDE K GMBH", K1, "2025-05-02", 1000, 2000000090,
+                            "KUNDE K GMBH", 88, 0.044, teile="K-1"),
+              _bedarf_zeile("", "", "4500000091", 8000000090, "KUNDE K GMBH", K2, "2025-05-02", 1000, 2000000090,
+                            "KUNDE K GMBH", 350, 0.038, teile="K-2")]
+    return ys.lade_bedarf(_schreibe(tmp_path / "EXPORT_20251202_100000.xlsx", BEDARF_KOPF, zeilen))
+
+
+@pytest.fixture
+def ableitung(alte_planungen, sap_historie, vorlage):
+    keys, werke, mali = sd.vorlage_schluessel(vorlage.pfad)
+    return sd.leite_ab(alte_planungen, sap_historie, vorlage, keys, werke, mali)
+
+
+def _zeile(abl, lagerort, norm):
+    s = abl.stammdaten
+    treffer = s[(s["Lagerort"].astype(str).str.upper() == str(lagerort).upper()) & (s["Norm NR."] == norm)]
+    assert len(treffer) == 1, (lagerort, norm, s[["Lagerort", "Norm NR."]].to_string())
+    return treffer.iloc[0]
+
+
+def test_alte_planung_erkannt_und_bloecke_zugeordnet(alte_planungen, vorlage):
+    assert sd.ist_alte_planung(vorlage.pfad.parent / "W48_Planung_24.11_Test.xlsx")
+    assert not sd.ist_alte_planung(vorlage.pfad)
+    w48 = alte_planungen[1]
+    assert w48.abladestellen == {"AB7": 8000000070, "AB8": 8000000080}
+    assert w48.gewichte[str(M1)] == 0.05
+    assert len(w48.zeilen) == 9 and w48.zeilen["Block"].nunique() == 4
+
+
+def test_palette_klt_und_kisten_je_palette(ableitung):
+    karton = _zeile(ableitung, "AB7", S2)                 # 60 Kartons auf 2 x EUROP/2 -> 30 je Palette
+    assert (karton["Paletten"], karton["KLT Art"], karton["Anzahl "]) == ("EUROP/2", "SCH", 30)
+    assert pd.isna(karton["Anzahl Pro Lage"])             # bei Kartons unbekannt
+    klt = _zeile(ableitung, "AB7", S4)                    # KLT auf EUROP/2 -> Standard 32, 8 je Lage
+    assert (klt["Paletten"], klt["KLT Art"], klt["Anzahl "], klt["Anzahl Pro Lage"]) == ("EUROP/2", "003147", 32, 8)
+    ohne = _zeile(ableitung, "AB7", S3)                   # nur "-" beobachtet -> haeufigste KLT-Palette des Kunden
+    assert ohne["Paletten"] == "EUROP/2" and "gleicher Kunde" in ohne["Quelle"]
+    misch = _zeile(ableitung, "AB7", X1)                  # 8 je Palette = Mischpalette -> Standard 64
+    assert (misch["Paletten"], misch["Anzahl "]) == ("EUROP", 64)
+    assert _zeile(ableitung, "AB7", S1)["Werk"] == "Kunde S"
+
+
+def test_kundenwert_volle_paletten_und_fuellmenge_aus_planung(ableitung):
+    k1 = _zeile(ableitung, 8000000090, K1)                # SAP ohne Abladestelle -> Warenempfaenger als Lagerort
+    assert (k1["Paletten"], k1["KLT Art"], k1["Anzahl "]) == ("EUROP", "003147", 48)   # Kunde laedt 48 statt 64
+    assert k1["Füllmenge"] == 176 and k1["VW NR."] == "K-1"                              # Planung vor SAP (88)
+    w = ableitung.widersprueche
+    assert ((w["Norm-Nr"] == K1) & (w["Feld"] == "Füllmenge") & (w["SAP"] == 88)).any()
+    assert ((w["Norm-Nr"] == S2) & (w["Feld"] == "Paletten")).any()                      # EUROP (W43) vs EUROP/2
+    m1 = _zeile(ableitung, "Kunde M", M1)                 # nur Planung: Kundenname als Lagerort
+    assert m1["Artikel"] == 0.05 and "Gewichtsliste" in m1["Quelle"]
+
+
+def test_werke_und_abladestellen_nur_ergaenzt_was_fehlt(ableitung):
+    assert set(ableitung.werke["Abladestelle"]) == {"AB7", "AB8"}
+    assert set(ableitung.werke["Firmenname"]) == {"Kunde S"}
+    assert dict(zip(ableitung.abladestellen["Teslimat yeri"], ableitung.abladestellen["Malı teslim alan"])) == {
+        "AB7": "8000000070", "AB8": "8000000080"}
+
+
+def test_neue_vorlage_geschrieben_rest_bleibt_gleich(ableitung, vorlage, tmp_path):
+    erg = sd.schreibe_vorlage(vorlage.pfad, ableitung)
+    neu = tmp_path / "neu.xlsx"
+    neu.write_bytes(erg.datei)
+    with zipfile.ZipFile(vorlage.pfad) as a, zipfile.ZipFile(neu) as b:
+        assert a.namelist() == b.namelist()
+        geaendert = {n for n in a.namelist() if a.read(n) != b.read(n)}
+        assert "xl/styles.xml" not in geaendert and "xl/worksheets/sheet10.xml" not in geaendert   # Tabelle1
+        assert 'fullCalcOnLoad="1"' in b.read("xl/workbook.xml").decode()
+    wb = openpyxl.load_workbook(neu)
+    st = wb["Stammdaten"]
+    erste, letzte = erg.stammdaten_zeilen
+    assert st.cell(row=erste - 1, column=1).value.startswith("Yan Sanayi")
+    zeilen = {(st.cell(row=r, column=3).value, st.cell(row=r, column=7).value): r for r in range(erste, letzte + 1)}
+    r = zeilen[("AB7", S4)]
+    assert [st.cell(row=r, column=c).value for c in (4, 6, 10, 12, 13, 14, 18)] == [
+        8000000070, "T-74", 500, 8, 32, "EUROP/2", "003147"]
+    assert ("8000000090" not in [k[0] for k in zeilen]) and (8000000090, K1) in zeilen    # Zahl wie in Spalte C der Planung
+    n6 = wb["Almanca"]["N6"].value.text
+    assert f"Stammdaten!$N$2:$N${erg.formel_bereich_bis}" in n6 and erg.formel_bereich_bis >= letzte
+    assert "IFERROR(VALUE($R6),$R6)" in wb["Almanca"]["S6"].value
+    assert wb["Werke"]["A5"].value == "AB7" and wb["Werke"]["B5"].value == "Kunde S"
+    geladen = ys.lade_vorlage(neu)
+    assert ("AB7", S4) in geladen.palette_bekannt and (8000000070, S4) in geladen.stamm_je_empf
+    assert geladen.probleme == []
+
+
+def test_app_nutzt_neue_stammdaten(ableitung, vorlage, tmp_path):
+    neu = tmp_path / "neu.xlsx"
+    neu.write_bytes(sd.schreibe_vorlage(vorlage.pfad, ableitung).datei)
+    geladen = ys.lade_vorlage(neu)
+    positionen = pd.DataFrame({
+        "Kunde": ["KUNDE M", "KUNDE K GMBH"], "2er-Nr": [2000000095, 2000000090], "Norm-Nr": [M1, K1],
+        "Werk": ["", ""], "Abladestelle": ["", ""], "Warenempfänger": [8000000095, 8000000090],
+        "Kundenmaterial": ["", "K-1"], "Füllmenge SAP": [None, 88], "Gewicht/Stk SAP": [None, 0.044],
+    })
+    p = ys.ergaenze_positionen(positionen, geladen)
+    assert p.loc[0, "Lagerort (Planung)"] == "Kunde M" and p.loc[0, "Lagerort Ersatz"] == "Stammdaten"
+    assert p.loc[0, "Teile-Nr"] == "M-1" and p.loc[0, "Teile-Nr Quelle"] == "Stammdaten"
+    assert p.loc[1, "Füllmenge"] == 176 and p.loc[1, "Füllmenge Quelle"] == "Stammdaten"

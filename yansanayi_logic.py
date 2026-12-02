@@ -221,6 +221,10 @@ class Vorlagendaten:
     werk_je_firma: dict = field(default_factory=dict)   # Firma -> Werk (eindeutig)
     palette_bekannt: set = field(default_factory=set)   # {(Lagerort, Norm-Nr)} mit Palette in Stammdaten
     kunden: dict = field(default_factory=dict)          # Müşteri (2er-Nr) -> Infos aus "Tabelle1"
+    # Stammdaten je (Lagerort, Norm-Nr) und je (Warenempfaenger = "Lagerort SAP", Norm-Nr):
+    # {"Lagerort": Wert aus Spalte C, "Füllmenge": .., "Teile-Nr": ..} - erste Zeile gewinnt (wie XLOOKUP)
+    stamm_je_ort: dict = field(default_factory=dict)
+    stamm_je_empf: dict = field(default_factory=dict)
     probleme: list = field(default_factory=list)        # Planung damit nicht moeglich
 
 
@@ -297,6 +301,18 @@ def lade_vorlage(pfad) -> Vorlagendaten:
                 norm = _artikelnr(norm)
                 if norm is not None and _text(ort) and _text(palette):
                     daten.palette_bekannt.add((_schluessel(ort), norm))
+        if {"Lagerort", "Norm NR."} <= set(stamm.columns):
+            leer = pd.Series([None] * len(stamm), index=stamm.index)
+            for ort, empf, norm, fuell, teile in zip(stamm["Lagerort"], stamm.get("Lagerort SAP", leer),
+                                                     stamm["Norm NR."], stamm.get("Füllmenge", leer),
+                                                     stamm.get("VW NR.", leer)):
+                norm = _artikelnr(norm)
+                if norm is None or not _text(ort):
+                    continue
+                eintrag = {"Lagerort": _text(ort), "Füllmenge": _zahl(fuell), "Teile-Nr": _text(teile)}
+                daten.stamm_je_ort.setdefault((_schluessel(ort), norm), eintrag)
+                if _artikelnr(empf) is not None:
+                    daten.stamm_je_empf.setdefault((_artikelnr(empf), norm), eintrag)
 
     if "Tabelle1" in xl.sheet_names:
         t1 = pd.read_excel(xl, sheet_name="Tabelle1")
@@ -376,20 +392,6 @@ def ergaenze_positionen(positionen: pd.DataFrame, vorlage: Vorlagendaten | None)
     p["Firma"] = [k.get("Firma") or f for k, f in zip(kunde, p["Firma SAP"])]
     norm = p["Norm-Nr"]
 
-    def mit_ersatz(sap: pd.Series, ersatz: dict, name: str, zahl: bool):
-        wert = sap.where(sap.notna() & (sap != ""))
-        quelle = pd.Series(np.where(wert.notna(), "SAP", ""), index=p.index, dtype=object)
-        aus_vorlage = norm.map(ersatz)
-        nutze = wert.isna() & aus_vorlage.notna()
-        wert = wert.where(~nutze, aus_vorlage)
-        quelle[nutze] = "Vorlage"
-        p[name] = pd.to_numeric(wert, errors="coerce") if zahl else wert.fillna("").map(_text)
-        p[f"{name} Quelle"] = quelle
-
-    mit_ersatz(p["Kundenmaterial"].map(_text).replace("", np.nan), v.teile_nr, "Teile-Nr", zahl=False)
-    mit_ersatz(p["Füllmenge SAP"].map(_zahl), v.fuellmenge, "Füllmenge", zahl=True)
-    mit_ersatz(p["Gewicht/Stk SAP"].map(_zahl), v.gewicht, "Gewicht/Stk", zahl=True)
-
     # Werk: SAP (Muhatap tanımı) -> Blatt "Werke" (eindeutig je Abladestelle,
     # sonst je Firma) -> Kurzname aus "Tabelle1" (Arama dizilimi).
     werk = []
@@ -415,9 +417,51 @@ def ergaenze_positionen(positionen: pd.DataFrame, vorlage: Vorlagendaten | None)
         else:
             lagerort.append(_text(empf))
             ersatz.append("Warenempfänger")
+    # Ohne SAP-Abladestelle: Lagerort so, wie ihn die Stammdaten fuer diesen
+    # Warenempfaenger + Artikel fuehren - damit die Excel-Formeln (Paletten,
+    # KLT Art ...), die ueber Spalte C suchen, die Zeile finden.
+    for i, (empf, n) in enumerate(zip(p["Warenempfänger"], norm)):
+        if not ersatz[i]:
+            continue
+        eintrag = v.stamm_je_empf.get((_artikelnr(empf), _artikelnr(n)))
+        if eintrag and _schluessel(eintrag["Lagerort"]) != _schluessel(lagerort[i]):
+            lagerort[i], ersatz[i] = eintrag["Lagerort"], "Stammdaten"
     p["Lagerort (Planung)"] = lagerort
     p["Lagerort Ersatz"] = ersatz
     p["Ziel"] = [f"{_text(e)}|{_text(a)}" for e, a in zip(p["Warenempfänger"], p["Abladestelle"])]
+
+    # Stammdaten-Zeile je Position (erst ueber den Lagerort, dann ueber den Warenempfaenger)
+    stamm = [v.stamm_je_ort.get((_schluessel(l), _artikelnr(n))) or v.stamm_je_empf.get((_artikelnr(e), _artikelnr(n))) or {}
+             for l, e, n in zip(p["Lagerort (Planung)"], p["Warenempfänger"], norm)]
+
+    def waehle(name: str, quellen: list, zahl: bool):
+        """Erster vorhandener Wert der Quellen (Reihenfolge = Vorrang)."""
+        werte, herkunft = [], []
+        for i in range(len(p)):
+            for quelle, serie in quellen:
+                w = serie[i]
+                if w is not None and not (isinstance(w, float) and math.isnan(w)) and w != "" and not str(w).startswith("#"):
+                    werte.append(w)
+                    herkunft.append(quelle)
+                    break
+            else:
+                werte.append(None)
+                herkunft.append("")
+        p[name] = pd.to_numeric(pd.Series(werte, dtype=object), errors="coerce").to_numpy() if zahl \
+            else [_text(w) for w in werte]
+        p[f"{name} Quelle"] = herkunft
+
+    # Teile-Nr: SAP je Auftragszeile, sonst Stammdaten, sonst Almanca Hilfsdaten (nur eindeutige)
+    waehle("Teile-Nr", [("SAP", list(p["Kundenmaterial"].map(_text))),
+                        ("Stammdaten", [s.get("Teile-Nr") for s in stamm]),
+                        ("Vorlage", list(norm.map(v.teile_nr)))], zahl=False)
+    # Fuellmenge: Stammdaten (wie bei VW - dort steht, was wirklich verladen wird)
+    # vor SAP-Kutu vor Almanca Hilfsdaten
+    waehle("Füllmenge", [("Stammdaten", [s.get("Füllmenge") for s in stamm]),
+                         ("SAP", list(p["Füllmenge SAP"].map(_zahl))),
+                         ("Vorlage", list(norm.map(v.fuellmenge)))], zahl=True)
+    waehle("Gewicht/Stk", [("SAP", list(p["Gewicht/Stk SAP"].map(_zahl))),
+                           ("Vorlage", list(norm.map(v.gewicht)))], zahl=True)
     return p
 
 
@@ -1134,6 +1178,15 @@ def pruefe_daten(daten: dict, vorlage: Vorlagendaten | None, min_kisten: int = M
             "In SAP die Verpackungsvorschrift pflegen (Spalte „Kutu“ im Bedarfsexport) oder in der Vorlage im "
             "Blatt „Almanca Hilfsdaten“ (Spalte C Norm-Nr, D Kutu Ici) eintragen – nur EIN Wert je Artikel.",
             tab(ohne_fm)))
+    sap_fm = pd.to_numeric(offen["Füllmenge SAP"], errors="coerce")
+    abweichend = offen[(offen["Füllmenge Quelle"] == "Stammdaten") & (sap_fm > 0) & (sap_fm != offen["Füllmenge"])]
+    if not abweichend.empty:
+        befunde.append(Befund(
+            "info", "Füllmenge aus den Stammdaten weicht von SAP (Kutu) ab",
+            "Die Planung rechnet mit der Füllmenge aus dem Blatt „Stammdaten“ (Spalte J) – dort steht, was laut "
+            "alten Planungen wirklich in eine Kiste kommt (oft 2 SAP-Kutu je KLT). Stimmt doch SAP, die Füllmenge in "
+            "„Stammdaten“ ändern.",
+            tab(abweichend, ["Firma", "Lagerort (Planung)", "Norm-Nr", "Teile-Nr", "Füllmenge", "Füllmenge SAP"])))
     ohne_gew = offen[offen["Gewicht/Stk"].isna()]
     if not ohne_gew.empty:
         befunde.append(Befund(

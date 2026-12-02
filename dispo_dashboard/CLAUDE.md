@@ -175,6 +175,13 @@ wie das Dashboard Dispo, ändert sie aber nicht. Wichtig:
   eindeutiger Ersatz). Details im Modul-Docstring.
 - Kundendaten: Die Yansanayi-Vorlage wird nur lokal gemerkt (`.yansanayi_vorlage.xlsx`, gitignored),
   nicht ins Repository legen ohne Rückfrage.
+- Stammdaten-Ableitung (`yansanayi_stammdaten.py`): alte Planungen (Layout „PLANUNG SAP“) + SAP-Historie →
+  neue Zeilen im Blatt „Stammdaten“. Die Vorlage wird per lxml direkt im XML geändert (nicht mit openpyxl
+  speichern – das verliert Kopf-/Fußzeilenbilder, customXml und die Excel-365-Formel-Metadaten). Spalte C
+  der Stammdaten muss genau so geschrieben werden wie die Planung Spalte C schreibt
+  (`planung_erstellung._lagerort_zellwert`), sonst finden die XLOOKUP-Formeln nichts.
+- In `ergaenze_positionen` haben Stammdaten Vorrang bei der Füllmenge (wie VW) und richten den Lagerort aus,
+  wenn SAP keine Abladestelle liefert.
 - Bekannte Schwäche des VW-Loaders (nicht geändert): `loaders.lade_bedarf` liest Abladestelle/
   Kundenmaterial ohne `dtype=str` – stehen an einem Tag nur Ziffern in der Spalte, gehen führende
   Nullen verloren („00420“ → 420). Der Yansanayi-Loader liest diese Spalten als Text.

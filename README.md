@@ -254,6 +254,41 @@ Regeln (mit den echten Exporten vom 02.12.2026 geprüft):
   „Planung für Staplerfahrer“ liest die Spalte „Teile Nummer“ statt „VW NR.“
   (sonst bleibt MALZEME leer), Überschriften „… YAN SANAYI“.
 
+### Stammdaten aus alten Planungen ableiten
+
+Im Reiter „Dispo Pro X Yansanayi“ unter **„🧱 Stammdaten aus alten Planungen
+ableiten“** (`yansanayi_stammdaten.py`): alte Planungen (Blatt „Almanca“ im
+Format „PLANUNG SAP“, z. B. `W48_Planung_24.11.xlsx`) und optional einen
+SAP-Bedarfsexport über einen langen Zeitraum hochladen → je Kunde
+(Warenempfänger), Abladestelle und Artikel werden abgeleitet und als neue
+Zeilen in das Blatt „Stammdaten“ der Vorlage geschrieben:
+
+- **Palettenart** (EUROP, EUROP/2, 111444) und **KLT-Art** (003147 oder SCH =
+  Karton): neueste Beobachtung der Kombination, sonst was der Kunde mit
+  derselben KLT-Art am häufigsten nimmt, sonst derselbe Artikel bei anderen
+  Kunden.
+- **Max. Kisten je Palette** (Spalte M „Anzahl“): beobachtete volle Paletten;
+  KLT 003147 sonst Standard (EUROP 64 = 16 je Lage × 4, EUROP/2 32, 111444 30)
+  oder die Obergrenze des Kunden (z. B. 48); Karton sonst 30. **Anzahl Pro
+  Lage** nur bei KLT (16 / 8 / 10).
+- **Füllmenge**: was laut alten Planungen wirklich verladen wurde (teils 2 SAP-
+  Kutu je KLT), sonst SAP-Kutu. **Teile-Nr des Kunden** und **Gewicht** aus SAP,
+  sonst aus der Planung bzw. der Gewichtsliste. Dieselbe Norm-Nr hat je Kunde
+  ihre eigene Teile-Nr.
+- Abladestellen-Codes eines Kunden mit vielen Werken (aus den Planungen und der
+  Tabelle „Plant → Cari“) mit Warenempfänger-Nr in „Werke“ und
+  „Maliteslimalan“; nur Fehlendes wird ergänzt, vorhandene Zeilen bleiben.
+
+Die neue Vorlage wird direkt im Excel-XML geschrieben – Kopf-/Fußzeilenbilder,
+Checkboxen und Excel-365-Formeln bleiben unverändert. Zusätzlich korrigiert:
+Nachschlage-Bereiche (Stammdaten, Werke, Hilfsdaten), KLT-Gewicht für „SCH“,
+Staplerfahrer-Blatt (Spalte „Teile Nummer“). Herunterladen oder mit
+„✅ Neue Vorlage übernehmen“ sofort verwenden; die **Prüfliste** (Herleitung,
+Widersprüche, Kombinationen ohne Verpackungsdaten) gibt es als eigene Datei.
+In der Planung haben die Stammdaten Vorrang vor SAP (Füllmenge) bzw. füllen
+Lücken (Teile-Nr, Lagerort ohne SAP-Abladestelle). Braucht das Paket `lxml`
+(steht in `requirements.txt`).
+
 ## Zentral hosten (Streamlit Community Cloud)
 
 Fuer Kollegen zugaenglich machen, ohne dass jeder Python lokal
@@ -335,6 +370,9 @@ Power-Automate-Variante (mit simulierten HTTP-Antworten) ab.
   Dashboard Dispo), UI-unabhaengig; Tests in `tests/test_produktionsbericht.py`.
 - `yansanayi_logic.py` / `yansanayi_ui.py` – Reiter „Dispo Pro X Yansanayi“
   (Logik UI-unabhaengig); Tests in `tests/test_yansanayi.py`.
+- `yansanayi_stammdaten.py` – Stammdaten aus alten Planungen + SAP-Historie
+  ableiten und in die Vorlage schreiben (Tests ebenfalls in
+  `tests/test_yansanayi.py`).
 - `requirements.txt` – Python-Abhaengigkeiten.
 - `.streamlit/secrets.toml.example` – Vorlage fuer die (nicht
   eingecheckte) `secrets.toml` mit den Flow-URLs (nur fuer die
