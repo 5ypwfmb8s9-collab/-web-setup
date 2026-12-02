@@ -272,7 +272,7 @@ def test_werte_statt_formeln_und_formeln_bleiben(daten, vorlage):
     assert isinstance(ws.cell(row=r, column=14).value, ArrayFormula)       # N bleibt Formel
     zusatz = [ws.cell(row=r, column=c).value for c in (29, 30)]
     assert zusatz == ["KUNDE B SE", "4500000001"]
-    assert [ws.cell(row=4, column=c).value for c in range(29, 33)] == list(ys.ZUSATZ_SPALTEN.values())
+    assert [ws.cell(row=4, column=c).value for c in range(29, 35)] == list(ys.ZUSATZ_SPALTEN.values())
     assert ws["M2"].value == "02.12. Yan Sanayi"
 
 
@@ -753,3 +753,103 @@ def test_teile_nr_von_anderem_werk_desselben_kunden(tmp_path, vorlage):
     werk2 = _zeile(abl, "PL2", NY)
     assert werk2["VW NR."] == "J-77" and "anderes Werk" in werk2["Quelle"]
     assert (werk2["Füllmenge"], werk2["Artikel"]) == (500, 0.01)
+
+
+# --- Kunden-Info (Avis, Spedition, Verpackung je Warenempfaenger) + Zugaenge ------------
+
+def _kunden_info(*zeilen):
+    """Tabelle wie Blatt "Kunden-Info": (Warenempfänger, Avis, Frist, Spedition, Verpackung, Hinweise,
+    Palette, KLT-Art, Max)."""
+    spalten = ["Warenempfänger", "Avis", "Avis-Frist / Abholung", "Spedition / Portal", "Verpackung", "Hinweise",
+               "Palette", "KLT-Art", "Max. Kisten je Palette"]
+    df = pd.DataFrame(list(zeilen), columns=spalten)
+    df["2er-Nr"], df["Kunde"] = 2000000999, "Kunde"
+    return df.reindex(columns=ys.KUNDEN_INFO_SPALTEN)
+
+
+def _zugaenge():
+    return pd.DataFrame([{"Portal": "Portal B", "Link": "https://portal.example", "Benutzer": "dispo",
+                          "Passwort": "geheim-123", "Für": "Kunde B"}]).reindex(columns=ys.ZUGAENGE_SPALTEN)
+
+
+def _leere_ableitung():
+    leer = pd.DataFrame()
+    return sd.Ableitung(pd.DataFrame(columns=list(sd.STAMMDATEN_SPALTEN.values())), leer, leer, leer, leer)
+
+
+def test_kunden_info_formeln_in_der_vorlage(tmp_path):
+    ki = _kunden_info((8000000033, "Portal Z", "2 Tage vorher", "Spedition Z", "Europalette + KLT", "kein Mix",
+                       "EUROP", "003147", 32))
+    erg = sd.schreibe_vorlage(_baue_formel_vorlage(tmp_path / "alt.xlsx"), _formel_ableitung(), kunden_info=ki,
+                              zugaenge=_zugaenge())
+    neu = tmp_path / "neu.xlsx"
+    neu.write_bytes(erg.datei)
+    wb = openpyxl.load_workbook(neu)
+    assert {"Kunden-Info", "Zugänge"} <= set(wb.sheetnames)
+    assert [c.value for c in wb["Kunden-Info"][1]] == ys.KUNDEN_INFO_SPALTEN
+    assert (wb["Almanca"]["AG4"].value, wb["Almanca"]["AH4"].value) == ("Avis / Abholung", "Kunden-Hinweise")
+    assert isinstance(wb["DHL UPS"]["AG7"].value, ArrayFormula)
+    m = xl.Mappe(neu)
+    for blatt in ("Almanca", "DHL UPS"):
+        m.leere_eingaben()
+        w = _eintragen(m, blatt, {5: (33, NX, 10000), 6: ("KX", NY, 500)})
+        ag = {r: xl.zelle_wert(m, blatt, f"AG{r}") for r in (5, 6, 7)}
+        ah = xl.zelle_wert(m, blatt, "AH5")
+        assert ag[5] == "Portal Z · 2 Tage vorher · Spedition Z" and ah == "Europalette + KLT · kein Mix", blatt
+        assert ag[6] == "" and ag[7] == "", blatt          # Warenempfaenger ohne Kunden-Info / leere Zeile
+        assert w[5]["D"] == 8000000033
+    geladen = ys.lade_vorlage(neu)
+    assert geladen.kunden_info[8000000033]["Avis / Abholung"] == "Portal Z · 2 Tage vorher · Spedition Z"
+    # zweites Schreiben ohne Kunden-Info: Blaetter und Formeln bleiben
+    zweit = sd.schreibe_vorlage(neu, _formel_ableitung())
+    with zipfile.ZipFile(io.BytesIO(zweit.datei)) as z, zipfile.ZipFile(neu) as a:
+        assert set(a.namelist()) == set(z.namelist())
+
+
+def test_planung_zeigt_kunden_info_ohne_passwoerter(exporte, vorlage, tmp_path):
+    ki = _kunden_info((8000000002, "Portal B", "2 Tage vorher", "Spedition B", "Europalette + KLT",
+                       "Deckel auf die Palette", "EUROP", "003147", None),
+                      (2000000003, "per Mail", "", "", "", "UPS-Kunden-Nr. X", "", "", None))
+    neu = tmp_path / "mit_kunden.xlsx"
+    neu.write_bytes(sd.schreibe_vorlage(vorlage.pfad, _leere_ableitung(), kunden_info=ki,
+                                        zugaenge=_zugaenge()).datei)
+    v = ys.lade_vorlage(neu)
+    assert v.probleme == [] and set(v.kunden_info) == {8000000002, 2000000003}
+    daten = ys.lade_und_berechne({t: (p, STICHTAG.date()) for t, p in exporte.items()}, v)
+    erg, wb = _plane(daten, v)
+    assert "Zugänge" not in wb.sheetnames and "Kunden-Info" in wb.sheetnames
+    alm = wb["Almanca"]
+    r = _zeilen(alm)[A_PAL]
+    assert alm.cell(row=r, column=33).value == "Portal B · 2 Tage vorher · Spedition B"
+    assert alm.cell(row=r, column=34).value == "Europalette + KLT · Deckel auf die Palette"
+    assert (alm["AG4"].value, alm["AH4"].value) == ("Avis / Abholung", "Kunden-Hinweise")
+    dhl = wb["DHL UPS"]
+    r = _zeilen(dhl)[A_EINZEL]
+    assert (dhl.cell(row=r, column=33).value, dhl.cell(row=r, column=34).value) == ("per Mail", "UPS-Kunden-Nr. X")
+    with zipfile.ZipFile(io.BytesIO(erg.datei)) as z:
+        assert not any(b"geheim-123" in z.read(n) for n in z.namelist())
+    assert erg.almanca.loc[erg.almanca["Norm-Nr"] == A_PAL, "Avis / Abholung"].iloc[0].startswith("Portal B")
+
+
+def test_kundenblatt_verpackung_in_der_ableitung(tmp_path, vorlage, alte_planungen):
+    zeilen = [_bedarf_zeile("W9", "PL9", "4500000901", 8000000901, "KUNDE N", NY, "2026-03-02", 1000,
+                            2000000901, "KUNDE N", 250, 0.02, teile="N-1"),
+              _bedarf_zeile("W9", "PL9", "4500000902", 8000000901, "KUNDE N", NX, "2026-03-02", 1000,
+                            2000000901, "KUNDE N", 500, 0.03, teile="N-2"),
+              _bedarf_zeile("", "", "4500000090", 8000000090, "KUNDE K GMBH", K1, "2026-03-02", 1000,
+                            2000000090, "KUNDE K GMBH", 88, 0.044, teile="K-1")]
+    sap = ys.lade_bedarf(_schreibe(tmp_path / "EXPORT_20260302_100000.xlsx", BEDARF_KOPF, zeilen))
+    ki = pd.concat([_kunden_info((8000000901, "", "", "", "1/2 Europalette + Karton", "", "EUROP/2", "SCH", 40)),
+                    _kunden_info((8000000090, "", "", "", "", "", 111444, "003147", None))])
+    regeln = pd.DataFrame([{"Warenempfänger": 8000000901, "Norm-Nr": NX, "Palette": "EUROP", "KLT-Art": "003147",
+                            "Max. Kisten je Palette": 80, "Anzahl Pro Lage": 16, "Quelle": "Kundenblatt Test"}])
+    abl = sd.leite_ab(alte_planungen, sap, vorlage, kunden_info=ki, artikel_regeln=regeln)
+    kunde = _zeile(abl, "PL9", NY)                       # nur SAP: Verpackung aus dem Kundenblatt
+    assert (kunde["Paletten"], kunde["KLT Art"], kunde["Anzahl "]) == ("EUROP/2", "SCH", 40)
+    assert "Paletten: Kundenblatt" in kunde["Quelle"] and "Anzahl: Kundenblatt" in kunde["Quelle"]
+    artikel = _zeile(abl, "PL9", NX)                     # Artikel-Regel vor der Kundenzeile
+    assert (artikel["Paletten"], artikel["KLT Art"], artikel["Anzahl "], artikel["Anzahl Pro Lage"]) == (
+        "EUROP", "003147", 80, 16)
+    assert "Kundenblatt (Artikel)" in artikel["Quelle"]
+    beobachtet = _zeile(abl, 8000000090, K1)              # eigene Beobachtung (alte Planung) gewinnt
+    assert (beobachtet["Paletten"], beobachtet["Anzahl "]) == ("EUROP", 48)

@@ -67,6 +67,18 @@ import yansanayi_logic as ys
 
 NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 NSMAP = {"m": NS}
+RNS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PKG_RNS = "http://schemas.openxmlformats.org/package/2006/relationships"
+CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
+WS_TYP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"
+WS_CT = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+KUNDEN_INFO_BREITE = {"2er-Nr": 12, "Kunde": 28, "Warenempfänger": 14, "Abladestelle": 34, "Avis": 45,
+                      "Avis-Frist / Abholung": 32, "Spedition / Portal": 40, "Verpackung": 34, "Hinweise": 70,
+                      "Palette": 9, "KLT-Art": 8, "Max. Kisten je Palette": 10, "Ansprechpartner": 60,
+                      "Quelle": 24, "Portal": 30, "Link": 45, "Benutzer": 28, "Passwort": 22, "Für": 40,
+                      "Hinweis": 50}
+KUNDEN_SPALTEN_PLANUNG = {"AG": ("Avis / Abholung", ys.AVIS_SPALTEN), "AH": ("Kunden-Hinweise", ys.HINWEIS_SPALTEN)}
+KUNDEN_INFO_BIS = 2000      # so viele Zeilen durchsuchen die Formeln in "Kunden-Info"
 
 PALETTEN_STANDARD = {("EUROP", "003147"): 64, ("EUROP/2", "003147"): 32, (111444, "003147"): 30,
                      ("EUROP", "SCH"): 30, ("EUROP/2", "SCH"): 30}
@@ -243,10 +255,38 @@ def _sap_kombis(sap_bedarf: pd.DataFrame | None, vorlage: ys.Vorlagendaten) -> p
     return letzte
 
 
+def _kundenblatt(kunden_info: pd.DataFrame | None, vorlage: ys.Vorlagendaten | None) -> tuple[dict, dict]:
+    """Kundenzeilen (Blatt "Kunden-Info") je Warenempfaenger und je 2er-Nr - aus
+    der uebergebenen Tabelle, sonst aus der Vorlage. Erste Zeile gewinnt."""
+    if kunden_info is not None and not kunden_info.empty:
+        zeilen = [z.to_dict() for _, z in kunden_info.iterrows()]
+    else:
+        zeilen = [{"Warenempfänger": e, **d} for e, d in (vorlage.kunden_info if vorlage is not None else {}).items()]
+    je_empf, je_2er = {}, {}
+    for z in zeilen:
+        empf, zweier = ys._artikelnr(ys._text(z.get("Warenempfänger"))), ys._artikelnr(ys._text(z.get("2er-Nr")))
+        if empf is not None:
+            je_empf.setdefault(empf, z)
+        if zweier is not None:
+            je_2er.setdefault(zweier, z)
+    return je_empf, je_2er
+
+
 def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vorlage: ys.Vorlagendaten,
              vorlage_stammdaten_keys: set | None = None, werke_codes: set | None = None,
-             mali_codes: set | None = None) -> Ableitung:
-    """Stammdaten-Zeilen je Warenempfaenger + Norm-Nr (Regeln: Modul-Docstring)."""
+             mali_codes: set | None = None, kunden_info: pd.DataFrame | None = None,
+             artikel_regeln: pd.DataFrame | None = None) -> Ableitung:
+    """Stammdaten-Zeilen je Warenempfaenger + Norm-Nr (Regeln: Modul-Docstring).
+    kunden_info: Tabelle wie Blatt "Kunden-Info" (Palette, KLT-Art, Max. Kisten
+    je Palette je Warenempfaenger/2er-Nr; ohne Angabe die der Vorlage).
+    artikel_regeln: Verpackung einzelner Artikel (Warenempfänger, Norm-Nr,
+    Palette, KLT-Art, Max. Kisten je Palette, Anzahl Pro Lage, Quelle)."""
+    blatt_empf, blatt_2er = _kundenblatt(kunden_info, vorlage)
+    regeln = {}
+    if artikel_regeln is not None and not artikel_regeln.empty:
+        for _, r in artikel_regeln.iterrows():
+            regeln.setdefault((ys._artikelnr(ys._text(r["Warenempfänger"])), ys._artikelnr(ys._text(r["Norm-Nr"]))),
+                              r.to_dict())
     tabellen = {}
     gewichte = {}
     for pl in planungen:
@@ -404,6 +444,21 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
         q["KLT Art"] = "Planung" if klt else ""
         palette = neueste(eigene, "Palette") if not eigene.empty else None
         q["Paletten"] = "Planung" if palette is not None else ""
+        # Kundenblatt (Kunden-Info): Artikel-Regel, dann Kundenzeile - vor Schluessen
+        # aus anderen Artikeln oder Kunden, nach der eigenen Beobachtung
+        zweier = ys._artikelnr(ys._text(s.get("2er-Nr"))) if s is not None else None
+        kblatt = blatt_empf.get(empf) or (blatt_2er.get(zweier) if zweier is not None else None)
+        regel = regeln.get((empf, norm))
+        for name_quelle, quelle in (("Kundenblatt (Artikel)", regel), ("Kundenblatt", kblatt)):
+            if not quelle:
+                continue
+            if palette is None and _palette(quelle.get("Palette")) is not None:
+                palette, q["Paletten"] = _palette(quelle.get("Palette")), name_quelle
+            if klt is None and _text(quelle.get("KLT-Art")):
+                klt, q["KLT Art"] = _klt(quelle.get("KLT-Art")), name_quelle
+        blatt_max = next((int(ys._zahl(x.get("Max. Kisten je Palette"))) for x in (regel, kblatt)
+                          if x and ys._zahl(x.get("Max. Kisten je Palette"))), None)
+        blatt_lage = ys._zahl((regel or {}).get("Anzahl Pro Lage"))
         if not b.empty:
             gruppe = neueste(b, "Gruppe")
         elif s is not None:
@@ -455,6 +510,15 @@ def leite_ab(planungen: list[AltePlanungen], sap_bedarf: pd.DataFrame | None, vo
                 quelle_anzahl = ("volle Paletten beobachtet" if obs_voll else
                                  "Kundenwert volle Paletten" if kunde_voll and anzahl == kunde_voll else
                                  "Standard Karton" if standard and anzahl == standard else "beobachtet")
+            # Kundenblatt nennt die Kisten je Palette: gilt, solange keine volle Palette beobachtet ist
+            if blatt_max and obs_voll and obs_voll != blatt_max:
+                widersprueche.append({"Warenempfänger": empf, "Norm-Nr": norm, "Feld": "Kisten je Palette",
+                                      "SAP": "", "Planung": obs_voll, "Kundenblatt": blatt_max, "Beleg": beleg(b),
+                                      "verwendet": "Planung (volle Paletten)"})
+            elif blatt_max:
+                anzahl, quelle_anzahl = max(blatt_max, obs_einzel or 0), "Kundenblatt"
+            if blatt_lage:
+                pro_lage = int(blatt_lage)
             q["Anzahl"] = quelle_anzahl if anzahl else ""
 
         zeilen.append({
@@ -568,6 +632,10 @@ class _Blatt:
         return c.get("s") if c is not None else None
 
     def setze(self, r: int, spalte: str, wert, stil: str | None = None, ueberschreiben: bool = False) -> None:
+        self.setze_element(r, spalte, lambda ref, s: _zelle(ref, wert, s), stil, ueberschreiben)
+
+    def setze_element(self, r: int, spalte: str, bauen, stil: str | None = None, ueberschreiben: bool = False) -> None:
+        """Zelle an der richtigen Stelle der Zeile einfuegen; bauen(ref, stil) liefert das <c>-Element."""
         zeile = self.zeile(r)
         ref = f"{spalte}{r}"
         alt = zeile.find(f"m:c[@r='{ref}']", NSMAP)
@@ -575,11 +643,11 @@ class _Blatt:
             belegt = alt.find("m:v", NSMAP) is not None or alt.find("m:f", NSMAP) is not None or alt.find("m:is", NSMAP) is not None
             if belegt and not ueberschreiben:
                 raise ValueError(f"Zelle {ref} ist schon belegt")
-            neu = _zelle(ref, wert, alt.get("s") if stil is None else stil)
+            neu = bauen(ref, alt.get("s") if stil is None else stil)
             alt.addprevious(neu)
             zeile.remove(alt)
             return
-        neu = _zelle(ref, wert, stil)
+        neu = bauen(ref, stil)
         nr = _spalten_nr(spalte)
         for c in zeile.findall("m:c", NSMAP):
             if _spalten_nr(_spalte(c.get("r"))) > nr:
@@ -625,6 +693,40 @@ class _Blatt:
     def formeln(self):
         return self.baum.iter(f"{{{NS}}}f")
 
+    def formel_text(self, r: int, spalte: str) -> str:
+        z = self.zeilen.get(r)
+        c = z.find(f"m:c[@r='{spalte}{r}']", NSMAP) if z is not None else None
+        f = c.find("m:f", NSMAP) if c is not None else None
+        return (f.text or "") if f is not None else ""
+
+    def spaltenbreite(self, spalte: str, breite: float) -> None:
+        """Breite einer Spalte setzen (vorhandene <col>-Bereiche werden geteilt)."""
+        nr = _spalten_nr(spalte)
+        cols = self.baum.find("m:cols", NSMAP)
+        if cols is None:
+            cols = etree.Element(f"{{{NS}}}cols")
+            self.daten.addprevious(cols)
+        for col in list(cols):
+            von, bis = int(col.get("min")), int(col.get("max"))
+            if von <= nr <= bis:
+                for a, b in ((von, nr - 1), (nr + 1, bis)):
+                    if a <= b:
+                        teil = etree.fromstring(etree.tostring(col))
+                        teil.set("min", str(a))
+                        teil.set("max", str(b))
+                        col.addprevious(teil) if a < nr else col.addnext(teil)
+                col.set("min", str(nr))
+                col.set("max", str(nr))
+                col.set("width", str(breite))
+                col.set("customWidth", "1")
+                return
+        neu = etree.Element(f"{{{NS}}}col", min=str(nr), max=str(nr), width=str(breite), customWidth="1")
+        for col in cols:
+            if int(col.get("min")) > nr:
+                col.addprevious(neu)
+                return
+        cols.append(neu)
+
     def dimension_bis(self, r: int, spalte_bis: str | None = None) -> None:
         dim = self.baum.find("m:dimension", NSMAP)
         if dim is None:
@@ -644,6 +746,106 @@ def _shared_strings(teile: dict) -> list:
         return []
     baum = etree.fromstring(xml)
     return ["".join(si.itertext()) for si in baum.findall("m:si", NSMAP)]
+
+
+def _formel_zelle(ref: str, formel: str, stil: str | None, dynamisch: bool) -> etree._Element:
+    """Einzel-Array-Formel (rechnet mit Bereichen), wie die uebrigen Excel-365-Formeln der Vorlage."""
+    c = etree.Element(f"{{{NS}}}c", r=ref)
+    if stil is not None:
+        c.set("s", stil)
+    c.set("t", "str")
+    if dynamisch:
+        c.set("cm", "1")
+    f = etree.SubElement(c, f"{{{NS}}}f", t="array", ref=ref)
+    f.text = formel
+    return c
+
+
+def kunden_formel(zeile: int, spalten: tuple) -> str:
+    """Spalte AG/AH der Planung: Kunden-Info-Spalten zum Warenempfaenger (Spalte D)
+    mit " · " verbunden - leer, wenn der Warenempfaenger dort nicht steht."""
+    kopf = ys.KUNDEN_INFO_SPALTEN
+    von = openpyxl.utils.get_column_letter(kopf.index(spalten[0]) + 1)
+    bis = openpyxl.utils.get_column_letter(kopf.index(spalten[-1]) + 1)
+    empf = openpyxl.utils.get_column_letter(kopf.index("Warenempfänger") + 1)
+    blatt = f"'{ys.KUNDEN_INFO_BLATT}'"
+    n = KUNDEN_INFO_BIS
+    return (f'IF($D{zeile}="","",IFERROR(_xlfn.TEXTJOIN(" · ",TRUE,_xlfn.XLOOKUP($D{zeile}&"",'
+            f'{blatt}!${empf}$2:${empf}${n}&"",{blatt}!${von}$2:${bis}${n})),""))')
+
+
+def _blatt_xml(df: pd.DataFrame, stil_kopf: str | None, stil: str | None) -> bytes:
+    """Neues Arbeitsblatt: Kopfzeile (fixiert, Autofilter) + Daten."""
+    zeilen, spalten = len(df) + 1, len(df.columns)
+    letzte = openpyxl.utils.get_column_letter(spalten)
+    ws = etree.Element(f"{{{NS}}}worksheet", nsmap={None: NS, "r": RNS})
+    etree.SubElement(ws, f"{{{NS}}}dimension", ref=f"A1:{letzte}{zeilen}")
+    view = etree.SubElement(etree.SubElement(ws, f"{{{NS}}}sheetViews"), f"{{{NS}}}sheetView", workbookViewId="0")
+    etree.SubElement(view, f"{{{NS}}}pane", ySplit="1", topLeftCell="A2", activePane="bottomLeft", state="frozen")
+    etree.SubElement(ws, f"{{{NS}}}sheetFormatPr", defaultRowHeight="15")
+    cols = etree.SubElement(ws, f"{{{NS}}}cols")
+    for i, name in enumerate(df.columns, start=1):
+        etree.SubElement(cols, f"{{{NS}}}col", min=str(i), max=str(i),
+                         width=str(KUNDEN_INFO_BREITE.get(name, 18)), customWidth="1")
+    daten = etree.SubElement(ws, f"{{{NS}}}sheetData")
+    for r, werte in enumerate([list(df.columns), *df.astype(object).values.tolist()], start=1):
+        zeile = etree.SubElement(daten, f"{{{NS}}}row", r=str(r))
+        for i, wert in enumerate(werte, start=1):
+            if wert is None or (isinstance(wert, float) and math.isnan(wert)) or _text(wert) == "":
+                continue
+            zeile.append(_zelle(f"{openpyxl.utils.get_column_letter(i)}{r}", wert, stil_kopf if r == 1 else stil))
+    etree.SubElement(ws, f"{{{NS}}}autoFilter", ref=f"A1:{letzte}{zeilen}")
+    etree.SubElement(ws, f"{{{NS}}}pageMargins", left="0.7", right="0.7", top="0.75", bottom="0.75",
+                     header="0.3", footer="0.3")
+    return etree.tostring(ws, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+
+def _xml(baum) -> bytes:
+    return etree.tostring(baum, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+
+def _setze_blatt(teile: dict, name: str, xml: bytes, filter_ref: str) -> bool:
+    """Blatt `name` ersetzen oder (neu) hinten anhaengen: workbook.xml, Beziehung,
+    Content-Type und Filter-Name. True = neu angelegt."""
+    pfade = pe._blatt_pfade(teile)
+    wb = etree.fromstring(teile["xl/workbook.xml"])
+    sheets = wb.find("m:sheets", NSMAP)
+    neu = name not in pfade
+    if neu:
+        nummern = [int(m.group(1)) for n in teile if (m := re.fullmatch(r"xl/worksheets/sheet(\d+)\.xml", n))]
+        pfad = f"xl/worksheets/sheet{max(nummern, default=0) + 1}.xml"
+        rels = etree.fromstring(teile["xl/_rels/workbook.xml.rels"])
+        rid = f"rId{max((int(x) for r in rels if (x := re.sub(r'\D', '', r.get('Id', '')))), default=0) + 1}"
+        etree.SubElement(rels, f"{{{PKG_RNS}}}Relationship", Id=rid, Type=WS_TYP, Target=pfad.removeprefix("xl/"))
+        teile["xl/_rels/workbook.xml.rels"] = _xml(rels)
+        ct = etree.fromstring(teile["[Content_Types].xml"])
+        etree.SubElement(ct, f"{{{CT_NS}}}Override", PartName="/" + pfad, ContentType=WS_CT)
+        teile["[Content_Types].xml"] = _xml(ct)
+        blatt = etree.SubElement(sheets, f"{{{NS}}}sheet", name=name,
+                                 sheetId=str(max(int(x.get("sheetId")) for x in sheets) + 1))
+        blatt.set(f"{{{RNS}}}id", rid)
+        if "docProps/app.xml" in teile:     # Blattliste dort ist optional - lieber weg als falsch
+            app = etree.fromstring(teile["docProps/app.xml"])
+            for kind in list(app):
+                if etree.QName(kind).localname in ("HeadingPairs", "TitlesOfParts"):
+                    app.remove(kind)
+            teile["docProps/app.xml"] = _xml(app)
+    else:
+        pfad = pfade[name]
+    teile[pfad] = xml
+    index = [x.get("name") for x in sheets].index(name)
+    namen = wb.find("m:definedNames", NSMAP)
+    if namen is None:
+        namen = etree.Element(f"{{{NS}}}definedNames")
+        sheets.addnext(namen)
+    for d in list(namen):
+        if d.get("name") == "_xlnm._FilterDatabase" and d.get("localSheetId") == str(index):
+            namen.remove(d)
+    filt = etree.SubElement(namen, f"{{{NS}}}definedName", name="_xlnm._FilterDatabase",
+                            localSheetId=str(index), hidden="1")
+    filt.text = f"'{name}'!{filter_ref}"
+    teile["xl/workbook.xml"] = _xml(wb)
+    return neu
 
 
 STAMMDATEN_SPALTEN = {"A": "Werk", "B": "Abladestelle", "C": "Lagerort", "D": "Lagerort SAP", "F": "VW NR.",
@@ -686,11 +888,16 @@ def _stammdaten_index(st: _Blatt, shared: list) -> dict:
     return index
 
 
-def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = None) -> Vorlagenergebnis:
+def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = None,
+                    kunden_info: pd.DataFrame | None = None, zugaenge: pd.DataFrame | None = None) -> Vorlagenergebnis:
     """Neue Vorlage = alte Vorlage + abgeleitete Stammdaten/Werke/
     Maliteslimalan + Formel-Korrekturen. Nur die betroffenen Zellen und
     Formeltexte werden geaendert, alles andere (Kopf-/Fusszeilenbilder,
-    Checkboxen, Excel-365-Formeln, Tabellen) bleibt bitgenau erhalten."""
+    Checkboxen, Excel-365-Formeln, Tabellen) bleibt bitgenau erhalten.
+    kunden_info / zugaenge: Tabellen fuer die Blaetter "Kunden-Info" und
+    "Zugänge" (ersetzen vorhandene; ohne Angabe bleiben sie, wie sie sind).
+    Gibt es "Kunden-Info", zeigen die Planungsblaetter je Zeile in AG/AH
+    Avis/Abholung und Kunden-Hinweise zum Warenempfaenger."""
     stand = stand or date.today()
     with zipfile.ZipFile(vorlage_pfad) as z:
         namen = z.namelist()
@@ -758,10 +965,47 @@ def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = No
         b.dimension_bis(start + len(df) - 1)
         korrekturen.append(f"{name}: {len(df)} Zeilen ergänzt")
 
+    # Kunden-Info + Zugaenge (eigene Blaetter, hinten angehaengt bzw. ersetzt)
+    stil_kopf = st.stil(1, "A")
+    for name, df, spalten in ((ys.KUNDEN_INFO_BLATT, kunden_info, ys.KUNDEN_INFO_SPALTEN),
+                              (ys.ZUGAENGE_BLATT, zugaenge, ys.ZUGAENGE_SPALTEN)):
+        if df is None:
+            continue
+        df = df.reindex(columns=spalten)
+        letzte_spalte = openpyxl.utils.get_column_letter(len(spalten))
+        neu_angelegt = _setze_blatt(teile, name, _blatt_xml(df, stil_kopf, None),
+                                    f"$A$1:${letzte_spalte}${len(df) + 1}")
+        korrekturen.append(f"Blatt „{name}“ {'neu' if neu_angelegt else 'ersetzt'}: {len(df)} Zeilen")
+    pfade = pe._blatt_pfade(teile)
+    dynamisch = "xl/metadata.xml" in teile     # Excel-365-Formeln: cm="1" wie in der Vorlage
+    if ys.KUNDEN_INFO_BLATT in pfade:
+        neu_formeln = 0
+        for name in ys.PLANUNGSBLAETTER:
+            if name not in pfade:
+                continue
+            b = blatt(name)
+            stil_kopf_planung = b.stil(4, "AA") or b.stil(4, "W")
+            for spalte, (titel, _) in KUNDEN_SPALTEN_PLANUNG.items():
+                if b.wert_text(4, spalte, shared) != titel:
+                    b.setze(4, spalte, titel, stil_kopf_planung, ueberschreiben=True)
+                b.spaltenbreite(spalte, 45 if spalte == "AG" else 60)
+            zeilen = [r for r in sorted(b.zeilen) if r >= ys.ERSTE_DATENZEILE and b.formel_text(r, "A")]
+            for r in zeilen:
+                for spalte, (_, quellen) in KUNDEN_SPALTEN_PLANUNG.items():
+                    if ys.KUNDEN_INFO_BLATT in b.formel_text(r, spalte):
+                        continue
+                    formel = kunden_formel(r, quellen)
+                    b.setze_element(r, spalte, lambda ref, st_, f=formel: _formel_zelle(ref, f, st_, dynamisch),
+                                    b.stil(r, "B"), ueberschreiben=True)
+                    neu_formeln += 1
+            b.dimension_bis(max(zeilen, default=4), "AH")
+        if neu_formeln:
+            korrekturen.append(f"Spalten AG/AH (Avis / Abholung, Kunden-Hinweise) zeigen je Zeile die Kunden-Info "
+                               f"zum Warenempfänger ({ys._stk(neu_formeln)} Formeln)")
+
     # Formeln: Bereiche, Zahl/Text, Stammdaten zuerst, leere Felder, KLT "SCH"
     # (ys.verbessere_formel), Staplerfahrer-Spalte
     kopf_f = blatt("Almanca").wert_text(4, "F", shared) if "Almanca" in pfade else ""
-    dynamisch = "xl/metadata.xml" in teile     # Excel-365-Formeln: cm="1" wie in der Vorlage
     zaehler = {"bereiche": 0, "stapler": 0}
     arten = Counter()
     for name in ys.PLANUNGSBLAETTER + ("Planung für Staplerfahrer",):
@@ -820,7 +1064,7 @@ def schreibe_vorlage(vorlage_pfad, ableitung: Ableitung, stand: date | None = No
         teile["xl/workbook.xml"] = wbxml.encode("utf-8")
     puffer = io.BytesIO()
     with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as zout:
-        for n in namen:
+        for n in namen + [n for n in teile if n not in namen]:      # neue Blaetter hinten
             zout.writestr(n, teile[n])
     return Vorlagenergebnis(puffer.getvalue(), (erste, letzte_neu), bis, korrekturen, status, len(neue), ergaenzt)
 

@@ -281,6 +281,11 @@ vorhandenen Zeilen nur leere Felder – vorhandene Werte bleiben):
 - Jeder Lagerort der Stammdaten bekommt eine Zeile in „Werke“ und
   „Maliteslimalan“ (dazu die Abladestellen-Codes aus den Planungen und der
   Tabelle „Plant → Cari“); nur Fehlendes wird ergänzt.
+- **Kundenblatt** (Blatt „Kunden-Info“, siehe unten): Palette, KLT-Art und max.
+  Kisten je Palette des Kunden gelten für Kombinationen ohne eigene
+  Beobachtung – vor Schlüssen aus anderen Artikeln oder Kunden; eine
+  beobachtete volle Palette hat Vorrang (Abweichung steht in den Widersprüchen).
+  Dazu Artikel-Regeln (z. B. „Artikel X: 80 KLT je Palette“).
 
 Die **Formeln** der Planungsblätter werden so korrigiert, dass beim Eintippen
 von Lagerort + Norm-Nr. alles gefunden wird (sonst „PRÜFEN“, #WERT!, #DIV/0!):
@@ -304,6 +309,23 @@ Verpackungsdaten) gibt es als eigene Datei. In der Planung haben die
 Stammdaten Vorrang (Füllmenge – abgeleitet = SAP-Kutu) bzw. füllen Lücken
 (Teile-Nr, Lagerort ohne SAP-Abladestelle). Braucht das Paket `lxml`
 (steht in `requirements.txt`).
+
+### Kunden-Info: Avis, Spedition, Verpackung je Kunde
+
+Die Vorlage kann ein Blatt **„Kunden-Info“** haben – eine Zeile je Kunde
+(2er-Nr) und Warenempfänger mit Avis-Weg, Avis-Frist/Abholtag,
+Spedition/Portal, Verpackung, Hinweisen, Palette, KLT-Art, max. Kisten je
+Palette und Ansprechpartnern. Die Planungsblätter zeigen je Zeile in
+**Spalte AG „Avis / Abholung“** und **AH „Kunden-Hinweise“** die passenden
+Angaben zum Warenempfänger (Spalte D) – per Formel auch für von Hand
+eingetragene Zeilen, in der von der App erzeugten Planung als Werte. Im Reiter
+„Planung Erstellung“ steht nach dem Erstellen dieselbe Übersicht je Ziel.
+
+Portal-Zugänge (Benutzer/Passwort) gehören in das Blatt **„Zugänge“** der
+Vorlage. Die App übernimmt dieses Blatt **nicht** in die erzeugte
+Planungsdatei, damit Passwörter nicht mit jeder Planung weitergegeben werden.
+Kundendaten und Zugänge stehen nur in der (lokalen) Vorlage, nie im
+Repository.
 
 ## Zentral hosten (Streamlit Community Cloud)
 

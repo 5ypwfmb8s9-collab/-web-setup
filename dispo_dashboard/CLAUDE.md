@@ -184,6 +184,11 @@ wie das Dashboard Dispo, ändert sie aber nicht. Wichtig:
   (`planung_erstellung._lagerort_zellwert`), sonst finden die XLOOKUP-Formeln nichts.
 - In `ergaenze_positionen` haben Stammdaten Vorrang bei der Füllmenge (wie VW) und richten den Lagerort aus,
   wenn SAP keine Abladestelle liefert. Je Feld zählt die erste Stammdaten-Zeile mit Wert (wie die Formeln).
+- Blatt „Kunden-Info“ (Spalten `ys.KUNDEN_INFO_SPALTEN`) → Planung Spalte AG/AH (Formel `kunden_formel`
+  in der Vorlage, Werte über `ys.kunden_spalten` in der erzeugten Datei) und Verpackung in der
+  Stammdaten-Ableitung (`leite_ab`: eigene Beobachtung > Kundenblatt-Artikel > Kundenblatt > andere
+  Artikel/Kunden). Blatt „Zugänge“ (Passwörter) nie in die erzeugte Planung übernehmen, Kundendaten und
+  Zugänge nie committen – auch nicht in Tests oder Beispielen.
 - Formeln der Planungsblätter: `ys.verbessere_formel` (Vorlage per lxml und erzeugte Planungsdatei per
   openpyxl) – Zahl/Text egal, A/B/D/F/H/J zuerst Stammdaten (Lagerort + Norm-Nr), leere Stammdaten-Felder
   überspringen. Mit Bereichen rechnende Formeln müssen Array-Formeln sein (`braucht_array`). Formeln nur mit

@@ -666,6 +666,18 @@ class Mappe:
             return elementweise(lambda v: v if ist_fehler(text(v)) else text(v)[:k], ev(0))
         if name == "NA":
             return NA
+        if name == "TEXTJOIN":
+            trenner = text(skalar(ev(0)))
+            leere_weg = wahr(skalar(ev(1)))
+            teile = []
+            for i in range(2, n):
+                for x in flach(ev(i)):
+                    if ist_fehler(x):
+                        return x
+                    t = text(x)
+                    if t or not leere_weg:
+                        teile.append(t)
+            return trenner.join(teile)
         raise NotImplementedError(name)
 
 

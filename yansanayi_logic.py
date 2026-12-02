@@ -81,7 +81,23 @@ SP_WERK, SP_ABLADESTELLE, SP_LAGERORT, SP_LAGERORT_SAP = 1, 2, 3, 4
 SP_TEILE_NR, SP_NORM_NR, SP_GEWICHT, SP_MENGE, SP_FUELLMENGE = 6, 7, 8, 9, 10
 SP_LAGERAUFTRAG, SP_LIEFERSCHEIN, SP_HINWEIS = 12, 13, 26
 # Zusatzspalten rechts neben der Vorlage (AC..AF sind in der Vorlage leer).
-ZUSATZ_SPALTEN = {29: "Empfänger", 30: "Kunden-Bestellnr.", 31: "Ladedatum", 32: "Wunschtermin"}
+ZUSATZ_SPALTEN = {29: "Empfänger", 30: "Kunden-Bestellnr.", 31: "Ladedatum", 32: "Wunschtermin",
+                  33: "Avis / Abholung", 34: "Kunden-Hinweise"}
+ZUSATZ_BREITE = {29: 22, 30: 22, 31: 14, 32: 14, 33: 45, 34: 60}
+
+# Blatt "Kunden-Info" der Vorlage: je Kunde + Warenempfaenger Avis-Weg, Fristen,
+# Spedition/Portal, Verpackung, Hinweise (aus den Kundenblaettern). Die Planung
+# zeigt je Zeile Spalte AG = Avis-Spalten, AH = Hinweis-Spalten (verbunden mit " · ").
+# Blatt "Zugänge" (Portale mit Passwort) bleibt in der Vorlage - die erzeugte
+# Planungsdatei bekommt es nicht.
+KUNDEN_INFO_BLATT = "Kunden-Info"
+ZUGAENGE_BLATT = "Zugänge"
+KUNDEN_INFO_SPALTEN = ["2er-Nr", "Kunde", "Warenempfänger", "Abladestelle", "Avis", "Avis-Frist / Abholung",
+                       "Spedition / Portal", "Verpackung", "Hinweise", "Palette", "KLT-Art",
+                       "Max. Kisten je Palette", "Ansprechpartner", "Quelle"]
+AVIS_SPALTEN = ("Avis", "Avis-Frist / Abholung", "Spedition / Portal")
+HINWEIS_SPALTEN = ("Verpackung", "Hinweise")
+ZUGAENGE_SPALTEN = ["Portal", "Link", "Benutzer", "Passwort", "Für", "Hinweis", "Quelle"]
 MINDEST_KISTEN_FUER_PALETTE = pe.MINDEST_PACKEINHEITEN_FUER_PALETTE
 ROT = pe.ROT
 
@@ -226,6 +242,9 @@ class Vorlagendaten:
     # {"Lagerort": Wert aus Spalte C, "Füllmenge": .., "Teile-Nr": ..} - erste Zeile gewinnt (wie XLOOKUP)
     stamm_je_ort: dict = field(default_factory=dict)
     stamm_je_empf: dict = field(default_factory=dict)
+    # Blatt "Kunden-Info": Warenempfaenger -> {"Avis / Abholung", "Kunden-Hinweise", "Kunde", "2er-Nr",
+    # "Palette", "KLT-Art", "Max. Kisten je Palette"} (erste Zeile gewinnt, wie XLOOKUP)
+    kunden_info: dict = field(default_factory=dict)
     probleme: list = field(default_factory=list)        # Planung damit nicht moeglich
 
 
@@ -242,6 +261,21 @@ def _eindeutig(paare) -> tuple[dict, dict]:
     eindeutig = {k: v[0] for k, v in werte.items() if len(v) == 1}
     konflikt = {k: v for k, v in werte.items() if len(v) > 1}
     return eindeutig, konflikt
+
+
+def verbinde_info(werte) -> str:
+    """Texte der Kunden-Info fuer eine Planungsspalte: nicht leere, mit " · " (wie TEXTJOIN)."""
+    return " · ".join(t for t in (_text(w) for w in werte) if t)
+
+
+def kunden_spalten(df: pd.DataFrame, vorlage: Vorlagendaten | None) -> pd.DataFrame:
+    """Spalten "Avis / Abholung" und "Kunden-Hinweise" je Planungszeile aus der Kunden-Info."""
+    df = df.copy()
+    info = vorlage.kunden_info if vorlage is not None else {}
+    treffer = [info.get(_artikelnr(e), {}) for e in df.get("Warenempfänger", pd.Series(index=df.index, dtype=object))]
+    df["Avis / Abholung"] = [t.get("Avis / Abholung", "") for t in treffer]
+    df["Kunden-Hinweise"] = [t.get("Kunden-Hinweise", "") for t in treffer]
+    return df
 
 
 def pruefe_vorlage(pfad) -> list[str]:
@@ -320,6 +354,21 @@ def lade_vorlage(pfad) -> Vorlagendaten:
                     for feld in ("Füllmenge", "Teile-Nr"):
                         if not vorhanden[feld] and eintrag[feld]:
                             vorhanden[feld] = eintrag[feld]
+
+    if KUNDEN_INFO_BLATT in xl.sheet_names:
+        ki = pd.read_excel(xl, sheet_name=KUNDEN_INFO_BLATT, dtype=object)
+        if {"Warenempfänger", *AVIS_SPALTEN, *HINWEIS_SPALTEN} <= set(ki.columns):
+            for _, r in ki.iterrows():
+                empf = _artikelnr(_text(r["Warenempfänger"]))
+                if empf is None or empf in daten.kunden_info:
+                    continue
+                daten.kunden_info[empf] = {
+                    "Avis / Abholung": verbinde_info(r[s] for s in AVIS_SPALTEN),
+                    "Kunden-Hinweise": verbinde_info(r[s] for s in HINWEIS_SPALTEN),
+                    "Kunde": _text(r.get("Kunde")), "2er-Nr": _artikelnr(_text(r.get("2er-Nr"))),
+                    "Palette": _text(r.get("Palette")), "KLT-Art": _text(r.get("KLT-Art")),
+                    "Max. Kisten je Palette": _zahl(r.get("Max. Kisten je Palette")),
+                }
 
     if "Tabelle1" in xl.sheet_names:
         t1 = pd.read_excel(xl, sheet_name="Tabelle1")
@@ -984,7 +1033,7 @@ def _zusatz_koepfe(ws) -> None:
         zelle = ws.cell(row=ERSTE_DATENZEILE - 1, column=spalte, value=name)
         zelle.font, zelle.border = copy(vorbild.font), copy(vorbild.border)
         zelle.fill, zelle.alignment = copy(vorbild.fill), copy(vorbild.alignment)
-        ws.column_dimensions[openpyxl.utils.get_column_letter(spalte)].width = 22 if spalte < 31 else 14
+        ws.column_dimensions[openpyxl.utils.get_column_letter(spalte)].width = ZUSATZ_BREITE.get(spalte, 14)
 
 
 def _datum(wert):
@@ -1010,7 +1059,8 @@ def _schreibe_stammwerte(ws, r: int, z, schrift: Font | None = None) -> None:
         if schrift is not None:
             zelle.font = schrift
     zusatz = {29: _text(z["Empfänger"]), 30: _text(z["Kunden-Bestellnr."]),
-              31: _datum(z["Ladedatum"]), 32: _datum(z["Wunschtermin"])}
+              31: _datum(z["Ladedatum"]), 32: _datum(z["Wunschtermin"]),
+              33: _text(z.get("Avis / Abholung")), 34: _text(z.get("Kunden-Hinweise"))}
     for spalte, wert in zusatz.items():
         zelle = ws.cell(row=r, column=spalte, value=wert or None)
         if spalte >= 31 and wert:
@@ -1125,6 +1175,7 @@ def erstelle_planung(
             rueckstand = pd.concat([rueckstand, extra], ignore_index=True)
     almanca, dhl = _teile_palette_dhl(gruppen, min_kisten)
     rueck = _rueckstaende(rueckstand, zugang, bis)
+    almanca, dhl, rueck = (kunden_spalten(t, vorlage) for t in (almanca, dhl, rueck))
 
     teilmengen = set(zip(planbar["Ziel"], planbar["Norm-Nr"])) & set(zip(rueckstand["Ziel"], rueckstand["Norm-Nr"]))
     alt = planbar[planbar["Ladedatum"] < stichtag]
@@ -1133,6 +1184,10 @@ def erstelle_planung(
 
     wb = openpyxl.load_workbook(vorlage.pfad)
     korrekturen = repariere_vorlage(wb)
+    if ZUGAENGE_BLATT in wb.sheetnames:
+        del wb[ZUGAENGE_BLATT]
+        korrekturen.append(f"Blatt „{ZUGAENGE_BLATT}“ (Portale mit Passwort) bleibt nur in der Vorlage, "
+                           "nicht in der Planungsdatei")
     for blatt in PLANUNGSBLAETTER:
         _zusatz_koepfe(wb[blatt])
     gemeinsam = dict(teilmengen=teilmengen, seit=seit, mgbekleyen=mgbekleyen, volle_kisten=volle_kisten)

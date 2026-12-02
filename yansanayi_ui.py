@@ -262,6 +262,38 @@ def _vorschau(df: pd.DataFrame, key: str, rueckstand: bool = False) -> None:
     _tabelle(anzeige, key, mengen=["Menge", "Füllmenge", "Gewicht kg"], daten=["Ladedatum"], maximal=480)
 
 
+def _kunden_hinweise(erg) -> pd.DataFrame:
+    """Je Ziel der Planung: Kunde, Lagerort, Avis / Abholung, Kunden-Hinweise (Blatt "Kunden-Info")."""
+    teile = []
+    for blatt, df in (("Palette", erg.almanca), ("DHL UPS", erg.dhl_ups)):
+        if df is None or df.empty or "Avis / Abholung" not in df:
+            continue
+        g = df.groupby("Ziel", sort=False).agg(
+            Kunde=("Firma", "first"), Lagerort=("Lagerort", "first"), Warenempfänger=("Warenempfänger", "first"),
+            Avis=("Avis / Abholung", "first"), Hinweise=("Kunden-Hinweise", "first"), Zeilen=("Norm-Nr", "size"))
+        g.insert(0, "Blatt", blatt)
+        teile.append(g.reset_index(drop=True))
+    if not teile:
+        return pd.DataFrame()
+    info = pd.concat(teile, ignore_index=True)
+    return info.rename(columns={"Avis": "Avis / Abholung", "Hinweise": "Kunden-Hinweise"})
+
+
+def _render_kunden_hinweise(erg) -> None:
+    info = _kunden_hinweise(erg)
+    if info.empty:
+        return
+    mit = info[(info["Avis / Abholung"] != "") | (info["Kunden-Hinweise"] != "")]
+    if mit.empty:
+        st.caption("📣 Avis-Infos je Kunde: Blatt „Kunden-Info“ in der Vorlage anlegen (Warenempfänger, Avis, "
+                   "Spedition/Portal, Verpackung, Hinweise) – dann stehen sie hier und in Spalte AG/AH der Planung.")
+        return
+    with st.expander(f"📣 Avis & Kunden-Hinweise – {len(mit)} von {len(info)} Ziel(en) dieser Planung", expanded=True):
+        st.caption("Aus dem Blatt „Kunden-Info“ der Vorlage; in der Planungsdatei je Zeile in Spalte AG/AH. "
+                   "Portal-Zugänge stehen nur in der Vorlage (Blatt „Zugänge“).")
+        _tabelle(info, "ys_kunden_hinweise", maximal=420)
+
+
 def _render_planung(daten: dict, vorlage) -> None:
     st.caption(
         "Wie bei VW: geplant wird nur, was der freie Bestand (F1/F2, ohne OUT1) jetzt deckt – älteste "
@@ -323,6 +355,7 @@ def _render_planung(daten: dict, vorlage) -> None:
             file_name=f"Planung_YanSanayi_{pd.Timestamp(planungsdatum):%Y%m%d}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="ys_planung_download",
         )
+        _render_kunden_hinweise(erg)
         if erg.korrekturen:
             with st.expander(f"🛠️ {len(erg.korrekturen)} Korrektur(en) an der Vorlage in dieser Datei"):
                 st.caption("Damit keine Felder leer bleiben oder „PRÜFEN“ zeigen. Deine Vorlage selbst bleibt "
