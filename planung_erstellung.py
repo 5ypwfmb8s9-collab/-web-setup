@@ -1122,9 +1122,12 @@ def _status_checkboxen_und_farben(ws) -> None:
         )
 
 
-def _lade_feature_property_bag() -> bytes | None:
+def _lade_feature_property_bag(vorlage=None) -> bytes | None:
+    """vorlage: Pfad der Vorlage, aus der die Checkbox-Definition kommt
+    (Standard: die aktive VW-Planungsvorlage). Dispo Pro X Yansanayi gibt hier
+    seine eigene Vorlage an."""
     try:
-        with zipfile.ZipFile(VORLAGE_DATEI) as z:
+        with zipfile.ZipFile(vorlage or VORLAGE_DATEI) as z:
             return z.read(FPB_PFAD)
     except (FileNotFoundError, KeyError, zipfile.BadZipFile):
         return None
@@ -1150,10 +1153,11 @@ def _blatt_pfade(teile: dict) -> dict:
     return pfade
 
 
-def _stelle_checkboxen_wieder_her(inhalt: bytes) -> bytes:
+def _stelle_checkboxen_wieder_her(inhalt: bytes, vorlage=None) -> bytes:
     """Setzt die Excel-Checkboxen in Spalte W (ab Zeile 5, Wahr/Falsch-Zellen)
-    der Blaetter Almanca / DHL UPS / Rueckstaende wieder ein."""
-    fpb = _lade_feature_property_bag()
+    der Blaetter Almanca / DHL UPS / Rueckstaende wieder ein. vorlage: siehe
+    _lade_feature_property_bag (None = aktive VW-Vorlage, wie bisher)."""
+    fpb = _lade_feature_property_bag(vorlage)
     if fpb is None:
         return inhalt
     with zipfile.ZipFile(io.BytesIO(inhalt)) as zin:

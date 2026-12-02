@@ -203,6 +203,57 @@ Vortag (montags dem vom Freitag) und zeigt, was der Kunde per EDI geändert hat.
   `EDI_EMPFAENGER` (edi_vergleich.py) hinterlegt werden. Dazu Abrufkurve
   (kumuliert, Vortag ↔ heute) und Excel-Export der Änderungen.
 
+## Reiter: Dispo Pro X Yansanayi
+
+Eigener Bereich für **Yan Sanayi** – die vielen kleinen Firmen, die neben VW
+beliefert werden. Gleicher Ablauf
+wie bei VW, aber komplett getrennt von den VW-Reitern (eigene Daten, eigene
+Vorlage). Logik: `yansanayi_logic.py`, Oberfläche: `yansanayi_ui.py`, Tests:
+`tests/test_yansanayi.py`.
+
+1. **Daten laden:** die 3 SAP-Listen (Bedarf, Bestand, Zugänge ZMM1000) und die
+   Yan-Sanayi-Planungsvorlage zusammen hochladen – erkannt wird an den Spalten,
+   der Dateiname ist egal. Die Vorlage wird auf diesem Rechner gemerkt
+   (`.yansanayi_vorlage.xlsx`, nicht in GitHub); danach reichen die 3 Listen.
+2. **Übersicht:** je Firma offene Menge, Rückstand, was der freie Bestand jetzt
+   deckt, Gewicht, Frequenz/Auftragsart (aus „Tabelle1“ der Vorlage).
+3. **Bestand & Aufträge:** Bestand je Artikel (frei / OUT1 / gesperrt K2,
+   nächster Zugang) und alle Aufträge mit Deckung durch Bestand.
+4. **Planung Erstellung:** Planungsdatum wählen → Planungsdatei aus der
+   Vorlage mit „Almanca“ (Palette), „DHL UPS“ und „Rückstände“.
+5. **Datenprüfung:** welche Felder leer bleiben oder „PRÜFEN“ zeigen würden,
+   warum, und wie man es löst (inkl. Liste zum Ergänzen der Paletten-Stammdaten).
+
+Regeln (mit den echten Exporten vom 02.12.2026 geprüft):
+
+- **Ziel statt Abladestelle:** geplant wird je Warenempfänger + Abladestelle
+  (Teslimat yeri) – zwei Firmen landen nie auf einer Palette. Fehlt die
+  Abladestelle in SAP, steht in Spalte C das Werk bzw. die Warenempfänger-Nr.
+  (Hinweis in Z).
+- **Werte aus SAP je Auftragszeile:** Füllmenge (Kutu), Gewicht/Stk
+  (Net ağırlık), Teile-Nummer des Kunden, Kunden-Bestellnr. (Referansımız)
+  und Empfänger. Die Planung schreibt Werk, Firma, Lagerort, Warenempfänger,
+  Teile-Nr, Gewicht und Füllmenge als Werte (Spalten A, B, C, D, F, H, J), alle
+  übrigen Formeln der Vorlage bleiben. Die Vorlage hilft nur aus, wenn SAP
+  keinen Wert hat (und nur bei eindeutigem Wert). Firma = Name aus „Tabelle1“
+  (dort sind mehrere Werke eines Kunden unterscheidbar, in SAP heißen sie gleich).
+- **Bestand:** frei = F1/F2 ohne Lagerort OUT1; Summenzeilen des SAP-Exports
+  werden ignoriert. Verteilung nach Ladedatum (älteste zuerst, über alle Firmen).
+- **Mengen exakt wie bestellt** (keine Aufrundung auf volle Kisten), Teilkisten
+  in Spalte Z. Schalter „Auf volle Kisten aufrunden (wie VW)“ für die VW-Regel.
+- **Palette oder DHL/UPS je Ziel:** unter 5 Kisten (einstellbar) geht das ganze
+  Ziel zu „DHL UPS“, sonst alles zusammen nach „Almanca“. In Z der ersten Zeile
+  je Ziel: Kisten und Gewicht gesamt.
+- **Rückstände wie bei VW:** artikelweise, nächster Zugang (NRI) in M, gelb wenn
+  die NRI bis zum Planungsdatum eintrifft; eingeplante alte Rückstände: Teile-Nr
+  rot, ursprüngliches Ladedatum in L.
+- **Zusatzspalten** AC–AF: Empfänger, Kunden-Bestellnr., Ladedatum, Wunschtermin.
+- **Vorlage wird in der erzeugten Datei automatisch repariert** (die Vorlage
+  selbst bleibt unverändert): zu kurze Nachschlage-Bereiche (z. B.
+  `Werke!$A$1:$C$168`, `'Almanca Hilfsdaten'!$A$1:$B$243`) → ganze Spalten,
+  „Planung für Staplerfahrer“ liest die Spalte „Teile Nummer“ statt „VW NR.“
+  (sonst bleibt MALZEME leer), Überschriften „… YAN SANAYI“.
+
 ## Zentral hosten (Streamlit Community Cloud)
 
 Fuer Kollegen zugaenglich machen, ohne dass jeder Python lokal
@@ -282,6 +333,8 @@ Power-Automate-Variante (mit simulierten HTTP-Antworten) ab.
   `tests/test_reklamation_logic.py` – pytest-Tests.
 - `produktionsbericht.py` – Bericht für die Produktion (Ausgabedatei im
   Dashboard Dispo), UI-unabhaengig; Tests in `tests/test_produktionsbericht.py`.
+- `yansanayi_logic.py` / `yansanayi_ui.py` – Reiter „Dispo Pro X Yansanayi“
+  (Logik UI-unabhaengig); Tests in `tests/test_yansanayi.py`.
 - `requirements.txt` – Python-Abhaengigkeiten.
 - `.streamlit/secrets.toml.example` – Vorlage fuer die (nicht
   eingecheckte) `secrets.toml` mit den Flow-URLs (nur fuer die

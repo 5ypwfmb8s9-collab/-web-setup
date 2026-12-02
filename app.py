@@ -1,9 +1,12 @@
 """DISPO PRO - Streamlit-Oberflaeche.
 
-Hauptseite (Start) + Reiter fuer die einzelnen Werkzeuge: "Ladelisten"
-(automatische Verarbeitung von Excel-Ladelisten) und "Reklamationen"
-(Unterreiter: Ausfallfracht-Dashboard mit lokaler Drag-&-Drop-Erfassung,
-und Reklamationen PDF-Auswertung als cloud-faehiger Testaufbau).
+Hauptseite (Start) + Reiter fuer die einzelnen Werkzeuge: "Dashboard Dispo"
+und "Planung Erstellung" (VW), "Dispo Pro X Yansanayi" (eigener Bereich fuer
+Yan Sanayi: Bestand, Rueckstaende und Planung fuer die kleinen Firmen, siehe
+yansanayi_ui.py), "Ladelisten" (automatische Verarbeitung von Excel-
+Ladelisten) und "Reklamationen" (Unterreiter: Ausfallfracht-Dashboard mit
+lokaler Drag-&-Drop-Erfassung, und Reklamationen PDF-Auswertung als
+cloud-faehiger Testaufbau).
 """
 
 import io
@@ -41,6 +44,7 @@ from reklamation_lokal import (
 )
 from reklamation_pdf import render_reklamation_pdf_tab
 from planung_erstellung import render_planung_tab
+from yansanayi_ui import render_yansanayi_tab
 
 st.set_page_config(page_title="DISPO PRO", page_icon="assets/icon.png", layout="wide")
 
@@ -543,8 +547,8 @@ def render_ausfallfracht_sub_tab() -> None:
                 )
 
 
-tab_start, tab_dispo, tab_planung, tab_ladelisten, tab_reklamationen = st.tabs(
-    ["Start", "Dashboard Dispo", "Planung Erstellung", "Ladelisten", "Reklamationen"]
+tab_start, tab_dispo, tab_planung, tab_yansanayi, tab_ladelisten, tab_reklamationen = st.tabs(
+    ["Start", "Dashboard Dispo", "Planung Erstellung", "Dispo Pro X Yansanayi", "Ladelisten", "Reklamationen"]
 )
 
 with tab_start:
@@ -555,6 +559,9 @@ with tab_dispo:
 
 with tab_planung:
     render_planung_tab()
+
+with tab_yansanayi:
+    render_yansanayi_tab()
 
 with tab_ladelisten:
     render_ladelisten_tab()

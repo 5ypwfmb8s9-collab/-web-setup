@@ -161,6 +161,24 @@ Die KI in VWAI eignet sich für Erklärungen, Priorisierung und Mailtexte.
   sind per `.gitignore` ausgeschlossen.
 - Der Nutzer ist Disponent, kein Entwickler: Schritte kurz erklären, Ergebnis zeigen, dann den nächsten Schritt.
 
+## Dispo Pro X Yansanayi (eigener Hauptmenü-Reiter)
+
+Yan Sanayi = die kleinen Firmen neben VW. Code: `yansanayi_logic.py` (Logik), `yansanayi_ui.py`
+(Oberfläche), Tests `tests/test_yansanayi.py`, Doku im README. Nutzt dieselben Loader/`logic.berechne`
+wie das Dashboard Dispo, ändert sie aber nicht. Wichtig:
+
+- **Kein gemeinsamer Zustand mit VW:** die Vorlage wird immer als Parameter übergeben – nie
+  `planung_erstellung.verwende_vorlage()` aufrufen (globaler Zustand, würde die VW-Reiter mitändern).
+  Session-Schlüssel beginnen mit `ys_`.
+- Geplant wird je **Ziel** (Warenempfänger + Abladestelle), Mengen exakt (keine Kisten-Aufrundung),
+  Bestand frei = F1/F2 ohne OUT1; Füllmenge/Teile-Nr/Gewicht je Auftragszeile aus SAP (Vorlage nur als
+  eindeutiger Ersatz). Details im Modul-Docstring.
+- Kundendaten: Die Yansanayi-Vorlage wird nur lokal gemerkt (`.yansanayi_vorlage.xlsx`, gitignored),
+  nicht ins Repository legen ohne Rückfrage.
+- Bekannte Schwäche des VW-Loaders (nicht geändert): `loaders.lade_bedarf` liest Abladestelle/
+  Kundenmaterial ohne `dtype=str` – stehen an einem Tag nur Ziffern in der Spalte, gehen führende
+  Nullen verloren („00420“ → 420). Der Yansanayi-Loader liest diese Spalten als Text.
+
 ## Offene Punkte
 
 - Einheit von „Stok yeterliği“ im Stock Report (Wochen oder Tage?)
