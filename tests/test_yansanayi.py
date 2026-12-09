@@ -249,6 +249,37 @@ def test_bestand_ohne_out1_gesperrt_und_summenzeilen(daten):
     assert daten["bestand_summenzeilen"] == 1
 
 
+def test_bestand_aus_bedarfsliste_wenn_artikel_im_bestandsexport_fehlt(exporte, vorlage):
+    """Echter Fall 09.12.2026: Artikel steht nicht im EWM-Bestandsexport, laut
+    Bedarfsexport ("Toplam Stok") ist Ware da -> darf nicht im Rueckstand
+    landen. Artikel, die im EWM-Export stehen, behalten den EWM-Bestand."""
+    bedarf = pd.read_excel(exporte["bedarf"], dtype=str)
+    bedarf["Toplam Stok"] = 0
+    bedarf.loc[bedarf["Malzeme"] == str(A_NIX), "Toplam Stok"] = 3000      # fehlt im Bestandsexport
+    bedarf.loc[bedarf["Malzeme"] == str(A_TEIL), "Toplam Stok"] = 99999   # steht drin -> EWM zaehlt
+    bedarf.to_excel(exporte["bedarf"], index=False)
+    daten = ys.lade_und_berechne({typ: (pfad, STICHTAG.date()) for typ, pfad in exporte.items()}, vorlage)
+
+    assert list(daten["bestand_aus_bedarf"]["Norm-Nr"]) == [A_NIX]
+    nutzbar = ys.nutzbarer_bestand(daten["bestand_je_charge"])
+    assert nutzbar[A_NIX] == 3000
+    assert nutzbar[A_TEIL] == 1350
+
+    erg, wb = _plane(daten, vorlage)
+    assert A_NIX not in set(erg.rueckstaende["Norm-Nr"])
+    blatt = wb["Almanca"] if A_NIX in _zeilen(wb["Almanca"]) else wb["DHL UPS"]
+    hinweis = blatt.cell(row=_zeilen(blatt)[A_NIX], column=26).value
+    assert ys.HINWEIS_BESTAND_AUS_BEDARF in hinweis
+
+    titel = [b.titel for b in ys.pruefe_daten(daten, vorlage)]
+    assert any("Bestand nur aus der Bedarfsliste" in t for t in titel)
+    assert not any("im Bestandsexport gar nicht vorkommen" in t for t in titel)
+
+
+def test_ohne_spalte_toplam_stok_keine_ersatzbestaende(daten):
+    assert daten["bestand_aus_bedarf"].empty
+
+
 # --- Planung ---------------------------------------------------------------------
 
 def test_planung_je_ziel_palette_oder_dhl(daten, vorlage):

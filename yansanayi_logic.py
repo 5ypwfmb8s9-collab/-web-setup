@@ -38,6 +38,11 @@ Unterschiede zu VW (mit den echten Exporten vom 02.12.2026 geprueft):
 - Palette oder DHL/UPS je Ziel: kommen fuer ein Ziel insgesamt weniger als
   5 Kisten zusammen (wie die 5-KLT-Regel bei VW), geht das ganze Ziel zu
   "DHL UPS", sonst alles fuer dieses Ziel zusammen nach "Almanca".
+- Bestand aus der Bedarfsliste als Ersatz: Fehlt ein Artikel mit Bedarf im
+  EWM-Bestandsexport GANZ, meldet der Bedarfsexport aber Bestand (Spalte
+  "Toplam Stok"), zaehlt dieser Bestand (sonst landet Ware, die da ist, im
+  Rueckstand). Die Zeile wird in Z markiert, die Datenpruefung nennt den
+  Artikel. Siehe bestand_aus_bedarf_ergaenzen().
 - Rueckstaende wie bei VW (artikelweise, naechster Zugang/NRI in M, gelb wenn
   die NRI bis zum Planungsdatum eintrifft) - dieselben Funktionen.
 - Bekannte Schwaechen der Vorlage werden in der erzeugten Planungsdatei
@@ -107,7 +112,13 @@ BEDARF_ZUSATZ = {
     "Kutu": "Füllmenge SAP",
     "Net ağırlık": "Gewicht/Stk SAP",
     "Referansımız": "Kunden-Bestellnr.",
+    "Toplam Stok": "Gesamtbestand SAP",
 }
+
+# Lagerort/Charge der Ersatz-Bestandszeilen aus der Bedarfsliste
+BEDARF_LAGERORT = "SAP-Bedarfsliste"
+BEDARF_CHARGE = "aus Bedarfsliste"
+HINWEIS_BESTAND_AUS_BEDARF = "Bestand nur laut Bedarfsliste (fehlt im EWM-Export) – Lagerplatz prüfen"
 
 # Code-/Textspalten des Bedarfs immer als Text lesen: Stehen an einem Tag nur
 # Ziffern darin, macht pandas sonst Zahlen daraus und fuehrende Nullen gehen
@@ -426,7 +437,7 @@ def lade_bedarf(pfad) -> pd.DataFrame:
         df[c] = pd.to_datetime(df[c])
     for c in ["Werk", "Abladestelle", "Kundenmaterial", "Kurztext", "Kunde", "Empfänger", "Kunden-Bestellnr."]:
         df[c] = df[c].map(_text)
-    for c in ["Füllmenge SAP", "Gewicht/Stk SAP"]:
+    for c in ["Füllmenge SAP", "Gewicht/Stk SAP", "Gesamtbestand SAP"]:
         df[c] = pd.to_numeric(df[c], errors="coerce")
     if einteilung_synthetisch:
         df = df.sort_values(["Lieferplan", "Ladedatum"])
@@ -521,6 +532,55 @@ def ergaenze_positionen(positionen: pd.DataFrame, vorlage: Vorlagendaten | None)
     return p
 
 
+def bestand_aus_bedarf_ergaenzen(bedarf: pd.DataFrame, bestand_je_charge: pd.DataFrame,
+                                 bestand_artikel: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Artikel mit Bedarf, die im EWM-Bestandsexport GAR NICHT vorkommen
+    (auch nicht gesperrt), fuer die der Bedarfsexport aber Bestand meldet
+    ("Toplam Stok" -> "Gesamtbestand SAP"): je Artikel eine Ersatzzeile
+    (Bestandsart F2, Lagerort BEDARF_LAGERORT) in Charge- und Artikelebene.
+
+    Gefunden mit den echten Exporten vom 09.12.2026: 110284600 mit 26.000 Stk
+    Bedarf, laut Bedarfsliste 135.200 Stk Bestand, im EWM-Export nicht
+    enthalten -> stand komplett im Rueckstand. Bei allen Artikeln, die im
+    EWM-Export stehen, ist "Toplam Stok" = Summe F1/F2 (inkl. OUT1); fuer sie
+    bleibt der genauere EWM-Bestand massgeblich (keine Aenderung).
+
+    Rueckgabe (bestand_je_charge, bestand_artikel, ergaenzt); ergaenzt hat
+    die Spalten Norm-Nr, Kurztext, Menge."""
+    leer = pd.DataFrame(columns=["Norm-Nr", "Kurztext", "Menge"])
+    if bedarf is None or bedarf.empty or "Gesamtbestand SAP" not in bedarf.columns:
+        return bestand_je_charge, bestand_artikel, leer
+    im_export = {_artikelnr(n) for n in bestand_je_charge["Norm-Nr"]} if bestand_je_charge is not None else set()
+    sap = bedarf.dropna(subset=["Gesamtbestand SAP"])
+    sap = sap[sap["Gesamtbestand SAP"] > 0]
+    zeilen = []
+    for norm, g in sap.groupby("Norm-Nr", sort=True):
+        n = _artikelnr(norm)
+        if n is None or n in im_export:
+            continue
+        zeilen.append({"Norm-Nr": n, "Kurztext": _text(g["Kurztext"].iloc[0]),
+                       "Menge": float(g["Gesamtbestand SAP"].max())})
+    if not zeilen:
+        return bestand_je_charge, bestand_artikel, leer
+    ergaenzt = pd.DataFrame(zeilen)
+
+    charge = pd.DataFrame({
+        "Norm-Nr": ergaenzt["Norm-Nr"], "Kurztext": ergaenzt["Kurztext"], "Menge": ergaenzt["Menge"],
+        "Bestandsart": "F2", "Lagertyp": "", "Lagerort": BEDARF_LAGERORT, "Charge": BEDARF_CHARGE,
+        "WE-Datum": pd.NaT,
+    })
+    bestand_je_charge = pd.concat([bestand_je_charge, charge[[c for c in bestand_je_charge.columns]]],
+                                  ignore_index=True)
+    artikel = pd.DataFrame({"Norm-Nr": ergaenzt["Norm-Nr"], "Kurztext": ergaenzt["Kurztext"]})
+    for spalte in bestand_artikel.columns:
+        if spalte not in artikel.columns:
+            artikel[spalte] = 0
+    artikel["F2"] = ergaenzt["Menge"]
+    artikel["Verfügbar"] = ergaenzt["Menge"]
+    bestand_artikel = pd.concat([bestand_artikel, artikel[list(bestand_artikel.columns)]], ignore_index=True)
+    return bestand_je_charge, bestand_artikel, ergaenzt
+
+
 def lade_und_berechne(dateien: dict, vorlage: Vorlagendaten | None = None) -> dict:
     """dateien: {typ: (pfad, datum)} (siehe finde_dateien). Rechnet mit
     derselben Dispositionslogik wie das Dashboard Dispo (logic.berechne)."""
@@ -531,9 +591,11 @@ def lade_und_berechne(dateien: dict, vorlage: Vorlagendaten | None = None) -> di
     bedarf = lade_bedarf(dateien["bedarf"][0])
     bestand_je_charge, bestand_artikel = loaders.lade_bestand(dateien["bestand"][0])
     zugang = loaders.lade_zugang(dateien["zugang"][0])
+    summenzeilen = int((~bestand_je_charge["Norm-Nr"].map(lambda x: _artikelnr(x) is not None)).sum())
+    bestand_je_charge, bestand_artikel, aus_bedarf = bestand_aus_bedarf_ergaenzen(
+        bedarf, bestand_je_charge, bestand_artikel)
     positionen, artikel, zugang_vorbereitet = logic.berechne(bedarf, bestand_artikel, zugang, stichtag)
     positionen = ergaenze_positionen(positionen, vorlage)
-    summenzeilen = int((~bestand_je_charge["Norm-Nr"].map(lambda x: _artikelnr(x) is not None)).sum())
     return {
         "stichtag": stichtag,
         "positionen": positionen,
@@ -541,6 +603,7 @@ def lade_und_berechne(dateien: dict, vorlage: Vorlagendaten | None = None) -> di
         "zugang": zugang_vorbereitet,
         "bestand_je_charge": bestand_je_charge,
         "bestand_summenzeilen": summenzeilen,
+        "bestand_aus_bedarf": aus_bedarf,
         "datenstand": [
             (label, loaders.datum_der_datei(dateien[t][0], stichtag), Path(dateien[t][0]).name)
             for t, label in QUELLEN
@@ -1192,6 +1255,10 @@ def erstelle_planung(
             extra["Ladedatum"] = zusatz["Ladedatum"].to_numpy()
             rueckstand = pd.concat([rueckstand, extra], ignore_index=True)
     almanca, dhl = _teile_palette_dhl(gruppen, min_kisten)
+    aus_bedarf = daten.get("bestand_aus_bedarf")
+    aus_bedarf = set(aus_bedarf["Norm-Nr"]) if aus_bedarf is not None and not aus_bedarf.empty else set()
+    for t in (almanca, dhl):
+        t["Bestandshinweis"] = [HINWEIS_BESTAND_AUS_BEDARF if int(n) in aus_bedarf else None for n in t["Norm-Nr"]]
     rueck = _rueckstaende(rueckstand, zugang, bis)
     almanca, dhl, rueck = (kunden_spalten(t, vorlage) for t in (almanca, dhl, rueck))
 
@@ -1399,6 +1466,18 @@ def pruefe_daten(daten: dict, vorlage: Vorlagendaten | None, min_kisten: int = M
             "warnung", "Artikel mit Bedarf, die im Bestandsexport gar nicht vorkommen",
             "Prüfen, ob der Bestandsexport vollständig ist (gleiche Lagernummer/Filter wie der Bedarf). "
             "Ohne Bestand landen diese Positionen im Blatt „Rückstände“.", je_artikel))
+
+    aus_bedarf = daten.get("bestand_aus_bedarf")
+    if aus_bedarf is not None and not aus_bedarf.empty:
+        details = aus_bedarf.rename(columns={"Menge": "Bestand laut Bedarfsliste"}).copy()
+        details["Offene Menge"] = details["Norm-Nr"].map(offen.groupby("Norm-Nr")["Offene Menge"].sum()).fillna(0)
+        details["Firmen"] = details["Norm-Nr"].map(offen.groupby("Norm-Nr")["Firma"].agg(lambda s: ", ".join(sorted(set(s)))))
+        befunde.append(Befund(
+            "warnung", "Bestand nur aus der Bedarfsliste – Artikel fehlt im Bestandsexport",
+            "Diese Artikel stehen nicht im EWM-Bestandsexport, laut Bedarfsexport (Spalte „Toplam Stok“) ist aber "
+            "Ware da. Die Planung rechnet mit diesem Bestand und markiert die Zeilen in Z. Lagerplatz/Charge im "
+            "EWM prüfen (darin kann auch schon bereitgestellte Ware aus OUT1 enthalten sein) und den "
+            "Bestandsexport beim nächsten Mal ohne Artikel- oder Lagerfilter ziehen.", details))
 
     ersatz = offen[offen["Lagerort Ersatz"] != ""]
     if not ersatz.empty:
