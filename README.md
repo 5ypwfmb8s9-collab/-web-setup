@@ -333,6 +333,27 @@ Planungsdatei, damit Passwörter nicht mit jeder Planung weitergegeben werden.
 Kundendaten und Zugänge stehen nur in der (lokalen) Vorlage, nie im
 Repository.
 
+## Reiter: Scania
+
+Planung für die Scania-Abholung aus den WebStars-Buchungen (Scheduled Booking).
+Gerechnet wird mit denselben Regeln und derselben Planungsvorlage wie bei Yan
+Sanayi (`scania_logic.py`, Oberfläche `scania_ui.py`).
+
+1. Die 3 SAP-Listen (Bedarf, Bestand, Zugänge) hochladen. Die Vorlage nur
+   mitschicken, wenn nicht die im Reiter Yan Sanayi gemerkte gelten soll.
+2. In WebStars alle Booking-Seiten markieren, kopieren und ins Textfeld
+   einfügen ("PRU: APL - ..." und die Zeilen "Teile-Nr Ordered Booked ...").
+   Alternativ eine einfache Liste `PRU Teile-Nr Menge` je Zeile. Das
+   Abholdatum ("Pick up date") wird übernommen, die Abrufe sind noch änderbar.
+3. "Planung erstellen":
+   - geplant wird genau die gebuchte Menge (Booked), nicht der ganze SAP-Bedarf;
+   - Zuordnung über PRU (Muhatap tanımı) + Kundenmaterial → Norm-Nr.,
+     nicht gefundene Teile-Nr. werden mit Vorschlag gelistet;
+   - Spalte C = PRU wie in den Scania-Stammdaten;
+   - freier Bestand (F1/F2 ohne OUT1), älteste Abrufe zuerst; ein Rest unter
+     einer vollen Kiste wird nicht verschickt;
+   - Almanca (Palette) / DHL UPS (unter 5 Kisten je PRU) / Rückstände mit NRI.
+
 ## Zentral hosten (Streamlit Community Cloud)
 
 Fuer Kollegen zugaenglich machen, ohne dass jeder Python lokal

@@ -45,6 +45,7 @@ from reklamation_lokal import (
 from reklamation_pdf import render_reklamation_pdf_tab
 from planung_erstellung import render_planung_tab
 from yansanayi_ui import render_yansanayi_tab
+from scania_ui import render_scania_tab
 
 st.set_page_config(page_title="DISPO PRO", page_icon="assets/icon.png", layout="wide")
 
@@ -547,8 +548,9 @@ def render_ausfallfracht_sub_tab() -> None:
                 )
 
 
-tab_start, tab_dispo, tab_planung, tab_yansanayi, tab_ladelisten, tab_reklamationen = st.tabs(
-    ["Start", "Dashboard Dispo", "Planung Erstellung", "Dispo Pro X Yansanayi", "Ladelisten", "Reklamationen"]
+tab_start, tab_dispo, tab_planung, tab_yansanayi, tab_scania, tab_ladelisten, tab_reklamationen = st.tabs(
+    ["Start", "Dashboard Dispo", "Planung Erstellung", "Dispo Pro X Yansanayi", "Scania", "Ladelisten",
+     "Reklamationen"]
 )
 
 with tab_start:
@@ -562,6 +564,9 @@ with tab_planung:
 
 with tab_yansanayi:
     render_yansanayi_tab()
+
+with tab_scania:
+    render_scania_tab()
 
 with tab_ladelisten:
     render_ladelisten_tab()

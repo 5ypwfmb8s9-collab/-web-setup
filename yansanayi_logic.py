@@ -1230,7 +1230,7 @@ def _schreibe_rueckstaende(ws, zeilen: pd.DataFrame) -> int:
 
 def erstelle_planung(
     daten: dict, vorlage: Vorlagendaten, planungsdatum, *, volle_kisten: bool = False,
-    min_kisten: int = MINDEST_KISTEN_FUER_PALETTE,
+    min_kisten: int = MINDEST_KISTEN_FUER_PALETTE, titel: str = "Yan Sanayi",
 ) -> Planungsergebnis:
     """Planungsdatei fuer Yan Sanayi (Regeln siehe Modul-Docstring)."""
     if vorlage.probleme:
@@ -1281,7 +1281,7 @@ def erstelle_planung(
     mit_zugang = _schreibe_rueckstaende(wb["Rückstände"], rueck)
     for blatt in ("Almanca", "DHL UPS"):
         pe._status_checkboxen_und_farben(wb[blatt])
-    wb["Almanca"]["M2"] = f"{bis:%d.%m.} Yan Sanayi"
+    wb["Almanca"]["M2"] = f"{bis:%d.%m.} {titel}"
 
     puffer = io.BytesIO()
     wb.save(puffer)
