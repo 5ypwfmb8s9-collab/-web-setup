@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import App from './App'
 import { LektionenBereich } from './ui/LektionenBereich'
+import { TaktikBereich } from './ui/TaktikBereich'
 
-type Reiter = 'partie' | 'lektionen'
+type Reiter = 'partie' | 'lektionen' | 'taktik'
 
 /** Oberste Ebene: Umschalten zwischen Partie und Lektionen. */
 export default function Root() {
@@ -10,7 +11,7 @@ export default function Root() {
   return (
     <div className="mx-auto max-w-md bg-stone-900 text-stone-100">
       <nav className="sticky top-0 z-40 flex gap-2 bg-stone-900 px-4 pt-4" aria-label="Bereiche">
-        {(['partie', 'lektionen'] as const).map((r) => (
+        {(['partie', 'lektionen', 'taktik'] as const).map((r) => (
           <button
             key={r}
             type="button"
@@ -18,7 +19,7 @@ export default function Root() {
             onClick={() => setReiter(r)}
             className={`flex-1 rounded-lg py-2 text-sm font-medium ${reiter === r ? 'bg-emerald-700' : 'bg-stone-800'}`}
           >
-            {r === 'partie' ? 'Partie' : 'Lektionen'}
+            {r === 'partie' ? 'Partie' : r === 'lektionen' ? 'Lektionen' : 'Taktik'}
           </button>
         ))}
       </nav>
@@ -26,7 +27,7 @@ export default function Root() {
         <App />
       ) : (
         <main className="flex min-h-dvh flex-col gap-4 p-4">
-          <LektionenBereich />
+          {reiter === 'lektionen' ? <LektionenBereich /> : <TaktikBereich />}
         </main>
       )}
     </div>

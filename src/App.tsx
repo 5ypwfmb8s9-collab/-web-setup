@@ -14,7 +14,8 @@ import { Brett } from './ui/Brett'
 import { STANDARD_STUFE, stufeZu } from './engine/stufen'
 import { erstellePgn } from './game/pgn'
 import { StaerkeWahl } from './ui/StaerkeWahl'
-import { FelderPanel, type FelderArt } from './ui/FelderPanel'
+import { FelderPanel } from './ui/FelderPanel'
+import type { FelderArt } from './lernen/felderArten'
 import { LernPanel } from './ui/LernPanel'
 import { aussenposten, laeuferUrteile, offeneDiagonalen, schwacheFelder, zentrumsKontrolle } from './lernen/felder'
 import { erzeugeLernfrage } from './lernen/frage'
@@ -204,19 +205,19 @@ export default function App() {
     engineRef.current?.neuePartie()
   }
 
-  const markierungen = useMemo(() => baueMarkierungen(spiel, felder), [fen, felder])
-  const laeuferTexte = useMemo(() => laeuferUrteile(spiel).map((u) => u.text), [fen])
+  const markierungen = useMemo(() => baueMarkierungen(spiel, felder), [spiel, felder])
+  const laeuferTexte = useMemo(() => laeuferUrteile(spiel).map((u) => u.text), [spiel])
   const zentrumText = useMemo(
     () =>
       'Zentrum (Angreifer Weiß : Schwarz): ' +
       zentrumsKontrolle(spiel)
         .map((z) => `${z.feld} ${z.weiss}:${z.schwarz}`)
         .join(' · '),
-    [fen],
+    [spiel],
   )
   const lernfrage = useMemo(
     () => (lernmodus && menschAmZug && !ende.ende ? erzeugeLernfrage(spiel) : null),
-    [fen, lernmodus],
+    [spiel, lernmodus, menschAmZug, ende.ende],
   )
 
   function felderUmschalten(art: FelderArt) {
