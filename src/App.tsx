@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Chess, Move, Square } from 'chess.js'
 import { EngineClient, type Analyseergebnis } from './engine/EngineClient'
-import { bewerteZug, type CoachUrteil } from './coach/coach'
+import { bewerteZug, type Bewertung, type CoachUrteil } from './coach/coach'
+import { ZUG_SYMBOLE } from './coach/symbole'
 import {
   baueSpiel,
   spielende,
@@ -39,6 +40,8 @@ function uciVon(z: Move): string {
 
 export default function App() {
   const [verlauf, setVerlauf] = useState<Move[]>([])
+  /** Bewertung jedes Zugs nach seiner Nummer im Verlauf (0 = erster Zug). */
+  const [bewertungen, setBewertungen] = useState<Record<number, Bewertung>>({})
   const [auswahl, setAuswahl] = useState<Square | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
   const [umwandlung, setUmwandlung] = useState<{ von: Square; nach: Square } | null>(null)
@@ -136,6 +139,7 @@ export default function App() {
     const fenNach = kopie.fen()
     const sitzung = sitzungRef.current
 
+    const zugNummer = verlauf.length
     setVerlauf((alt) => [...alt, zug])
     setAuswahl(null)
     setUmwandlung(null)
@@ -148,15 +152,15 @@ export default function App() {
     const nachher = await e.analysiere(fenNach, ANALYSE_TIEFE)
     if (sitzung !== sitzungRef.current) return
 
-    setUrteil(
-      bewerteZug({
-        fenVorher,
-        zugUci: uciVon(zug),
-        bestzugUci: vorher?.bestzug ?? null,
-        analyseVorher: vorher?.info ?? null,
-        analyseNachher: nachher?.info ?? null,
-      }),
-    )
+    const urteilDu = bewerteZug({
+      fenVorher,
+      zugUci: uciVon(zug),
+      bestzugUci: vorher?.bestzug ?? null,
+      analyseVorher: vorher?.info ?? null,
+      analyseNachher: nachher?.info ?? null,
+    })
+    setUrteil(urteilDu)
+    setBewertungen((alt) => ({ ...alt, [zugNummer]: urteilDu.bewertung }))
 
     const st = stufeZu(stufe)
     const antwort = await e.engineZug(fenNach, st.skill, st.bedenkzeitMs)
@@ -174,6 +178,24 @@ export default function App() {
     )
     if (engineZug) setVerlauf((alt) => [...alt, engineZug])
     setEngineAmZug(false)
+
+    // Auch der Zug der Engine bekommt ein Symbol: Bewertung aus der Stellung vor und nach ihrem Zug.
+    if (engineZug && nachher?.info) {
+      const danach = await e.analysiere(kopie.fen(), ANALYSE_TIEFE)
+      if (sitzung !== sitzungRef.current || !danach?.info) return
+      try {
+        const urteilEngine = bewerteZug({
+          fenVorher: fenNach,
+          zugUci: antwort,
+          bestzugUci: nachher.bestzug,
+          analyseVorher: nachher.info,
+          analyseNachher: danach.info,
+        })
+        setBewertungen((alt) => ({ ...alt, [zugNummer + 1]: urteilEngine.bewertung }))
+      } catch {
+        // Der Zug passt nicht zur Stellung: kein Symbol.
+      }
+    }
   }
 
   function zugZurueck() {
@@ -184,11 +206,10 @@ export default function App() {
     setAuswahl(null)
     setUrteil(null)
     setMeldung(null)
-    setVerlauf((alt) => {
-      if (alt.length === 0) return alt
-      // Ungerade Länge: dein Zug steht zuletzt. Gerade: Gegner und du zusammen zurücknehmen.
-      return alt.slice(0, alt.length % 2 === 1 ? alt.length - 1 : alt.length - 2)
-    })
+    const laenge = verlauf.length
+    const neueLaenge = laenge === 0 ? 0 : laenge % 2 === 1 ? laenge - 1 : laenge - 2
+    setVerlauf((alt) => alt.slice(0, neueLaenge))
+    setBewertungen((alt) => Object.fromEntries(Object.entries(alt).filter(([k]) => Number(k) < neueLaenge)))
   }
 
   function neuePartie(nummer: number) {
@@ -203,6 +224,7 @@ export default function App() {
     setPgnOffen(false)
     setStufe(nummer)
     setVerlauf([])
+    setBewertungen({})
     engineRef.current?.neuePartie()
   }
 
@@ -238,9 +260,17 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
-  const zugliste = verlauf.map((z, i) =>
-    i % 2 === 0 ? `${i / 2 + 1}. ${z.san}` : z.san,
-  )
+  const zugliste = verlauf.map((z, i) => {
+    const b = bewertungen[i]
+    const text = b ? `${z.san} ${ZUG_SYMBOLE[b].text}` : z.san
+    return i % 2 === 0 ? `${i / 2 + 1}. ${text}` : text
+  })
+  // Symbol am Zielfeld des letzten Zugs
+  const letzterIndex = verlauf.length - 1
+  const zugSymbol =
+    letzterIndex >= 0 && bewertungen[letzterIndex]
+      ? { feld: verlauf[letzterIndex].to as Square, ...ZUG_SYMBOLE[bewertungen[letzterIndex]] }
+      : null
 
   const endeText = ende.ende ? ende.text : null
   const engineText =
@@ -280,6 +310,7 @@ export default function App() {
         schach={schachFeld}
         pfeil={pfeil}
         markierungen={markierungen}
+        zugSymbol={zugSymbol}
         gesperrt={gesperrt}
         onZug={(von, nach) => zugMensch(von, nach)}
         onAuswahl={setAuswahl}

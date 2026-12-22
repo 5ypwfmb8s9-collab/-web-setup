@@ -18,6 +18,8 @@ interface Props {
   pfeil: { von: Square; nach: Square } | null
   /** Felder-Markierungen aus der Felder-Ansicht: Farbe und Kategorie je Feld. */
   markierungen?: Map<Square, { farbe: string; art: string }>
+  /** Zugsymbol oben rechts an dem Feld, auf das der letzte Zug geführt hat. */
+  zugSymbol?: { feld: Square; text: string; hintergrund: string; titel: string } | null
   gesperrt: boolean
   onZug: (von: Square, nach: Square) => void
   onAuswahl: (sq: Square | null) => void
@@ -42,6 +44,7 @@ export function Brett({
   schach,
   pfeil,
   markierungen,
+  zugSymbol,
   gesperrt,
   onZug,
   onAuswahl,
@@ -165,6 +168,17 @@ export function Brett({
                 )}
                 {istZiel && figur && (
                   <div className="absolute inset-0 ring-4 ring-inset ring-stone-900/40" />
+                )}
+                {zugSymbol?.feld === sq && (
+                  <span
+                    data-zugsymbol={zugSymbol.text}
+                    title={zugSymbol.titel}
+                    aria-label={zugSymbol.titel}
+                    className={`absolute right-0.5 top-0.5 z-10 flex h-[46%] min-w-[46%] items-center justify-center rounded-full px-0.5 font-bold leading-none text-white shadow-md ring-2 ring-stone-900/60 ${zugSymbol.hintergrund}`}
+                    style={{ fontSize: 'clamp(9px, 2.6vw, 13px)' }}
+                  >
+                    {zugSymbol.text}
+                  </span>
                 )}
                 {figur && !wird_gezogen && (
                   <img
