@@ -1,0 +1,10 @@
+
+Running 4 tests using 1 worker
+
+  ✓  1 [desktop] › e2e/phase7.spec.ts:3:1 › PWA: Manifest ist verlinkt und abrufbar (321ms)
+  ✓  2 [desktop] › e2e/phase7.spec.ts:14:1 › Mobile: keine seitliche Scroll-Leiste bei 360 px (468ms)
+  ✓  3 [handy] › e2e/phase7.spec.ts:3:1 › PWA: Manifest ist verlinkt und abrufbar (318ms)
+  ✓  4 [handy] › e2e/phase7.spec.ts:14:1 › Mobile: keine seitliche Scroll-Leiste bei 360 px (439ms)
+
+  4 passed (3.3s)
+EXIT=0

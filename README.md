@@ -3,7 +3,7 @@
 Zentrum ist eine Schach-Lern-App für Anfänger. Sie spielen Weiß gegen Stockfish und lernen dabei
 Zentrum, Entwicklung, schwache Felder, Bauernstruktur, Pläne und Angriffe. Lernen steht vor Spielen.
 
-**Status:** Phase 6. Partie mit acht Spielstärken, Coach, Felder-Ansicht, Lernmodus, 20 Lektionen, Taktik-Aufgaben, Partie-Analyse und Fortschritt.
+**Status:** Phase 7 (Installation als App, Offline-Betrieb). Partie mit acht Spielstärken, Coach, Felder-Ansicht, Lernmodus, 20 Lektionen, Taktik-Aufgaben, Partie-Analyse und Fortschritt.
 
 Taktik-Aufgaben stammen aus der Lichess-Puzzle-Datenbank (Lizenz CC0). Quellen stehen in [NOTICE.md](NOTICE.md).
 
@@ -31,6 +31,10 @@ npm run build      # Typprüfung und Produktions-Build
 ## Ordnerstruktur
 
 Die Projektregeln stehen in [CLAUDE.md](CLAUDE.md). Quellen und Lizenzen stehen in [NOTICE.md](NOTICE.md).
+
+## Als App installieren
+
+Die Seite läuft als PWA. Im Browser unter „Zum Home-Bildschirm“ (iPhone, Safari) oder „App installieren“ (Android, Chrome) hinzufügen. Danach startet sie wie eine App, auch ohne Netz. Die Schach-Engine ist mit gespeichert.
 
 ## Lizenz
 

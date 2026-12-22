@@ -23,7 +23,7 @@ export class EngineClient {
   private wartetAufStopp = false
   private fehler: string | null = null
 
-  constructor(erzeuge: () => Worker = () => new Worker('/engine/stockfish.js')) {
+  constructor(erzeuge: () => Worker = () => new Worker(`${import.meta.env.BASE_URL}engine/stockfish.js`)) {
     this.worker = erzeuge()
     this.worker.onmessage = (e: MessageEvent<string>) => this.verarbeite(String(e.data))
     this.worker.onerror = () => {
