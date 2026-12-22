@@ -5,10 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "predev": "node scripts/copy-engine.mjs",
     "build": "tsc -b && vite build",
+    "prebuild": "node scripts/copy-engine.mjs",
     "lint": "oxlint",
     "test": "vitest run",
-    "preview": "vite preview"
+    "pretest": "node scripts/copy-engine.mjs",
+    "preview": "vite preview",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "chess.js": "^1.4.0",
@@ -17,6 +21,7 @@
     "stockfish": "^19.0.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
