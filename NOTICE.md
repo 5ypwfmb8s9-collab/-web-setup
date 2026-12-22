@@ -8,3 +8,7 @@
 - **Lichess-Puzzle-Datenbank** (`lichess_db_puzzle.csv.zst`, https://database.lichess.org):
   Lizenz CC0 (gemeinfrei). Die Taktik-Aufgaben in `src/taktik/puzzles.json` stammen daraus.
   Die Auswahl erfolgt mit `scripts/build_puzzles.py`. Die vollständige Datenbank liegt nicht im Repository.
+- **Schachfiguren** (`public/pieces/`): Grafiken „Chess Pieces“ von Cburnett, Wikimedia Commons.
+  Lizenz: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0). Die Dateien sind umbenannt
+  (`wk.svg` = weißer König usw.). Quelle: https://commons.wikimedia.org/wiki/File:Chess_klt45.svg
+  Hinweis: Die Grafiken stehen unter CC BY-SA 3.0 und nicht unter der GPLv3 des Projekts.

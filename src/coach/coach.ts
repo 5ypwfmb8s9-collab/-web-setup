@@ -3,6 +3,7 @@
 import { Chess, type Move } from 'chess.js'
 import { bewertungInCp, type Analysezeile } from '../engine/uci'
 import { DEINE_FIGUR_AKK, FIGUR_AKK } from '../game/rules'
+import { ideen, strategie, warumBesser, type Idee } from './erklaerung'
 
 export type Bewertung = 'bester' | 'gut' | 'ungenau' | 'fehler' | 'patzer'
 
@@ -30,6 +31,12 @@ export interface CoachUrteil {
   besserZug: { von: string; nach: string; san: string } | null
   /** Drohung des Gegners nach dem Zug, falls eine erkannt wurde. */
   drohung: string | null
+  /** Warum der beste Zug stärker ist (leer, wenn der gespielte Zug der beste war). */
+  warumBesser: string[]
+  /** Die nächsten Züge laut Stockfish, mit Erklärung je Zug. */
+  ideen: Idee[]
+  /** Plan für die Seite am Zug. */
+  strategie: string[]
 }
 
 /** Formatiert Centipawn als Bauern, z. B. "+1,2" oder "−0,3". */
@@ -99,6 +106,9 @@ export function bewerteZug(eingabe: CoachEingabe): CoachUrteil {
 
   const drohung = erkenneDrohung(eingabe.fenVorher, zug, eingabe.analyseNachher)
 
+  const hauptvariante = eingabe.analyseVorher?.pv ?? []
+  const beste = eingabe.bestzugUci ?? hauptvariante[0] ?? null
+
   return {
     bewertung,
     titel: TITEL[bewertung],
@@ -106,6 +116,9 @@ export function bewerteZug(eingabe: CoachEingabe): CoachUrteil {
     begruendung,
     besserZug,
     drohung,
+    warumBesser: warumBesser(vorher, eingabe.zugUci, beste),
+    ideen: ideen(vorher, hauptvariante),
+    strategie: strategie(vorher),
   }
 }
 

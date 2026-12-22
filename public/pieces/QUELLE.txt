@@ -1,0 +1,4 @@
+Schachfiguren (SVG): "Chess Pieces" von Cburnett, Wikimedia Commons.
+Lizenz: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
+Dateien: Chess_[k|q|r|b|n|p][l|d]t45.svg, hier umbenannt in w[k|q|r|b|n|p].svg (weiß) und b...svg (schwarz).
+Quelle: https://commons.wikimedia.org/wiki/File:Chess_klt45.svg (und Geschwister)

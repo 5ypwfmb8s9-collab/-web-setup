@@ -47,6 +47,50 @@ export function CoachPanel({ urteil, arbeitet }: Props) {
           Der blaue Pfeil zeigt den besseren Zug: {urteil.besserZug.san}.
         </p>
       )}
+
+      {urteil.warumBesser.length > 0 && (
+        <div className="mt-4 rounded-lg bg-sky-950/50 p-3">
+          <h3 className="font-semibold text-sky-200">Warum es besser ist</h3>
+          <ul className="mt-2 space-y-1 text-stone-200">
+            {urteil.warumBesser.map((satz) => (
+              <li key={satz}>{satz}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {urteil.ideen.length > 0 && (
+        <div className="mt-4">
+          <h3 className="font-semibold text-stone-100">Die nächsten Züge (Stockfish)</h3>
+          <ol className="mt-2 space-y-2 text-sm">
+            {urteil.ideen.map((idee) => (
+              <li key={`${idee.nummer}${idee.san}`} className="rounded-lg bg-stone-900 p-2">
+                <p>
+                  <span className="font-mono text-stone-400">{idee.nummer}</span>{' '}
+                  <span className="font-semibold">{idee.san}</span>{' '}
+                  <span className="text-stone-400">({idee.wer})</span>
+                </p>
+                <ul className="mt-1 list-disc pl-5 text-stone-300">
+                  {idee.text.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {urteil.strategie.length > 0 && (
+        <div className="mt-4 rounded-lg bg-emerald-950/50 p-3">
+          <h3 className="font-semibold text-emerald-200">Dein Plan</h3>
+          <ul className="mt-2 space-y-1 text-stone-200">
+            {urteil.strategie.map((satz) => (
+              <li key={satz}>{satz}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }

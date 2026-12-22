@@ -4,10 +4,9 @@ import { FIGURNAMEN } from '../game/rules'
 
 const DATEIEN = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const
 
-// Hohle Figuren für Weiß, gefüllte für Schwarz. Die Farbe setzt CSS.
-const SYMBOLE: Record<Color, Record<PieceSymbol, string>> = {
-  w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
-  b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' },
+/** Bilddatei einer Figur, z. B. "wk" für weißen König. */
+function figurBild(farbe: Color, figur: PieceSymbol): string {
+  return `${import.meta.env.BASE_URL}pieces/${farbe}${figur}.svg`
 }
 
 interface Props {
@@ -168,12 +167,12 @@ export function Brett({
                   <div className="absolute inset-0 ring-4 ring-inset ring-stone-900/40" />
                 )}
                 {figur && !wird_gezogen && (
-                  <span
-                    className={`relative leading-none ${figur.color === 'w' ? 'text-stone-50 [text-shadow:0_0_2px_#000,0_0_2px_#000]' : 'text-stone-950'}`}
-                    style={{ fontSize: `calc(${groesse} * 0.82)` }}
-                  >
-                    {SYMBOLE[figur.color][figur.type]}
-                  </span>
+                  <img
+                    src={figurBild(figur.color, figur.type)}
+                    alt=""
+                    draggable={false}
+                    className="pointer-events-none relative h-[92%] w-[92%] select-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)]"
+                  />
                 )}
                 {s === 0 && (
                   <span className={`absolute left-0.5 top-0 text-[10px] font-bold ${hell ? 'text-emerald-800' : 'text-amber-100'}`}>
@@ -217,17 +216,19 @@ export function Brett({
       </div>
 
       {ziehen?.bewegt && (
-        <div
-          className={`pointer-events-none fixed z-50 leading-none ${ziehen.farbe === 'w' ? 'text-stone-50 [text-shadow:0_0_2px_#000]' : 'text-stone-950'}`}
+        <img
+          src={figurBild(ziehen.farbe, ziehen.figur)}
+          alt=""
+          draggable={false}
+          className="pointer-events-none fixed z-50 drop-shadow-[0_4px_4px_rgba(0,0,0,0.4)]"
           style={{
             left: ziehen.x,
             top: ziehen.y,
+            width: groesse,
+            height: groesse,
             transform: 'translate(-50%, -50%)',
-            fontSize: `calc(${groesse} * 0.82)`,
           }}
-        >
-          {SYMBOLE[ziehen.farbe][ziehen.figur]}
-        </div>
+        />
       )}
     </div>
   )

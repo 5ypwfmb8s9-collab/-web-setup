@@ -32,7 +32,7 @@ test('Partie: Zug, KI-Antwort, Coach und Zug zurück', async ({ page }) => {
   // Zug zurück nimmt beide Züge zurück
   await page.getByRole('button', { name: 'Zug zurück' }).click()
   await expect(page.getByTestId('zugliste')).toHaveText('Noch keine Züge.')
-  await expect(page.locator('[data-square="e2"] span')).toHaveText('♙')
+  await expect(page.locator('[data-square="e2"] img')).toHaveAttribute('src', /pieces\/wp\.svg$/)
 })
 
 test('Illegaler Zug wird abgelehnt und die Figur bleibt stehen', async ({ page }) => {
@@ -51,7 +51,7 @@ test('Illegaler Zug wird abgelehnt und die Figur bleibt stehen', async ({ page }
   await page.mouse.up()
 
   await expect(page.getByRole('alert')).toHaveText('Dieser Zug ist nicht erlaubt.')
-  await expect(page.locator('[data-square="d2"]')).toHaveText(/♙/)
+  await expect(page.locator('[data-square="d2"] img')).toHaveAttribute('src', /pieces\/wp\.svg$/)
   await expect(page.locator('[data-square="d2"]').innerHTML()).resolves.toBe(vorher)
   await expect(page.getByTestId('zugliste')).toHaveText('Noch keine Züge.')
 })
