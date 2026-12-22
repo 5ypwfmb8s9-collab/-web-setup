@@ -17,7 +17,7 @@ test('Zugsymbole: jeder Zug wird bewertet, Symbol oben rechts am Zielfeld', asyn
   await expect(symbol).toBeVisible({ timeout: 60_000 })
 
   // Der Zug der Engine bekommt ein Symbol in der Zugliste
-  await expect(page.getByTestId('zugliste')).toHaveText(/1\. e4 (!|✓|\?!|\?|\?\?)\s+\S+ (!|✓|\?!|\?|\?\?)/, {
+  await expect(page.getByTestId('zugliste')).toHaveText(/1\. e4 (!!|!|★|✓|\?!|\?\?|\?)\s+\S+ (!!|!|★|✓|\?!|\?\?|\?)/, {
     timeout: 90_000,
   })
 })

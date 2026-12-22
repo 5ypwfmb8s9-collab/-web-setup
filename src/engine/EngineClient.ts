@@ -4,14 +4,18 @@ import { leseBestmove, leseInfo, type Analysezeile } from './uci'
 
 export interface Analyseergebnis {
   bestzug: string | null
-  /** Letzte und tiefste Analysezeile der Suche. */
+  /** Letzte und tiefste Analysezeile der Suche (bester Zug). */
   info: Analysezeile | null
+  /** Zweitbeste Variante, falls die Engine sie geliefert hat. */
+  zweit: Analysezeile | null
 }
 
 interface Auftrag {
   befehle: string[]
   ende: (zeile: string) => boolean
   letzteInfo: Analysezeile | null
+  /** Zweitbeste Variante (MultiPV 2), nur bei Analysen gesetzt. */
+  zweiteInfo: Analysezeile | null
   fertig: (ergebnis: Analyseergebnis | null) => void
 }
 
@@ -45,6 +49,7 @@ export class EngineClient {
         befehle: ['uci', 'isready'],
         ende: (z) => z === 'readyok',
         letzteInfo: null,
+        zweiteInfo: null,
         fertig: (ergebnis) => {
           if (ergebnis === null) {
             reject(new Error('Die Engine wurde vor dem Start beendet.'))
@@ -59,14 +64,16 @@ export class EngineClient {
 
   /** Bewertet eine Stellung mit fester Suchtiefe. */
   analysiere(fen: string, tiefe = 10): Promise<Analyseergebnis | null> {
+    // Zwei Varianten: die zweite zeigt, wie viel der beste Zug besser ist.
     return this.suche(
-      ['position fen ' + fen, 'go depth ' + tiefe],
+      ['setoption name MultiPV value 2', 'position fen ' + fen, 'go depth ' + tiefe],
     )
   }
 
   /** Lässt die Engine einen Zug wählen. Spielstärke über "Skill Level" (0 bis 20). */
   engineZug(fen: string, spielstaerke: number, bedenkzeitMs: number): Promise<string | null> {
     return this.suche([
+      'setoption name MultiPV value 1',
       'setoption name Skill Level value ' + Math.max(0, Math.min(20, Math.round(spielstaerke))),
       'position fen ' + fen,
       'go movetime ' + Math.max(50, Math.round(bedenkzeitMs)),
@@ -80,6 +87,7 @@ export class EngineClient {
         befehle: ['ucinewgame', 'isready'],
         ende: (z) => z === 'readyok',
         letzteInfo: null,
+        zweiteInfo: null,
         fertig: () => resolve(),
       })
     })
@@ -114,6 +122,7 @@ export class EngineClient {
         befehle,
         ende: (z) => z.startsWith('bestmove'),
         letzteInfo: null,
+        zweiteInfo: null,
         fertig: (ergebnis) => resolve(ergebnis),
       })
     })
@@ -144,13 +153,19 @@ export class EngineClient {
     if (!auftrag) return
 
     const info = leseInfo(zeile)
-    if (info && (!auftrag.letzteInfo || info.tiefe >= auftrag.letzteInfo.tiefe)) {
+    if (info && info.mehrfachNr === 2) {
+      if (!auftrag.zweiteInfo || info.tiefe >= auftrag.zweiteInfo.tiefe) auftrag.zweiteInfo = info
+    } else if (info && (!auftrag.letzteInfo || info.tiefe >= auftrag.letzteInfo.tiefe)) {
       auftrag.letzteInfo = info
     }
 
     if (auftrag.ende(zeile)) {
       this.aktuell = null
-      auftrag.fertig({ bestzug: leseBestmove(zeile), info: auftrag.letzteInfo })
+      auftrag.fertig({
+        bestzug: leseBestmove(zeile),
+        info: auftrag.letzteInfo,
+        zweit: auftrag.zweiteInfo,
+      })
       this.naechster()
     }
   }

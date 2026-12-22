@@ -1,6 +1,8 @@
 import type { CoachUrteil, Bewertung } from '../coach/coach'
 
 const FARBE: Record<Bewertung, string> = {
+  brillant: 'text-teal-300',
+  stark: 'text-sky-300',
   bester: 'text-emerald-300',
   gut: 'text-lime-300',
   ungenau: 'text-amber-300',

@@ -158,6 +158,7 @@ export default function App() {
       bestzugUci: vorher?.bestzug ?? null,
       analyseVorher: vorher?.info ?? null,
       analyseNachher: nachher?.info ?? null,
+      zweitAnalyse: vorher?.zweit ?? null,
     })
     setUrteil(urteilDu)
     setBewertungen((alt) => ({ ...alt, [zugNummer]: urteilDu.bewertung }))
@@ -190,6 +191,7 @@ export default function App() {
           bestzugUci: nachher.bestzug,
           analyseVorher: nachher.info,
           analyseNachher: danach.info,
+          zweitAnalyse: nachher.zweit,
         })
         setBewertungen((alt) => ({ ...alt, [zugNummer + 1]: urteilEngine.bewertung }))
       } catch {

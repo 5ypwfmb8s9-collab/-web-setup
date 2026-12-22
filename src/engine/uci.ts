@@ -8,6 +8,8 @@ export interface Analysezeile {
   matt?: number
   /** Hauptvariante als UCI-Züge, z. B. ['e2e4', 'e7e5']. */
   pv: string[]
+  /** Nummer der Variante bei MultiPV (1 = bester Zug). Fehlt bei einer einzigen Variante. */
+  mehrfachNr?: number
 }
 
 /** Liest eine Zeile "info depth … score … pv …". Gibt null zurück, wenn sie nicht passt. */
@@ -23,8 +25,11 @@ export function leseInfo(zeile: string): Analysezeile | null {
   const wert = Number(teile[scoreIdx + 2])
   if (!Number.isFinite(tiefe) || !Number.isFinite(wert)) return null
   const pv = teile.slice(pvIdx + 1).filter((z) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(z))
-  if (art === 'cp') return { tiefe, cp: wert, pv }
-  if (art === 'mate') return { tiefe, matt: wert, pv }
+  const mpIdx = teile.indexOf('multipv')
+  const nr = mpIdx >= 0 ? Number(teile[mpIdx + 1]) : undefined
+  const mehrfach = nr !== undefined && Number.isFinite(nr) ? { mehrfachNr: nr } : {}
+  if (art === 'cp') return { tiefe, cp: wert, pv, ...mehrfach }
+  if (art === 'mate') return { tiefe, matt: wert, pv, ...mehrfach }
   return null
 }
 

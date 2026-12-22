@@ -12,6 +12,11 @@ describe('UCI-Ausgabe lesen', () => {
     expect(z).toEqual({ tiefe: 8, matt: -3, pv: ['d8h4', 'g2g3'] })
   })
 
+  it('liest die Nummer der Variante bei MultiPV', () => {
+    const z = leseInfo('info depth 10 multipv 2 score cp -40 pv d7d5 g1f3')
+    expect(z).toEqual({ tiefe: 10, cp: -40, pv: ['d7d5', 'g1f3'], mehrfachNr: 2 })
+  })
+
   it('ignoriert andere Zeilen', () => {
     expect(leseInfo('readyok')).toBeNull()
     expect(leseInfo('info string NNUE evaluation')).toBeNull()

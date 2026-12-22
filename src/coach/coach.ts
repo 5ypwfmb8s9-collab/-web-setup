@@ -4,8 +4,9 @@ import { Chess, type Move } from 'chess.js'
 import { bewertungInCp, type Analysezeile } from '../engine/uci'
 import { DEINE_FIGUR_AKK, FIGUR_AKK } from '../game/rules'
 import { ideen, strategie, warumBesser, type Idee } from './erklaerung'
+import { istBrillant } from './brillant'
 
-export type Bewertung = 'bester' | 'gut' | 'ungenau' | 'fehler' | 'patzer'
+export type Bewertung = 'brillant' | 'stark' | 'bester' | 'gut' | 'ungenau' | 'fehler' | 'patzer'
 
 export interface CoachEingabe {
   /** Stellung vor dem Zug, Spieler am Zug. */
@@ -16,6 +17,8 @@ export interface CoachEingabe {
   analyseVorher: Analysezeile | null
   /** Analyse der Stellung nach dem Zug (Sicht: Gegner am Zug). */
   analyseNachher: Analysezeile | null
+  /** Zweitbeste Variante der Stellung vor dem Zug (Sicht: Spieler am Zug), falls bekannt. */
+  zweitAnalyse?: Analysezeile | null
   /** Der beste Zug laut Stockfish, falls bekannt. */
   bestzugUci: string | null
 }
@@ -55,7 +58,12 @@ export function klassifiziere(verlustCp: number, warBesterZug: boolean): Bewertu
   return 'patzer'
 }
 
+/** Ab diesem Vorsprung gegenüber der zweitbesten Variante ist der beste Zug „stark“. */
+export const STARK_ABSTAND_CP = 150
+
 const TITEL: Record<Bewertung, string> = {
+  brillant: 'Brillanter Zug',
+  stark: 'Starker Zug',
   bester: 'Bester Zug',
   gut: 'Guter Zug',
   ungenau: 'Ungenauer Zug',
@@ -78,7 +86,16 @@ export function bewerteZug(eingabe: CoachEingabe): CoachUrteil {
 
   const verlustCp =
     bestCp !== null && gespieltCp !== null ? Math.max(0, bestCp - gespieltCp) : 0
-  const bewertung = klassifiziere(verlustCp, warBester)
+  let bewertung = klassifiziere(verlustCp, warBester)
+  // Besondere Züge nur für den besten Zug: Brillant (Opfer mit Gewinn) oder Stark (klar besser als die Alternative).
+  if (warBester && bestCp !== null && eingabe.analyseVorher) {
+    const hauptvariante = eingabe.analyseVorher.pv
+    if (istBrillant(vorher, hauptvariante)) {
+      bewertung = 'brillant'
+    } else if (eingabe.zweitAnalyse && bestCp - bewertungInCp(eingabe.zweitAnalyse) >= STARK_ABSTAND_CP) {
+      bewertung = 'stark'
+    }
+  }
 
   const begruendung: string[] = []
   if (gespieltCp !== null) {
