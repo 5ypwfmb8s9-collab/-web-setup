@@ -3,7 +3,7 @@
 Zentrum ist eine Schach-Lern-App für Anfänger. Sie spielen Weiß gegen Stockfish und lernen dabei
 Zentrum, Entwicklung, schwache Felder, Bauernstruktur, Pläne und Angriffe. Lernen steht vor Spielen.
 
-**Status:** Phase 0, Grundgerüst. Die Startseite ist da, Brett und Engine folgen in Phase 1.
+**Status:** Phase 1 (Brett, Regeln, Stockfish, Coach). Spielstärke, Lernmodus und Lektionen folgen.
 
 ## Technik
 
@@ -34,3 +34,10 @@ Die Projektregeln stehen in [CLAUDE.md](CLAUDE.md). Quellen und Lizenzen stehen 
 
 Dieses Projekt steht unter der **GNU General Public License v3.0**, siehe [LICENSE](LICENSE).
 Stockfish steht ebenfalls unter GPLv3. Details und Quellen: [NOTICE.md](NOTICE.md).
+
+## Tests
+
+```bash
+npm test           # Vitest: Regeln, UCI-Ausgabe, Coach
+npm run test:e2e   # Playwright: Partie, KI-Antwort, illegaler Zug (Desktop und Handy)
+```

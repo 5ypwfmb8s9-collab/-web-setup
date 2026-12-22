@@ -1,10 +1,297 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Move, Square } from 'chess.js'
+import { EngineClient, type Analyseergebnis } from './engine/EngineClient'
+import { bewerteZug, type CoachUrteil } from './coach/coach'
+import {
+  baueSpiel,
+  spielende,
+  zielfelder,
+  zugAusfuehren,
+  zugPruefen,
+  type Umwandlung,
+} from './game/rules'
+import { Brett } from './ui/Brett'
+import { CoachPanel } from './ui/CoachPanel'
+
+const MENSCH = 'w' as const
+/** Stufe der Engine (0 bis 20). Phase 2 bietet acht Stufen zur Auswahl. */
+const SPIELSTAERKE = 5
+const BEDENKZEIT_MS = 600
+/** Suchtiefe für die Analyse des Coachs. */
+const ANALYSE_TIEFE = 10
+
+const UMWANDLUNGEN: { wert: Umwandlung; text: string }[] = [
+  { wert: 'q', text: 'Dame' },
+  { wert: 'r', text: 'Turm' },
+  { wert: 'b', text: 'Läufer' },
+  { wert: 'n', text: 'Springer' },
+]
+
+function uciVon(z: Move): string {
+  return z.from + z.to + (z.promotion ?? '')
+}
+
 export default function App() {
+  const [verlauf, setVerlauf] = useState<Move[]>([])
+  const [auswahl, setAuswahl] = useState<Square | null>(null)
+  const [meldung, setMeldung] = useState<string | null>(null)
+  const [umwandlung, setUmwandlung] = useState<{ von: Square; nach: Square } | null>(null)
+  const [engineStatus, setEngineStatus] = useState<'laedt' | 'bereit' | 'fehler'>('laedt')
+  const [engineAmZug, setEngineAmZug] = useState(false)
+  const [urteil, setUrteil] = useState<CoachUrteil | null>(null)
+  const [vorabAnalyse, setVorabAnalyse] = useState<{ fen: string; ergebnis: Analyseergebnis | null } | null>(null)
+
+  const engineRef = useRef<EngineClient | null>(null)
+  /** Erhöht sich bei Zug zurück und Neues Spiel. Alte Antworten werden dann verworfen. */
+  const sitzungRef = useRef(0)
+
+  const spiel = useMemo(() => baueSpiel(verlauf), [verlauf])
+  const fen = spiel.fen()
+  const ende = spielende(spiel)
+  const menschAmZug = spiel.turn() === MENSCH
+  const gesperrt =
+    engineStatus !== 'bereit' || engineAmZug || !menschAmZug || ende.ende || umwandlung !== null
+  const ziele = auswahl ? zielfelder(spiel, auswahl) : []
+  const letzteZugDaten = verlauf.at(-1)
+  const letzter = letzteZugDaten ? { von: letzteZugDaten.from, nach: letzteZugDaten.to } : null
+  const schachFeld = spiel.inCheck() ? findeKoenig(spiel) : null
+  const pfeil = urteil?.besserZug ? { von: urteil.besserZug.von as Square, nach: urteil.besserZug.nach as Square } : null
+
+  // Engine einmal starten und beim Verlassen der Seite beenden.
+  useEffect(() => {
+    let e: EngineClient
+    try {
+      e = new EngineClient()
+    } catch {
+      setEngineStatus('fehler')
+      return
+    }
+    engineRef.current = e
+    e.init()
+      .then(() => {
+        if (engineRef.current === e) setEngineStatus('bereit')
+      })
+      .catch(() => {
+        if (engineRef.current === e) setEngineStatus('fehler')
+      })
+    return () => {
+      e.beenden()
+      if (engineRef.current === e) engineRef.current = null
+    }
+  }, [])
+
+  // Vorab-Analyse für die Stellung, in der du am Zug bist. Sie speist den Coach.
+  useEffect(() => {
+    const e = engineRef.current
+    if (engineStatus !== 'bereit' || !menschAmZug || ende.ende || !e) return
+    if (vorabAnalyse?.fen === fen) return
+    let aktiv = true
+    e.analysiere(fen, ANALYSE_TIEFE).then((ergebnis) => {
+      if (aktiv) setVorabAnalyse({ fen, ergebnis })
+    })
+    return () => {
+      aktiv = false
+    }
+  }, [fen, engineStatus, menschAmZug, ende.ende, vorabAnalyse?.fen])
+
+  async function zugMensch(von: Square, nach: Square, wahl?: Umwandlung) {
+    const e = engineRef.current
+    if (!e || gesperrt) return
+    const pruefung = zugPruefen(spiel, von, nach)
+    if (!pruefung.legal) {
+      setMeldung('Dieser Zug ist nicht erlaubt.')
+      setAuswahl(null)
+      return
+    }
+    if (pruefung.umwandlungNoetig && !wahl) {
+      setUmwandlung({ von, nach })
+      return
+    }
+
+    const kopie = baueSpiel(verlauf)
+    const zug = zugAusfuehren(kopie, von, nach, wahl)
+    if (!zug) {
+      setMeldung('Dieser Zug ist nicht erlaubt.')
+      return
+    }
+    const fenVorher = fen
+    const fenNach = kopie.fen()
+    const sitzung = sitzungRef.current
+
+    setVerlauf((alt) => [...alt, zug])
+    setAuswahl(null)
+    setUmwandlung(null)
+    setMeldung(null)
+    setUrteil(null)
+    setEngineAmZug(true)
+
+    const vorher =
+      vorabAnalyse?.fen === fenVorher ? vorabAnalyse.ergebnis : await e.analysiere(fenVorher, ANALYSE_TIEFE)
+    const nachher = await e.analysiere(fenNach, ANALYSE_TIEFE)
+    if (sitzung !== sitzungRef.current) return
+
+    setUrteil(
+      bewerteZug({
+        fenVorher,
+        zugUci: uciVon(zug),
+        bestzugUci: vorher?.bestzug ?? null,
+        analyseVorher: vorher?.info ?? null,
+        analyseNachher: nachher?.info ?? null,
+      }),
+    )
+
+    const antwort = await e.engineZug(fenNach, SPIELSTAERKE, BEDENKZEIT_MS)
+    if (sitzung !== sitzungRef.current) return
+    if (!antwort) {
+      setEngineAmZug(false)
+      setMeldung('Die Engine hat keinen Zug geliefert.')
+      return
+    }
+    const engineZug = zugAusfuehren(
+      kopie,
+      antwort.slice(0, 2) as Square,
+      antwort.slice(2, 4) as Square,
+      antwort.length === 5 ? (antwort[4] as Umwandlung) : undefined,
+    )
+    if (engineZug) setVerlauf((alt) => [...alt, engineZug])
+    setEngineAmZug(false)
+  }
+
+  function zugZurueck() {
+    sitzungRef.current++
+    engineRef.current?.abbrechen()
+    setEngineAmZug(false)
+    setUmwandlung(null)
+    setAuswahl(null)
+    setUrteil(null)
+    setMeldung(null)
+    setVerlauf((alt) => {
+      if (alt.length === 0) return alt
+      // Ungerade Länge: dein Zug steht zuletzt. Gerade: Gegner und du zusammen zurücknehmen.
+      return alt.slice(0, alt.length % 2 === 1 ? alt.length - 1 : alt.length - 2)
+    })
+  }
+
+  function neuesSpiel() {
+    sitzungRef.current++
+    engineRef.current?.abbrechen()
+    setEngineAmZug(false)
+    setUmwandlung(null)
+    setAuswahl(null)
+    setUrteil(null)
+    setMeldung(null)
+    setVerlauf([])
+  }
+
+  const zugliste = verlauf.map((z, i) =>
+    i % 2 === 0 ? `${i / 2 + 1}. ${z.san}` : z.san,
+  )
+
+  const endeText = ende.ende ? ende.text : null
+  const engineText =
+    engineStatus === 'laedt'
+      ? 'Stockfish wird geladen …'
+      : engineStatus === 'fehler'
+        ? 'Die Engine konnte nicht geladen werden.'
+        : engineAmZug
+          ? 'Stockfish denkt nach …'
+          : 'Stockfish ist bereit.'
+
   return (
-    <main className="min-h-dvh bg-stone-900 p-4 text-stone-100">
-      <h1 className="text-2xl font-bold">Zentrum</h1>
-      <p className="mt-2 text-stone-300">
-        Schach lernen wie starke Spieler denken. Phase 0: Grundgerüst steht.
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-stone-900 p-4 text-stone-100">
+      <header className="flex items-center gap-3">
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="6" fill="#1c1917" />
+          <rect x="8" y="8" width="20" height="20" fill="#065f46" />
+          <rect x="14" y="14" width="8" height="8" fill="#fbbf24" />
+        </svg>
+        <div>
+          <h1 className="text-xl font-bold leading-tight">Zentrum</h1>
+          <p className="text-xs text-stone-400">Schach lernen wie starke Spieler denken</p>
+        </div>
+      </header>
+
+      <p className="text-sm text-stone-400" role="status">
+        {engineText}
       </p>
+
+      <Brett
+        spiel={spiel}
+        auswahl={auswahl}
+        ziele={ziele}
+        letzter={letzter}
+        schach={schachFeld}
+        pfeil={pfeil}
+        gesperrt={gesperrt}
+        onZug={(von, nach) => zugMensch(von, nach)}
+        onAuswahl={setAuswahl}
+      />
+
+      {umwandlung && (
+        <div className="rounded-xl bg-stone-800 p-3" role="dialog" aria-label="Umwandlung wählen">
+          <p className="mb-2 font-semibold">Welche Figur soll der Bauer werden?</p>
+          <div className="grid grid-cols-4 gap-2">
+            {UMWANDLUNGEN.map((u) => (
+              <button
+                key={u.wert}
+                type="button"
+                className="rounded-lg bg-stone-700 px-2 py-3 font-medium hover:bg-stone-600"
+                onClick={() => zugMensch(umwandlung.von, umwandlung.nach, u.wert)}
+              >
+                {u.text}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {meldung && (
+        <p className="rounded-lg bg-red-950/60 p-2 text-red-200" role="alert">
+          {meldung}
+        </p>
+      )}
+      {endeText && (
+        <p className="rounded-lg bg-stone-800 p-3 text-lg font-semibold" role="status">
+          {endeText}
+        </p>
+      )}
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={zugZurueck}
+          disabled={verlauf.length === 0}
+          className="flex-1 rounded-lg bg-stone-700 py-3 font-medium disabled:opacity-40"
+        >
+          Zug zurück
+        </button>
+        <button
+          type="button"
+          onClick={neuesSpiel}
+          className="flex-1 rounded-lg bg-emerald-700 py-3 font-medium"
+        >
+          Neues Spiel
+        </button>
+      </div>
+
+      <CoachPanel urteil={urteil} arbeitet={engineAmZug} />
+
+      <section className="rounded-xl bg-stone-800 p-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-400">Züge</h2>
+        <p className="mt-2 min-h-6 text-stone-200" data-testid="zugliste">
+          {zugliste.length ? zugliste.join('  ') : 'Noch keine Züge.'}
+        </p>
+      </section>
     </main>
   )
+}
+
+function findeKoenig(spiel: ReturnType<typeof baueSpiel>): Square | null {
+  const farbe = spiel.turn()
+  for (const zeile of spiel.board()) {
+    for (const feld of zeile) {
+      if (feld && feld.type === 'k' && feld.color === farbe) return feld.square
+    }
+  }
+  return null
 }

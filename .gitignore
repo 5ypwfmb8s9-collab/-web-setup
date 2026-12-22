@@ -2,3 +2,5 @@ node_modules
 dist
 *.local
 public/engine/
+test-results/
+playwright-report/
