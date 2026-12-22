@@ -17,6 +17,8 @@ interface Props {
   letzter: { von: Square; nach: Square } | null
   schach: Square | null
   pfeil: { von: Square; nach: Square } | null
+  /** Felder-Markierungen aus der Felder-Ansicht: Farbe und Kategorie je Feld. */
+  markierungen?: Map<Square, { farbe: string; art: string }>
   gesperrt: boolean
   onZug: (von: Square, nach: Square) => void
   onAuswahl: (sq: Square | null) => void
@@ -40,6 +42,7 @@ export function Brett({
   letzter,
   schach,
   pfeil,
+  markierungen,
   gesperrt,
   onZug,
   onAuswahl,
@@ -151,6 +154,13 @@ export function Brett({
                 {istLetzter && <div className="absolute inset-0 bg-yellow-300/50" />}
                 {istAuswahl && <div className="absolute inset-0 ring-4 ring-inset ring-sky-400" />}
                 {istSchach && <div className="absolute inset-0 bg-red-500/70" />}
+                {markierungen?.get(sq) && (
+                  <div
+                    data-markierung={markierungen.get(sq)?.art}
+                    className="absolute inset-0"
+                    style={{ backgroundColor: markierungen.get(sq)?.farbe }}
+                  />
+                )}
                 {istZiel && !figur && (
                   <div className="absolute h-[28%] w-[28%] rounded-full bg-stone-900/35" />
                 )}

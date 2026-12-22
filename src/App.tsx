@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Move, Square } from 'chess.js'
+import type { Chess, Move, Square } from 'chess.js'
 import { EngineClient, type Analyseergebnis } from './engine/EngineClient'
 import { bewerteZug, type CoachUrteil } from './coach/coach'
 import {
@@ -14,6 +14,10 @@ import { Brett } from './ui/Brett'
 import { STANDARD_STUFE, stufeZu } from './engine/stufen'
 import { erstellePgn } from './game/pgn'
 import { StaerkeWahl } from './ui/StaerkeWahl'
+import { FelderPanel, type FelderArt } from './ui/FelderPanel'
+import { LernPanel } from './ui/LernPanel'
+import { aussenposten, laeuferUrteile, offeneDiagonalen, schwacheFelder, zentrumsKontrolle } from './lernen/felder'
+import { erzeugeLernfrage } from './lernen/frage'
 import { CoachPanel } from './ui/CoachPanel'
 
 const MENSCH = 'w' as const
@@ -42,6 +46,15 @@ export default function App() {
   const [stufe, setStufe] = useState(STANDARD_STUFE)
   const [stufenWahlOffen, setStufenWahlOffen] = useState(false)
   const [pgnOffen, setPgnOffen] = useState(false)
+  const [felder, setFelder] = useState<Record<FelderArt, boolean>>({
+    schwachHell: false,
+    schwachDunkel: false,
+    aussenposten: false,
+    diagonalen: false,
+    laeufer: false,
+    zentrum: false,
+  })
+  const [lernmodus, setLernmodus] = useState(false)
   const [vorabAnalyse, setVorabAnalyse] = useState<{ fen: string; ergebnis: Analyseergebnis | null } | null>(null)
 
   const engineRef = useRef<EngineClient | null>(null)
@@ -191,6 +204,25 @@ export default function App() {
     engineRef.current?.neuePartie()
   }
 
+  const markierungen = useMemo(() => baueMarkierungen(spiel, felder), [fen, felder])
+  const laeuferTexte = useMemo(() => laeuferUrteile(spiel).map((u) => u.text), [fen])
+  const zentrumText = useMemo(
+    () =>
+      'Zentrum (Angreifer Weiß : Schwarz): ' +
+      zentrumsKontrolle(spiel)
+        .map((z) => `${z.feld} ${z.weiss}:${z.schwarz}`)
+        .join(' · '),
+    [fen],
+  )
+  const lernfrage = useMemo(
+    () => (lernmodus && menschAmZug && !ende.ende ? erzeugeLernfrage(spiel) : null),
+    [fen, lernmodus],
+  )
+
+  function felderUmschalten(art: FelderArt) {
+    setFelder((alt) => ({ ...alt, [art]: !alt[art] }))
+  }
+
   const aktuelleStufe = stufeZu(stufe)
   const pgn = erstellePgn(verlauf, `Stufe ${aktuelleStufe.nummer} ${aktuelleStufe.name}`)
 
@@ -245,6 +277,7 @@ export default function App() {
         letzter={letzter}
         schach={schachFeld}
         pfeil={pfeil}
+        markierungen={markierungen}
         gesperrt={gesperrt}
         onZug={(von, nach) => zugMensch(von, nach)}
         onAuswahl={setAuswahl}
@@ -312,7 +345,27 @@ export default function App() {
         />
       )}
 
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => setLernmodus((v) => !v)}
+          aria-pressed={lernmodus}
+          className={`flex-1 rounded-lg py-2 font-medium ${lernmodus ? 'bg-sky-700' : 'bg-stone-700'}`}
+        >
+          Lernmodus {lernmodus ? 'an' : 'aus'}
+        </button>
+      </div>
+
+      {lernfrage && <LernPanel key={fen} frage={lernfrage} />}
+
       <CoachPanel urteil={urteil} arbeitet={engineAmZug} />
+
+      <FelderPanel
+        an={felder}
+        onUmschalten={felderUmschalten}
+        laeuferTexte={laeuferTexte}
+        zentrumText={zentrumText}
+      />
 
       <section className="rounded-xl bg-stone-800 p-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-400">Züge</h2>
@@ -353,6 +406,44 @@ export default function App() {
       </section>
     </main>
   )
+}
+
+function baueMarkierungen(
+  spiel: Chess,
+  an: Record<FelderArt, boolean>,
+): Map<Square, { farbe: string; art: string }> {
+  const karte = new Map<Square, { farbe: string; art: string }>()
+  const setze = (feld: Square, farbe: string, art: string) => {
+    if (!karte.has(feld)) karte.set(feld, { farbe, art })
+  }
+  const rot = 'rgba(248,113,113,0.45)'
+  const blau = 'rgba(56,189,248,0.4)'
+  if (an.schwachHell || an.schwachDunkel) {
+    for (const farbe of ['b', 'w'] as const) {
+      const f = farbe === 'b' ? rot : blau
+      if (an.schwachHell) schwacheFelder(spiel, farbe, true).forEach((x) => setze(x, f, 'schwachHell'))
+      if (an.schwachDunkel) schwacheFelder(spiel, farbe, false).forEach((x) => setze(x, f, 'schwachDunkel'))
+    }
+  }
+  if (an.aussenposten) {
+    aussenposten(spiel).forEach((a) => setze(a.feld, 'rgba(251,191,36,0.55)', 'aussenposten'))
+  }
+  if (an.diagonalen) {
+    offeneDiagonalen(spiel).forEach((x) => setze(x, 'rgba(125,211,252,0.3)', 'diagonalen'))
+  }
+  if (an.laeufer) {
+    for (const u of laeuferUrteile(spiel)) {
+      if (u.urteil === 'eingeschränkt') setze(u.feld, rot, 'laeufer')
+      if (u.urteil === 'aktiv') setze(u.feld, 'rgba(52,211,153,0.5)', 'laeufer')
+    }
+  }
+  if (an.zentrum) {
+    for (const z of zentrumsKontrolle(spiel)) {
+      const farbe = z.weiss > z.schwarz ? blau : z.schwarz > z.weiss ? rot : 'rgba(168,162,158,0.35)'
+      setze(z.feld, farbe, 'zentrum')
+    }
+  }
+  return karte
 }
 
 function findeKoenig(spiel: ReturnType<typeof baueSpiel>): Square | null {
