@@ -1,0 +1,420 @@
+// Die 20 Lektionen. Jede Aufgabe hat eine Stellung, akzeptierte Lösungen in UCI-Notation
+// und optional Fehlzüge mit Erklärung. Die Tests prüfen alle Züge gegen chess.js.
+
+export type Kapitel = 'Grundlagen' | 'Regeln' | 'Figuren und Zentrum' | 'Taktik' | 'Strategie'
+
+export interface Aufgabe {
+  anweisung: string
+  fen: string
+  /** Akzeptierte Lösungen in UCI, z. B. "e4d5" oder "a7a8q" für Umwandlung. */
+  loesungen: string[]
+  /** Erklärung nach richtiger Lösung. */
+  erklaerung: string
+  /** Hinweis, den man auf Wunsch anzeigen kann. */
+  hinweis: string
+  /** Was nach dem Zug gelten muss: Matt, Schach oder Patt (bei Fehlzügen). */
+  erwartet?: 'matt' | 'schach'
+  falsch?: { zug: string; text: string; erwartet?: 'patt' }[]
+}
+
+export interface Lektion {
+  id: number
+  kapitel: Kapitel
+  titel: string
+  text: string[]
+  aufgaben: Aufgabe[]
+}
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
+export const LEKTIONEN: Lektion[] = [
+  {
+    id: 1,
+    kapitel: 'Grundlagen',
+    titel: 'Das Brett und die Felder',
+    text: [
+      'Das Brett hat 64 Felder in acht Reihen und acht Linien. Jedes Feld hat einen Namen: ein Buchstabe von a bis h für die Linie und eine Zahl von 1 bis 8 für die Reihe.',
+      'Weiß beginnt unten. Die Felder a1 und h8 sind dunkel, a8 und h1 sind hell.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Ziehe den weißen Turm auf das Feld a5.',
+        fen: '4k3/8/8/8/8/8/8/R3K3 w - - 0 1',
+        loesungen: ['a1a5'],
+        erklaerung: 'Der Turm zieht waagerecht oder senkrecht, so weit der Weg frei ist. Von a1 bis a5 ist der Weg frei.',
+        hinweis: 'Der Turm steht auf a1. Das Ziel liegt auf der a-Linie, fünf Reihen höher.',
+      },
+    ],
+  },
+  {
+    id: 2,
+    kapitel: 'Grundlagen',
+    titel: 'Der Bauer',
+    text: [
+      'Bauern ziehen ein Feld geradeaus nach vorn. Im Startzug dürfen sie auch zwei Felder ziehen.',
+      'Schlagen tun sie nur schräg nach vorn. Bauern ziehen niemals rückwärts.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Schlage den schwarzen Bauern auf d5.',
+        fen: '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1',
+        loesungen: ['e4d5'],
+        erklaerung: 'Der weiße Bauer schlägt schräg nach vorn auf das Feld d5. Geradeaus schlagen darf er nicht.',
+        hinweis: 'Der Bauer schlägt diagonal. Der schwarze Bauer steht schräg vor ihm.',
+        falsch: [{ zug: 'e4e5', text: 'Bauern schlagen nicht geradeaus. Der Zug e5 ist erlaubt, schlägt aber nichts.' }],
+      },
+    ],
+  },
+  {
+    id: 3,
+    kapitel: 'Grundlagen',
+    titel: 'Der Springer',
+    text: [
+      'Der Springer zieht in einem L: zwei Felder in eine Richtung und eins seitlich.',
+      'Er ist die einzige Figur, die über andere Figuren springen darf.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Ziehe den Springer auf c3, d2 oder a3.',
+        fen: '4k3/8/8/8/8/8/8/1N2K3 w - - 0 1',
+        loesungen: ['b1c3', 'b1d2', 'b1a3'],
+        erklaerung: 'Vom Feld b1 aus erreicht der Springer c3, d2 und a3. Jeder Zug hat die Form eines L.',
+        hinweis: 'Zähle zwei Felder in eine Richtung und eins seitlich.',
+      },
+    ],
+  },
+  {
+    id: 4,
+    kapitel: 'Grundlagen',
+    titel: 'Der Läufer',
+    text: [
+      'Läufer ziehen diagonal, so weit sie wollen, solange der Weg frei ist.',
+      'Ein Läufer bleibt sein ganzes Spiel lang auf Feldern seiner Farbe.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Ziehe den Läufer auf das Feld h6.',
+        fen: '4k3/8/8/8/8/8/8/2B1K3 w - - 0 1',
+        loesungen: ['c1h6'],
+        erklaerung: 'Die Diagonale von c1 nach h6 ist frei. Der Läufer bleibt auf seiner dunklen Farbe.',
+        hinweis: 'Die Diagonale führt über d2, e3, f4 und g5.',
+      },
+    ],
+  },
+  {
+    id: 5,
+    kapitel: 'Grundlagen',
+    titel: 'Der Turm und die Dame',
+    text: [
+      'Der Turm zieht waagerecht und senkrecht. Die Dame vereint Turm und Läufer: Sie zieht waagerecht, senkrecht und diagonal.',
+      'Die Dame ist die stärkste Figur, deshalb muss man sie gut schützen.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Ziehe die Dame auf das Feld h5.',
+        fen: '4k3/8/8/8/8/8/8/3QK3 w - - 0 1',
+        loesungen: ['d1h5'],
+        erklaerung: 'Die Dame zieht diagonal von d1 nach h5. Die Felder e2, f3 und g4 sind frei.',
+        hinweis: 'Die Dame zieht diagonal, und der Weg über e2, f3 und g4 ist frei.',
+      },
+    ],
+  },
+  {
+    id: 6,
+    kapitel: 'Grundlagen',
+    titel: 'Der König und Schach',
+    text: [
+      'Der König zieht ein Feld in jede Richtung. Er darf sich nie in ein Feld begeben, das angegriffen ist.',
+      'Steht der König angegriffen, ist das Schach. Schach muss sofort beendet werden.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Ziehe den König auf das Feld e2.',
+        fen: '4k3/8/8/8/8/8/8/4K3 w - - 0 1',
+        loesungen: ['e1e2'],
+        erklaerung: 'Der König zieht ein Feld nach oben. Dort greift ihn niemand an.',
+        hinweis: 'Ein Feld senkrecht nach oben.',
+      },
+      {
+        anweisung: 'Gib Schach: Ziehe den Turm auf a8.',
+        fen: '4k3/8/8/8/8/8/8/R3K3 w - - 0 1',
+        loesungen: ['a1a8'],
+        erklaerung: 'Der Turm steht auf der 8. Reihe, und zwischen a8 und e8 ist nichts. Schwarz steht im Schach.',
+        hinweis: 'Der Turm zieht auf die oberste Reihe, dorthin wo der schwarze König steht.',
+        erwartet: 'schach',
+      },
+    ],
+  },
+  {
+    id: 7,
+    kapitel: 'Regeln',
+    titel: 'Schachmatt',
+    text: [
+      'Schachmatt ist, wenn der König im Schach steht und keinen Zug hat, der das Schach beendet.',
+      'Ein typisches Muster: Der König steht auf der letzten Reihe, und die eigenen Bauern versperren die Fluchtfelder.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Setze den schwarzen König matt. Ziehe den Turm auf d8.',
+        fen: '6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1',
+        loesungen: ['d1d8'],
+        erklaerung: 'Der Turm auf d8 gibt Schach auf der 8. Reihe. Die Bauern auf f7, g7 und h7 verstellen dem König die Flucht.',
+        hinweis: 'Der König steht auf g8. Der Turm muss auf die oberste Reihe.',
+        erwartet: 'matt',
+      },
+    ],
+  },
+  {
+    id: 8,
+    kapitel: 'Regeln',
+    titel: 'Patt: Der Gewinn kann verloren gehen',
+    text: [
+      'Patt liegt vor, wenn die Seite am Zug nicht im Schach steht, aber keinen erlaubten Zug hat. Dann endet die Partie remis.',
+      'Gewinnstellungen gehen so schnell verloren. Vor jedem Zug prüfen: Hat der Gegner danach noch einen Zug?',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Gewinne mit der Dame. Ziehe sie so, dass Schwarz matt steht.',
+        fen: 'k7/8/2K5/8/8/8/8/1Q6 w - - 0 1',
+        loesungen: ['b1b7'],
+        erklaerung: 'Auf b7 gibt die Dame Schach, und der König auf c6 schützt sie. Die Fluchtfelder a7 und b8 sind beide angegriffen.',
+        hinweis: 'Die Dame muss das Feld b7 erreichen, das direkt neben dem schwarzen König steht.',
+        erwartet: 'matt',
+        falsch: [
+          {
+            zug: 'b1b6',
+            text: 'Patt! Schwarz steht nicht im Schach, hat aber keinen erlaubten Zug. Die Partie endet remis.',
+            erwartet: 'patt',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 9,
+    kapitel: 'Regeln',
+    titel: 'Rochade',
+    text: [
+      'Bei der Rochade zieht der König zwei Felder zum Turm, der Turm springt über den König auf das Feld daneben.',
+      'Dafür müssen König und Turm noch nicht gezogen haben, die Felder dazwischen müssen frei sein, und der König darf nicht im Schach stehen oder über angegriffene Felder ziehen.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Rochiere kurz: Der König zieht nach g1.',
+        fen: '4k3/8/8/8/8/8/8/4K2R w K - 0 1',
+        loesungen: ['e1g1'],
+        erklaerung: 'Der König zieht zwei Felder nach g1, der Turm springt nach f1. Das ist die kurze Rochade.',
+        hinweis: 'Der König zieht zwei Felder nach rechts. Die Rochade ist ein Zug, nicht zwei.',
+        falsch: [{ zug: 'e1f1', text: 'Das ist ein normaler Königszug, aber keine Rochade. Die Rochade bewegt den König auf g1.' }],
+      },
+    ],
+  },
+  {
+    id: 10,
+    kapitel: 'Regeln',
+    titel: 'Umwandlung des Bauern',
+    text: [
+      'Erreicht ein Bauer die letzte Reihe, wird er zu einer Figur deiner Wahl: Dame, Turm, Läufer oder Springer.',
+      'Meist ist die Dame die beste Wahl, weil sie am stärksten ist.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Wandle den Bauern auf a8 in eine Dame um.',
+        fen: '8/P7/8/8/8/8/8/k1K5 w - - 0 1',
+        loesungen: ['a7a8q'],
+        erklaerung: 'Die Dame ist die stärkste Figur. Sie zieht sofort in alle Richtungen und hilft beim Matt.',
+        hinweis: 'Der Bauer steht auf a7 und zieht auf die letzte Reihe. Die Wahl ist die Dame.',
+        falsch: [{ zug: 'a7a8n', text: 'Der Springer ist erlaubt, hier aber schwächer als die Dame.' }],
+      },
+    ],
+  },
+  {
+    id: 11,
+    kapitel: 'Figuren und Zentrum',
+    titel: 'Figurenwerte',
+    text: [
+      'Als Faustregel gelten: Bauer 1, Springer 3, Läufer 3, Turm 5, Dame 9. Der König ist unbezahlbar, weil er nie geschlagen werden darf.',
+      'Ein Tausch ist gut, wenn du mehr Wert bekommst als du abgibst.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Schlage die schwarze Dame auf d5.',
+        fen: '4k3/8/8/3q4/8/8/8/3R2K1 w - - 0 1',
+        loesungen: ['d1d5'],
+        erklaerung: 'Der Turm gewinnt die Dame mit dem Wert 9 und gibt nichts ab. Das ist ein großer Vorteil.',
+        hinweis: 'Der Turm steht auf d1 und hat freie Bahn bis zur Dame auf d5.',
+      },
+    ],
+  },
+  {
+    id: 12,
+    kapitel: 'Figuren und Zentrum',
+    titel: 'Das Zentrum',
+    text: [
+      'Die Mitte des Bretts sind die Felder d4, e4, d5 und e5. Figuren im Zentrum haben mehr Züge und können schneller auf beide Seiten wechseln.',
+      'Bauern im Zentrum sind ein guter Start, weil sie Platz für deine Figuren schaffen.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Ziehe einen Bauern auf ein Zentrumsfeld, d4 oder e4.',
+        fen: '4k3/8/8/8/8/8/3PP3/4K3 w - - 0 1',
+        loesungen: ['d2d4', 'e2e4'],
+        erklaerung: 'Mit d4 oder e4 besetzt du ein Zentrumsfeld. Beide Bauern haben im Startzug den freien Weg.',
+        hinweis: 'Der Bauer auf d2 oder e2 kann im ersten Zug zwei Felder ziehen.',
+      },
+    ],
+  },
+  {
+    id: 13,
+    kapitel: 'Figuren und Zentrum',
+    titel: 'Entwicklung',
+    text: [
+      'Entwickeln heißt, die Figuren aus der Grundreihe auf gute Felder zu bringen, bevor man angreift.',
+      'Springer und Läufer zuerst, die Dame später. Randbauern ziehen bringt in der Eröffnung meist nichts.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Entwickle einen Springer auf f3 oder c3.',
+        fen: START,
+        loesungen: ['g1f3', 'b1c3'],
+        erklaerung: 'Springer auf f3 oder c3 stehen zentral und greifen das Zentrum an.',
+        hinweis: 'Ein Springer aus der Grundreihe, auf ein Feld in der Mitte.',
+        falsch: [{ zug: 'h2h3', text: 'Der Randbauer bringt dir keine Entwicklung. Entwickle lieber Springer und Läufer.' }],
+      },
+    ],
+  },
+  {
+    id: 14,
+    kapitel: 'Taktik',
+    titel: 'Gabel',
+    text: [
+      'Bei einer Gabel greift eine Figur zwei gegnerische Figuren gleichzeitig an.',
+      'Der Springer ist dafür besonders gut geeignet, weil seine Züge schwer zu sehen sind.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Springe auf c7 und gabele König und Turm.',
+        fen: 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1',
+        loesungen: ['b5c7'],
+        erklaerung: 'Der Springer auf c7 greift den König auf e8 an und den Turm auf a8. Schwarz kann nur den König retten.',
+        hinweis: 'Der Springer springt von b5 auf das Feld c7.',
+        erwartet: 'schach',
+      },
+    ],
+  },
+  {
+    id: 15,
+    kapitel: 'Taktik',
+    titel: 'Fesselung',
+    text: [
+      'Eine Figur ist gefesselt, wenn sie nicht ziehen darf, ohne dass dahinter eine wichtigere Figur oder der König angegriffen wird.',
+      'Ein Läufer, der auf der gleichen Diagonale wie der König steht, fesselt gern gegnerische Figuren.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Fessle den schwarzen Springer auf c6 an den König auf e8.',
+        fen: '4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1',
+        loesungen: ['f1b5'],
+        erklaerung: 'Der Läufer auf b5 steht auf der Diagonale b5, c6, d7, e8. Der Springer auf c6 kann nicht ziehen, ohne dass der König angegriffen wird.',
+        hinweis: 'Die Diagonale vom König e8 führt über d7 und c6 nach b5.',
+        falsch: [{ zug: 'f1a6', text: 'Auf a6 fesselt der Läufer nichts. Die Diagonale zum König führt über b5.' }],
+      },
+    ],
+  },
+  {
+    id: 16,
+    kapitel: 'Taktik',
+    titel: 'Abzugsschach',
+    text: [
+      'Beim Abzugsschach zieht eine Figur weg und gibt damit eine Linie frei, auf der eine andere Figur Schach gibt.',
+      'Das ist oft stark, weil der Gegner zuerst das Schach beenden muss.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Ziehe den Springer von e4. Der Turm auf e1 gibt dann Schach auf e8.',
+        fen: '4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1',
+        loesungen: ['e4c3', 'e4c5', 'e4d2', 'e4d6', 'e4f2', 'e4f6', 'e4g3', 'e4g5'],
+        erklaerung: 'Der Springer gibt die Linie e-Linie frei, und der Turm auf e1 steht im Schach zum König auf e8.',
+        hinweis: 'Jeder Springerzug von e4 gibt die Linie frei.',
+        erwartet: 'schach',
+        falsch: [{ zug: 'g1f1', text: 'Ohne Abzug gibt es kein Schach. Die Linie bleibt durch den Springer blockiert.' }],
+      },
+    ],
+  },
+  {
+    id: 17,
+    kapitel: 'Taktik',
+    titel: 'Angriff auf ungedeckte Figuren',
+    text: [
+      'Eine ungedeckte Figur ist ein Ziel. Wenn du sie angreifst und der Gegner sie nicht schützen kann, gewinnst du Material.',
+      'Prüfe bei jeder Figur: Wer greift sie an, und wer deckt sie?',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Schlage den schwarzen Springer auf d4. Er ist nicht gedeckt.',
+        fen: '4k3/8/8/8/3n4/8/8/3RK3 w - - 0 1',
+        loesungen: ['d1d4'],
+        erklaerung: 'Der Springer auf d4 hat keinen Schutz. Der Turm gewinnt ihn ohne Gegenzug.',
+        hinweis: 'Der Turm steht auf d1, und der Weg bis d4 ist frei.',
+      },
+    ],
+  },
+  {
+    id: 18,
+    kapitel: 'Strategie',
+    titel: 'Der Freibauer',
+    text: [
+      'Ein Freibauer hat auf seiner Linie und den Nachbarlinien keinen gegnerischen Bauern mehr vor sich. Er kann ungehindert zur Umwandlung ziehen.',
+      'Freibauern werden stark, wenn man sie unterstützt. Der Gegner muss sie aufhalten.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Schiebe den Freibauer auf e5 weiter nach e6.',
+        fen: '4k3/8/8/4P3/8/8/8/4K3 w - - 0 1',
+        loesungen: ['e5e6'],
+        erklaerung: 'Der Bauer auf e5 ist frei. Schwarz hat keinen Bauern, der ihn aufhält, und der Weg zur Umwandlung ist offen.',
+        hinweis: 'Der Bauer zieht ein Feld geradeaus.',
+        falsch: [{ zug: 'e1d2', text: 'Der König ist wichtig, aber der Freibauer ist jetzt wertvoller. Schiebe ihn zuerst weiter.' }],
+      },
+    ],
+  },
+  {
+    id: 19,
+    kapitel: 'Strategie',
+    titel: 'Der Außenposten',
+    text: [
+      'Ein Außenposten ist ein Feld tief im gegnerischen Lager, das von keinem gegnerischen Bauern angegriffen werden kann.',
+      'Ein Springer auf einem Außenposten, der von einem eigenen Bauern gestützt wird, ist oft sehr stark.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Bringe den Springer auf den Außenposten d5. Der Bauer auf c4 stützt ihn.',
+        fen: '4k3/8/8/8/2P5/2N5/8/4K3 w - - 0 1',
+        loesungen: ['c3d5'],
+        erklaerung: 'Auf d5 steht der Springer sicher, denn der Bauer auf c4 stützt ihn und kein schwarzer Bauer kann ihn angreifen.',
+        hinweis: 'Der Springer auf c3 kann mit einem L-Zug nach d5 springen.',
+      },
+    ],
+  },
+  {
+    id: 20,
+    kapitel: 'Strategie',
+    titel: 'Angriff auf den König',
+    text: [
+      'Angriffe gelingen, wenn mehrere Figuren zusammenwirken. Die Dame allein kann selten matt setzen, zusammen mit anderen Figuren wird es gefährlich.',
+      'Achte darauf, dass die Dame auf einem Feld steht, das der Gegner nicht schlagen kann.',
+    ],
+    aufgaben: [
+      {
+        anweisung: 'Gib mit der Dame Schach von g6 aus.',
+        fen: '6k1/8/8/8/8/3Q4/8/4K3 w - - 0 1',
+        loesungen: ['d3g6'],
+        erklaerung: 'Die Dame auf g6 steht auf der g-Linie und greift den König auf g8 an. Kein schwarzer Stein kann sie schlagen.',
+        hinweis: 'Die Dame zieht diagonal von d3 über e4 und f5 nach g6.',
+        erwartet: 'schach',
+      },
+    ],
+  },
+]
+
+export const KAPITEL: Kapitel[] = ['Grundlagen', 'Regeln', 'Figuren und Zentrum', 'Taktik', 'Strategie']
