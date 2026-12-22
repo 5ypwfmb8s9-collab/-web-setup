@@ -17,8 +17,9 @@ Yan Sanayi (yansanayi_logic, dieselben Regeln und dieselbe Planungsvorlage):
 4. Bestand: freier Bestand (F1/F2 ohne OUT1) je Artikel, aelteste Abrufe
    zuerst. Ein Rest unter einer vollen Kiste wird nicht verschickt (bleibt
    Rueckstand) - z. B. 10 Stk bei 90 Stk/Kiste.
-5. Planungsdatei mit yansanayi_logic.erstelle_planung: Almanca (Palette), DHL
-   UPS (Ziel unter 5 Kisten), Rueckstaende mit NRI.
+5. Planungsdatei mit yansanayi_logic.erstelle_planung: alles in Almanca
+   (Scania holt alles selbst ab, es gibt kein DHL UPS - auch eine PRU mit
+   nur 1-2 Kisten faehrt mit), Rueckstaende mit NRI.
 
 Mit den echten Abrufen vom 09.12. und 14.12.2026 geprueft.
 """
@@ -171,7 +172,9 @@ def erstelle_planung(daten: dict, vorlage, abrufe: pd.DataFrame, abholdatum) -> 
     plan_daten = dict(daten)
     plan_daten["positionen"] = zuordnung.positionen
     plan_daten["bestand_je_charge"], reste = bestand_ohne_reste(daten, zuordnung.positionen)
-    ergebnis = ys.erstelle_planung(plan_daten, vorlage, pd.Timestamp(abholdatum), titel="Scania")
+    # min_kisten=0: jede PRU nach Almanca, nie DHL UPS (Scania holt alles ab)
+    ergebnis = ys.erstelle_planung(plan_daten, vorlage, pd.Timestamp(abholdatum), titel="Scania",
+                                   min_kisten=0)
     # Datenpruefung mit dem vollen Bestand (die Reste unter einer Kiste sind
     # vorhanden, nur nicht verplant - stehen in `reste`)
     befunde = [b for b in ys.pruefe_daten({**plan_daten, "bestand_je_charge": daten["bestand_je_charge"]}, vorlage)

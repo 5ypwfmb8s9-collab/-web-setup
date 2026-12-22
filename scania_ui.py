@@ -129,10 +129,9 @@ def _vorschau(df: pd.DataFrame, key: str) -> None:
 def _render_ergebnis(plan: sc.ScaniaPlanung, abholdatum) -> None:
     erg, z = plan.ergebnis, plan.zuordnung
     k = erg.kennzahlen
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2, c4 = st.columns(3)
     c1.metric("Abrufe zugeordnet", f"{len(z.positionen)} / {len(z.tabelle)}")
     c2.metric("Palette (Almanca)", f"{k['zeilen_almanca']} Zeilen · {k['kisten_almanca']} Kisten")
-    c3.metric("DHL UPS", f"{k['zeilen_dhl']} Zeilen")
     c4.metric("Rückstand", f"{k['rueckstand_zeilen']} Zeilen")
 
     datum = pd.Timestamp(abholdatum)
@@ -149,18 +148,16 @@ def _render_ergebnis(plan: sc.ScaniaPlanung, abholdatum) -> None:
         st.info("Rest unter einer vollen Kiste – nicht verplant, bleibt Rückstand: "
                 + ", ".join(f"{n} ({ys._stk(m)} Stk)" for n, m in plan.reste.items()))
 
-    reiter = st.tabs(["Palette (Almanca)", "DHL UPS", "Rückstände", "Zuordnung", "Datenprüfung"])
+    reiter = st.tabs(["Palette (Almanca)", "Rückstände", "Zuordnung", "Datenprüfung"])
     with reiter[0]:
         _vorschau(erg.almanca, "sc_almanca")
     with reiter[1]:
-        _vorschau(erg.dhl_ups, "sc_dhl")
-    with reiter[2]:
         st.caption("Nicht aus Bestand lieferbar – mit nächstem Zugang (NRI). Gelb in der Datei = trifft bis "
                    "zum Abholdatum ein.")
         _vorschau(erg.rueckstaende, "sc_rueck")
-    with reiter[3]:
+    with reiter[2]:
         _tabelle(z.tabelle, "sc_zuordnung", mengen=["Menge", "Offen in SAP"], daten=["Ältestes Ladedatum"])
-    with reiter[4]:
+    with reiter[3]:
         if not plan.befunde:
             st.success("Keine Auffälligkeiten.")
         for b in plan.befunde:
@@ -179,7 +176,7 @@ def _render_ergebnis(plan: sc.ScaniaPlanung, abholdatum) -> None:
 def render_scania_tab() -> None:
     st.markdown('<span class="vwai-badge">✨ Scania</span>', unsafe_allow_html=True)
     st.caption("Planung für die Scania-Abholung: genau die in WebStars gebuchten Mengen, mit freiem Bestand "
-               "(älteste Abrufe zuerst), Palette oder DHL UPS je PRU, Rest mit NRI in „Rückstände“.")
+               "(älteste Abrufe zuerst), alles auf Palette (kein DHL UPS), Rest mit NRI in „Rückstände“.")
     _render_datenquelle()
     daten = st.session_state.get("sc_daten")
     if daten:

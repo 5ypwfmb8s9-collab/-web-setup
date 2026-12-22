@@ -54,6 +54,8 @@ def test_zuordnung_und_planung_nur_gebuchte_menge(daten, vorlage):  # noqa: F811
     geplant = pd.concat([erg.almanca, erg.dhl_ups])
     assert geplant.set_index("Norm-Nr")["Menge"].to_dict() == {A_PAL: 880, A_TEIL: 400}
     assert erg.rueckstaende.empty
+    assert erg.dhl_ups.empty                                   # Scania: nie DHL UPS
+    assert set(erg.almanca["Norm-Nr"]) == {A_PAL, A_TEIL}      # auch A_TEIL mit nur 1 Kiste
     wb = openpyxl.load_workbook(io.BytesIO(erg.datei))
     assert wb["Almanca"]["M2"].value.endswith("Scania")
 
