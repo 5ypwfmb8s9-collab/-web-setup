@@ -3,7 +3,7 @@
 Zentrum ist eine Schach-Lern-App für Anfänger. Sie spielen Weiß gegen Stockfish und lernen dabei
 Zentrum, Entwicklung, schwache Felder, Bauernstruktur, Pläne und Angriffe. Lernen steht vor Spielen.
 
-**Status:** Phase 1 (Brett, Regeln, Stockfish, Coach). Spielstärke, Lernmodus und Lektionen folgen.
+**Status:** Phase 2 (Spielmodus mit acht Spielstärken, PGN-Export, Neustart). Lernmodus und Lektionen folgen.
 
 ## Technik
 

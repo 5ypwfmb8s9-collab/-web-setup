@@ -11,12 +11,12 @@ import {
   type Umwandlung,
 } from './game/rules'
 import { Brett } from './ui/Brett'
+import { STANDARD_STUFE, stufeZu } from './engine/stufen'
+import { erstellePgn } from './game/pgn'
+import { StaerkeWahl } from './ui/StaerkeWahl'
 import { CoachPanel } from './ui/CoachPanel'
 
 const MENSCH = 'w' as const
-/** Stufe der Engine (0 bis 20). Phase 2 bietet acht Stufen zur Auswahl. */
-const SPIELSTAERKE = 5
-const BEDENKZEIT_MS = 600
 /** Suchtiefe für die Analyse des Coachs. */
 const ANALYSE_TIEFE = 10
 
@@ -39,6 +39,9 @@ export default function App() {
   const [engineStatus, setEngineStatus] = useState<'laedt' | 'bereit' | 'fehler'>('laedt')
   const [engineAmZug, setEngineAmZug] = useState(false)
   const [urteil, setUrteil] = useState<CoachUrteil | null>(null)
+  const [stufe, setStufe] = useState(STANDARD_STUFE)
+  const [stufenWahlOffen, setStufenWahlOffen] = useState(false)
+  const [pgnOffen, setPgnOffen] = useState(false)
   const [vorabAnalyse, setVorabAnalyse] = useState<{ fen: string; ergebnis: Analyseergebnis | null } | null>(null)
 
   const engineRef = useRef<EngineClient | null>(null)
@@ -140,7 +143,8 @@ export default function App() {
       }),
     )
 
-    const antwort = await e.engineZug(fenNach, SPIELSTAERKE, BEDENKZEIT_MS)
+    const st = stufeZu(stufe)
+    const antwort = await e.engineZug(fenNach, st.skill, st.bedenkzeitMs)
     if (sitzung !== sitzungRef.current) return
     if (!antwort) {
       setEngineAmZug(false)
@@ -172,7 +176,7 @@ export default function App() {
     })
   }
 
-  function neuesSpiel() {
+  function neuePartie(nummer: number) {
     sitzungRef.current++
     engineRef.current?.abbrechen()
     setEngineAmZug(false)
@@ -180,7 +184,24 @@ export default function App() {
     setAuswahl(null)
     setUrteil(null)
     setMeldung(null)
+    setStufenWahlOffen(false)
+    setPgnOffen(false)
+    setStufe(nummer)
     setVerlauf([])
+    engineRef.current?.neuePartie()
+  }
+
+  const aktuelleStufe = stufeZu(stufe)
+  const pgn = erstellePgn(verlauf, `Stufe ${aktuelleStufe.nummer} ${aktuelleStufe.name}`)
+
+  function pgnHerunterladen() {
+    const blob = new Blob([pgn], { type: 'application/x-chess-pgn' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'zentrum-partie.pgn'
+    link.click()
+    URL.revokeObjectURL(url)
   }
 
   const zugliste = verlauf.map((z, i) =>
@@ -207,7 +228,9 @@ export default function App() {
         </svg>
         <div>
           <h1 className="text-xl font-bold leading-tight">Zentrum</h1>
-          <p className="text-xs text-stone-400">Schach lernen wie starke Spieler denken</p>
+          <p className="text-xs text-stone-400">
+            Schach lernen wie starke Spieler denken · Stufe {aktuelleStufe.nummer} {aktuelleStufe.name}
+          </p>
         </div>
       </header>
 
@@ -267,12 +290,27 @@ export default function App() {
         </button>
         <button
           type="button"
-          onClick={neuesSpiel}
+          onClick={() => setStufenWahlOffen((v) => !v)}
           className="flex-1 rounded-lg bg-emerald-700 py-3 font-medium"
         >
           Neues Spiel
         </button>
+        <button
+          type="button"
+          onClick={() => neuePartie(stufe)}
+          className="flex-1 rounded-lg bg-stone-700 py-3 font-medium"
+        >
+          Neustart
+        </button>
       </div>
+
+      {stufenWahlOffen && (
+        <StaerkeWahl
+          aktuell={stufe}
+          onWaehlen={(nummer) => neuePartie(nummer)}
+          onAbbrechen={() => setStufenWahlOffen(false)}
+        />
+      )}
 
       <CoachPanel urteil={urteil} arbeitet={engineAmZug} />
 
@@ -281,6 +319,37 @@ export default function App() {
         <p className="mt-2 min-h-6 text-stone-200" data-testid="zugliste">
           {zugliste.length ? zugliste.join('  ') : 'Noch keine Züge.'}
         </p>
+      </section>
+
+      <section className="rounded-xl bg-stone-800 p-4">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setPgnOffen((v) => !v)}
+            className="flex-1 rounded-lg bg-stone-700 py-2 font-medium"
+            aria-expanded={pgnOffen}
+          >
+            PGN {pgnOffen ? 'ausblenden' : 'anzeigen'}
+          </button>
+          <button
+            type="button"
+            onClick={pgnHerunterladen}
+            disabled={verlauf.length === 0}
+            className="flex-1 rounded-lg bg-stone-700 py-2 font-medium disabled:opacity-40"
+          >
+            PGN speichern
+          </button>
+        </div>
+        {pgnOffen && (
+          <textarea
+            readOnly
+            aria-label="PGN der Partie"
+            data-testid="pgn"
+            value={pgn}
+            rows={8}
+            className="mt-3 w-full rounded-lg bg-stone-900 p-2 font-mono text-xs text-stone-200"
+          />
+        )}
       </section>
     </main>
   )

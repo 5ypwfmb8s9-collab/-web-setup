@@ -73,6 +73,18 @@ export class EngineClient {
     ]).then((r) => r?.bestzug ?? null)
   }
 
+  /** Setzt die Engine für eine neue Partie zurück. */
+  neuePartie(): Promise<void> {
+    return new Promise((resolve) => {
+      this.einreihen({
+        befehle: ['ucinewgame', 'isready'],
+        ende: (z) => z === 'readyok',
+        letzteInfo: null,
+        fertig: () => resolve(),
+      })
+    })
+  }
+
   /** Bricht alle laufenden und wartenden Suchen ab. Ihre Ergebnisse werden verworfen. */
   abbrechen(): void {
     const wartend = this.schlange
