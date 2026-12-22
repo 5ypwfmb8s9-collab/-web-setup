@@ -20,6 +20,7 @@ import { LernPanel } from './ui/LernPanel'
 import { aussenposten, laeuferUrteile, offeneDiagonalen, schwacheFelder, zentrumsKontrolle } from './lernen/felder'
 import { erzeugeLernfrage } from './lernen/frage'
 import { CoachPanel } from './ui/CoachPanel'
+import { AnalyseAnsicht } from './ui/AnalyseAnsicht'
 
 const MENSCH = 'w' as const
 /** Suchtiefe für die Analyse des Coachs. */
@@ -404,6 +405,16 @@ export default function App() {
             className="mt-3 w-full rounded-lg bg-stone-900 p-2 font-mono text-xs text-stone-200"
           />
         )}
+      </section>
+      <section className="rounded-xl bg-stone-800 p-4">
+        <h2 className="mb-3 font-semibold">Partie-Analyse</h2>
+        <AnalyseAnsicht
+          uciZuege={verlauf.map((z) => z.from + z.to + (z.promotion ?? ''))}
+          pgn={pgn}
+          stufeName={stufeZu(stufe).name}
+          auswerter={(fen) => (engineRef.current ? engineRef.current.analysiere(fen, 10) : Promise.resolve(null))}
+          verfuegbar={engineStatus === 'bereit' && !engineAmZug}
+        />
       </section>
     </main>
   )

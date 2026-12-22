@@ -1,0 +1,30 @@
+
+Running 24 tests using 1 worker
+
+  ✓   1 [desktop] › e2e/partie.spec.ts:14:1 › Partie: Zug, KI-Antwort, Coach und Zug zurück (1.5s)
+  ✓   2 [desktop] › e2e/partie.spec.ts:38:1 › Illegaler Zug wird abgelehnt und die Figur bleibt stehen (681ms)
+  ✓   3 [desktop] › e2e/phase2.spec.ts:9:1 › Stufe wählen, Partie spielen, PGN prüfen und Neustart (1.1s)
+  ✓   4 [desktop] › e2e/phase3.spec.ts:9:1 › Lernmodus: Frage beantworten und Tipps in drei Stufen (729ms)
+  ✓   5 [desktop] › e2e/phase3.spec.ts:29:1 › Felder-Ansicht: Zentrumskontrolle zuschalten und wieder ausschalten (627ms)
+  ✓   6 [desktop] › e2e/phase4.spec.ts:8:1 › Lektion lösen: richtiger Zug, Fehlzug und Abschluss (657ms)
+  ✓   7 [desktop] › e2e/phase4.spec.ts:28:1 › Lektion 2: Bauer schlägt nicht geradeaus (493ms)
+  ✓   8 [desktop] › e2e/phase4.spec.ts:36:1 › Lektion 10: Umwandlung mit Auswahl der Dame (530ms)
+  ✓   9 [desktop] › e2e/phase5.spec.ts:3:1 › Taktik: Brett, Themenfilter und Schwierigkeitsanzeige (360ms)
+  ✓  10 [desktop] › e2e/phase6.spec.ts:14:1 › Partie-Analyse: Kurve, Genauigkeit und Fehlerliste (1.6s)
+  ✓  11 [desktop] › e2e/phase6.spec.ts:27:1 › Fortschritt: Ansicht öffnet mit Tagesserie und Vorschlag (311ms)
+  ✓  12 [desktop] › e2e/phase6.spec.ts:35:1 › Taktik-Ansicht zeigt eine Aufgabe mit Status (321ms)
+  ✓  13 [handy] › e2e/partie.spec.ts:14:1 › Partie: Zug, KI-Antwort, Coach und Zug zurück (1.4s)
+  ✓  14 [handy] › e2e/partie.spec.ts:38:1 › Illegaler Zug wird abgelehnt und die Figur bleibt stehen (723ms)
+  ✓  15 [handy] › e2e/phase2.spec.ts:9:1 › Stufe wählen, Partie spielen, PGN prüfen und Neustart (1.1s)
+  ✓  16 [handy] › e2e/phase3.spec.ts:9:1 › Lernmodus: Frage beantworten und Tipps in drei Stufen (795ms)
+  ✓  17 [handy] › e2e/phase3.spec.ts:29:1 › Felder-Ansicht: Zentrumskontrolle zuschalten und wieder ausschalten (597ms)
+  ✓  18 [handy] › e2e/phase4.spec.ts:8:1 › Lektion lösen: richtiger Zug, Fehlzug und Abschluss (640ms)
+  ✓  19 [handy] › e2e/phase4.spec.ts:28:1 › Lektion 2: Bauer schlägt nicht geradeaus (468ms)
+  ✓  20 [handy] › e2e/phase4.spec.ts:36:1 › Lektion 10: Umwandlung mit Auswahl der Dame (513ms)
+  ✓  21 [handy] › e2e/phase5.spec.ts:3:1 › Taktik: Brett, Themenfilter und Schwierigkeitsanzeige (366ms)
+  ✓  22 [handy] › e2e/phase6.spec.ts:14:1 › Partie-Analyse: Kurve, Genauigkeit und Fehlerliste (1.6s)
+  ✓  23 [handy] › e2e/phase6.spec.ts:27:1 › Fortschritt: Ansicht öffnet mit Tagesserie und Vorschlag (288ms)
+  ✓  24 [handy] › e2e/phase6.spec.ts:35:1 › Taktik-Ansicht zeigt eine Aufgabe mit Status (302ms)
+
+  24 passed (19.5s)
+EXIT=0

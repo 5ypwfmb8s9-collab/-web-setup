@@ -13,6 +13,9 @@ import {
 } from '../taktik/puzzles'
 import { zielfelder, zugPruefen, type Umwandlung } from '../game/rules'
 import { Brett } from './Brett'
+import { lese } from '../speicher/db'
+import { aktivitaetMerken, taktikFortschrittMerken } from '../speicher/aktionen'
+import { useEffect } from 'react'
 
 const THEMEN = Object.keys(THEMA_TEXT) as Thema[]
 const STUFEN_NAME = { leicht: 'leicht', mittel: 'mittel', schwer: 'schwer' } as const
@@ -49,6 +52,14 @@ function startStand(r: Raetsel): Stand {
 
 export function TaktikBereich() {
   const [fortschritt, setFortschritt] = useState<Fortschritt>(START_FORTSCHRITT)
+
+  useEffect(() => {
+    lese<{ name: string; wert: Fortschritt }>('einstellungen', 'taktik')
+      .then((r) => {
+        if (r) setFortschritt(r.wert)
+      })
+      .catch(() => undefined)
+  }, [])
   const [gesehen, setGesehen] = useState<Set<string>>(new Set())
   const [thema, setThema] = useState<Thema | null>(null)
   const [stand, setStand] = useState<Stand | null>(() => {
@@ -89,7 +100,10 @@ export function TaktikBereich() {
       const besterZug = new Chess(stand.fen)
       const san = zugSanVon(besterZug, erwartet)
       setStand({ ...stand, status: 'verloren' })
-      setFortschritt((f) => nachAufgabe(f, false))
+      const neu = nachAufgabe(fortschritt, false)
+      setFortschritt(neu)
+      void taktikFortschrittMerken(neu)
+      void aktivitaetMerken({ typ: 'taktik', thema: stand.aufgabe.themes[0] ?? 'Taktik', richtig: false })
       setMeldung({ art: 'fehler', text: `Nicht ganz. Der beste Zug wäre ${san}.` })
       setAuswahl(null)
       return
@@ -112,7 +126,10 @@ export function TaktikBereich() {
     }
     const fertig = index >= stand.loesung.length
     if (fertig) {
-      setFortschritt((f) => nachAufgabe(f, true))
+      const neu = nachAufgabe(fortschritt, true)
+      setFortschritt(neu)
+      void taktikFortschrittMerken(neu)
+      void aktivitaetMerken({ typ: 'taktik', thema: stand.aufgabe.themes[0] ?? 'Taktik', richtig: true })
     }
     setStand({
       ...stand,

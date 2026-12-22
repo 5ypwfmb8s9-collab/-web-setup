@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { lese } from '../speicher/db'
+import { lektionenMerken } from '../speicher/aktionen'
 import { KAPITEL, LEKTIONEN } from '../lektionen/daten'
 import { LektionAnsicht } from './LektionAnsicht'
 
@@ -10,6 +12,14 @@ export function LektionenBereich() {
   const [offen, setOffen] = useState<number | null>(null)
   const [geloest, setGeloest] = useState<Set<string>>(new Set())
 
+  useEffect(() => {
+    lese<{ name: string; wert: string[] }>('einstellungen', 'lektionen')
+      .then((r) => {
+        if (r) setGeloest(new Set(r.wert))
+      })
+      .catch(() => undefined)
+  }, [])
+
   const lektion = LEKTIONEN.find((l) => l.id === offen)
   if (lektion) {
     return (
@@ -17,7 +27,13 @@ export function LektionenBereich() {
         key={lektion.id}
         lektion={lektion}
         geloest={geloest}
-        onGeloest={(s) => setGeloest((alt) => new Set(alt).add(s))}
+        onGeloest={(s) =>
+          setGeloest((alt) => {
+            const neu = new Set(alt).add(s)
+            void lektionenMerken([...neu])
+            return neu
+          })
+        }
         onZurueck={() => setOffen(null)}
       />
     )

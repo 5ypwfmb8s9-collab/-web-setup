@@ -3,6 +3,7 @@ import { Chess, type Square } from 'chess.js'
 import { zielfelder, zugPruefen, type Umwandlung } from '../game/rules'
 import type { Lektion } from '../lektionen/daten'
 import { Brett } from './Brett'
+import { aktivitaetMerken } from '../speicher/aktionen'
 
 interface Props {
   lektion: Lektion
@@ -47,6 +48,7 @@ export function LektionAnsicht({ lektion, geloest, onGeloest, onZurueck }: Props
     const uci = von + nach + (wahl ?? '')
     if (aufgabe.loesungen.includes(uci)) {
       onGeloest(schluessel(index))
+      void aktivitaetMerken({ typ: 'lektion', thema: lektion.kapitel, richtig: true })
       setMeldung({ art: 'gut', text: `Richtig! ${aufgabe.erklaerung}` })
       setAuswahl(null)
       return
