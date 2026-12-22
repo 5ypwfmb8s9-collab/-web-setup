@@ -3,8 +3,9 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
-// Für GitHub Pages später ggf. base anpassen.
+// Auf GitHub Pages liegt die App unter /-web-setup/, lokal unter /.
 export default defineConfig({
+  base: process.env.GITHUB_ACTIONS ? '/-web-setup/' : '/',
   plugins: [react(), tailwindcss()],
   test: {
     environment: 'jsdom',
