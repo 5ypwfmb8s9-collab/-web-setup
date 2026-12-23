@@ -49,9 +49,9 @@ function alsApp(): Plugin {
   }
 }
 
-// Auf GitHub Pages liegt die App unter /-web-setup/, lokal unter /.
-export default defineConfig({
-  base: process.env.GITHUB_ACTIONS ? '/-web-setup/' : '/',
+// Auf GitHub Pages liegt die fertige App unter /-web-setup/, lokal und für die Browsertests unter /.
+export default defineConfig(({ command }) => ({
+  base: command === 'build' && process.env.GITHUB_ACTIONS ? '/-web-setup/' : '/',
   plugins: [react(), tailwindcss(), alsApp()],
   define: { __GEBAUT__: JSON.stringify(new Date().toISOString()) },
   // Die Lizenzen der eingebauten Pakete verlangen, dass ihre Texte mit ausgeliefert werden.
@@ -61,4 +61,4 @@ export default defineConfig({
     globals: false,
     include: ['src/**/*.test.{ts,tsx}'],
   },
-})
+}))
