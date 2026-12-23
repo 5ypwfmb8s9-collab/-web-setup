@@ -68,6 +68,38 @@ const VARIANTEN = {
   'Orthodox Exchange Variation': 'Abtauschvariante', "Queen's Knight Variation": 'Damenspringervariante', "Queen's Indian Variation": 'Damenindische Variante', 'Catalan Variation': 'Katalanische Variante', 'Ukrainian Variation': 'Ukrainische Variante', 'Swedish Variation': 'Schwedische Variante', 'Prague Variation': 'Prager Variante', 'Lithuanian Variation': 'Litauische Variante', 'Finnish Variation': 'Finnische Variante',
   'Reversed Sicilian': 'Sizilianisch im Anzuge', 'Reversed French': 'Französisch im Anzuge', 'Philidor Countergambit': 'Philidor-Gegengambit', 'Spanish Countergambit': 'Spanisches Gegengambit', 'Knight Variation': 'Springervariante', 'Copenhagen Defense': 'Kopenhagener Verteidigung', 'Slav Gambit': 'Slawisches Gambit', 'Polish Gambit': 'Polnisches Gambit', 'Danish Gambit': 'Nordisches Gambit',
   'Dutch Defense': 'Holländische Verteidigung', 'Benoni-Indian Defense': 'Benoni-Indische Verteidigung', "Fool's Mate": 'Narrenmatt', 'Greek Gift': 'Griechisches Geschenk', 'Baltic Defense': 'Baltische Verteidigung', 'Wayward Queen Attack': 'Früher Damenausfall', 'Napoleon Attack': 'Napoleon-Angriff', 'Double Muzio Gambit': 'Doppeltes Muzio-Gambit',
+  'Old Sicilian': 'Alte Variante mit Sc6', 'Knights Variation': 'Springervariante', 'West Indian Defense': 'Westindische Verteidigung', 'Knight Attack': 'Springerangriff', 'Valencian Variation': 'Valencianische Variante',
+  'Sicilian Invitation': 'Einladung zu Sizilianisch', 'Fried Liver Attack': 'Fegatello-Angriff', 'Anti-Fried Liver Defense': 'Anti-Fegatello-Verteidigung', "Queen's Gambit Invitation": 'Einladung zum Damengambit', "Queen's Knight": 'Damenspringervariante',
+  'Declined Variation': 'Abgelehnte Variante', 'Traditional': 'Traditionelle Variante', "Modern Bishop's Opening": 'Modernes Läuferspiel', 'Franco-Sicilian Defense': 'Französisch-Sizilianische Verteidigung', 'Accelerated Move Order': 'Beschleunigte Zugfolge',
+  "Queen's Knight Defense": 'Damenspringerverteidigung', 'Anglo-Scandinavian Defense': 'Anglo-Skandinavische Verteidigung', 'Small Center Defense': 'Kleines Zentrum', 'Normal': 'Normalvariante', 'Paris Defense': 'Pariser Verteidigung',
+  'Delayed Alapin Variation': 'Verzögerte Alapin-Variante', 'Anti-Nimzo-Indian': 'Anti-Nimzoindisch', 'Kingside Fianchetto': 'Königsfianchetto', 'Pirc Invitation': 'Einladung zu Pirc', 'Rare Defenses': 'Seltene Verteidigungen',
+  'Reversed Rat': 'Rattenverteidigung im Anzuge', 'Slav Invitation': 'Einladung zu Slawisch', 'Caro-Kann Defensive System': 'Caro-Kann-Aufbau', 'Slav Formation': 'Slawischer Aufbau', 'Catalan Formation': 'Katalanischer Aufbau',
+  "King's Indian Formation": 'Königsindischer Aufbau', 'Old Indian Formation': 'Altindischer Aufbau', 'Alapin Formation': 'Alapin-Aufbau', 'Center Formation': 'Zentrumsaufbau', 'Scandinavian Formation': 'Skandinavischer Aufbau',
+  'The Whale': 'Der Wal', 'Indian Variation': 'Indische Variante', 'Indian Defense': 'Indische Verteidigung', 'Reversed Nimzowitsch': 'Nimzowitsch im Anzuge', 'Reversed Alekhine': 'Aljechin im Anzuge',
+  'Reversed Closed Sicilian': 'Geschlossen-Sizilianisch im Anzuge', 'Reversed Mexican Defense': 'Mexikanisch im Anzuge', 'Reversed Modern Defense': 'Moderne Verteidigung im Anzuge', 'Reversed Spanish': 'Spanisch im Anzuge', 'Reversed Chigorin Defense': 'Tschigorin im Anzuge',
+  'Reversed Krebs': 'Krebs im Anzuge', 'Standard Defense': 'Standardverteidigung', 'Dubois Réti Defense': 'Dubois-Réti-Verteidigung', 'Positional Variation': 'Positionelle Variante', 'Scotch Variation Accepted': 'Angenommene schottische Variante',
+  'Spielmann-Indian': 'Spielmann-Indisch', 'Anti-Torre': 'Anti-Torre', 'Anti-Colle': 'Anti-Colle', 'Normal Line': 'Normalvariante', 'Normal System': 'Normalvariante',
+  'Harmonist': 'Harmonist-Variante', 'Queenside Fianchetto Variation': 'Damenfianchetto', 'Old Indian Attack': 'Altindischer Angriff', 'Italian Four Knights Variation': 'Italienisches Vierspringerspiel', 'Paulsen Attack Variation': 'Paulsen-Angriff',
+  'Hedgehog System': 'Igel-System', 'Pseudo-Catalan': 'Pseudo-Katalanisch', 'French Benoni': 'Französisches Benoni', 'Bishop Check Line': 'Variante mit Läuferschach', 'Open Variation': 'Offene Variante',
+  'Open System': 'Offenes System', 'Vienna Hybrid': 'Wiener Mischform', 'Mediterranean Defense': 'Mittelmeer-Verteidigung', 'Three Knights': 'Dreispringervariante', 'Two Knights': 'Zweispringervariante',
+  'Three Knights System': 'Dreispringersystem', 'Anglo-Slav Opening': 'Anglo-Slawische Eröffnung', 'Carls-Bremen System': 'Bremer System', 'English Rat': 'Englische Rattenverteidigung', 'Anti-Berlin Variation': 'Anti-Berliner Variante',
+  'Center Attack': 'Zentrumsangriff', 'Maróczy Bind': 'Maróczy-Aufbau', 'Franco-Sicilian Variation': 'Französisch-Sizilianische Variante', 'Anti-Benoni Variation': 'Anti-Benoni-Variante', 'Barmen Defense': 'Barmer Verteidigung',
+  "Mengarini's Opening": 'Mengarini-Eröffnung', 'Hyperaccelerated Pterodactyl': 'Beschleunigter Pterodactylus', "Keene's Defense": 'Keene-Verteidigung', 'Panov Transfer': 'Übergang zum Panow-Angriff', 'Anglo-Dutch Defense': 'Anglo-Holländische Verteidigung',
+  'Tayler Opening': 'Tayler-Eröffnung', 'Mokele Mbembe': 'Mokele-Mbembe-Variante', "King's Pawn Line": 'Königsbauernvariante', 'Traditional Line': 'Traditionelle Variante', 'Traditional System': 'Traditionelles System',
+  'Icelandic-Palme Gambit': 'Isländisches Gambit', 'St. George Defense': 'Sankt-Georgs-Verteidigung', 'Czech Defense': 'Tschechische Verteidigung', 'Pawn Push Variation': 'Vorstoßvariante', 'Push Variation': 'Vorstoßvariante',
+  'Improved Steinitz Defense': 'Verbesserte Steinitz-Verteidigung', 'Modern Steinitz Defense': 'Moderne Steinitz-Verteidigung', 'Pseudo-Tarrasch': 'Pseudo-Tarrasch', 'Anglo-Lithuanian Variation': 'Anglo-Litauische Variante', 'Réti Accepted': 'Angenommenes Réti-Gambit',
+  'Quiet System': 'Ruhiges System', 'Quiet Line': 'Ruhige Variante', 'Scandinavian Defense': 'Skandinavische Verteidigung', "Geller's System": 'Geller-System', 'Anti-Sveshnikov Variation': 'Anti-Sweschnikow-Variante',
+  'Dresden Opening': 'Dresdner Eröffnung', 'Double Spanish': 'Doppelspanisch', 'Smith-Morra Gambit Deferred': 'Verzögertes Morra-Gambit', 'Smith-Morra Declined': 'Abgelehntes Morra-Gambit', 'Konstantinopolsky': 'Konstantinopolski-Eröffnung',
+  'Tartakower': 'Tartakower-Variante', 'Pin Defense': 'Fesselungsverteidigung', 'Neo-Orthodox Variation': 'Neoorthodoxe Variante', 'Intermezzo Variation': 'Zwischenzugvariante', 'Knight Sacrifice Line': 'Variante mit Springeropfer',
+  'Accelerated Mannheim Variation': 'Beschleunigte Mannheimer Variante', "Petrov's Defense": 'Russische Verteidigung', 'Knight Defense': 'Springerverteidigung', 'Big Center Variation': 'Variante mit großem Zentrum', 'Pseudo-Slav': 'Pseudo-Slawisch',
+  'Pseudo-Spanish Variation': 'Pseudo-Spanische Variante', 'Lion Variation': 'Löwenvariante', 'Lopez Countergambit': 'López-Gegengambit', 'Standard Development': 'Standardentwicklung', 'Nürnberg Variation': 'Nürnberger Variante',
+  'Fully Accepted Variation': 'Ganz angenommene Variante', 'Modern Pterodactyl': 'Moderner Pterodactylus', 'Irish Gambit': 'Irisches Gambit', 'Double Pawn Sacrifice': 'Doppeltes Bauernopfer', "King's Bishop Variation": 'Königsläufervariante',
+  'Endgame Offer': 'Angebot zum Endspiel', 'Semi-Classical Variation': 'Halbklassische Variante', 'Wing Attack': 'Flügelangriff', 'Modern Gambit': 'Modernes Gambit', 'Arctic Defense': 'Arktische Verteidigung',
+  'Netherlands Variation': 'Niederländische Variante', "Greco's Attack": 'Greco-Angriff', 'Ultra-Symmetrical Variation': 'Ultrasymmetrische Variante', 'Pseudo-Austrian Attack': 'Pseudo-Österreichischer Angriff', 'Modern Bc4 Variation': 'Moderne Variante mit Lc4',
+  'Bishop Attack': 'Läuferangriff', 'Yerevan System': 'Eriwaner System', 'Czech Benoni Defense': 'Tschechisches Benoni', 'Neo-Arkhangelsk Variation': 'Neue Archangelsker Variante', 'Accelerated Averbakh Variation': 'Beschleunigte Awerbach-Variante',
+  'Spike': 'Spike-Angriff', 'Calabrese Countergambit': 'Kalabrisches Gegengambit', 'Delayed Fianchetto': 'Verzögertes Fianchetto', 'Outflank Variation': 'Flankenvariante', 'Pawn Center Variation': 'Variante mit Bauernzentrum',
+  'Pseudo-Scandinavian': 'Pseudo-Skandinavisch', 'von der Lasa Gambit': 'Von-der-Lasa-Gambit', 'von Popiel Gambit': 'Von-Popiel-Gambit', 'Van der Wiel Attack': 'Van-der-Wiel-Angriff', 'Zinnowitz Variation': 'Zinnowitzer Variante',
+  'Carlsbad Variation': 'Karlsbader Variante', 'Rio Gambit Accepted': 'Angenommenes Rio-Gambit',
 }
 
 /** Eigennamen: hier genügt es, „Variation“, „Attack“ und so weiter zu übersetzen. */
@@ -83,10 +115,17 @@ const EIGENNAMEN = {
   Tennison: 'Tennison', Ponziani: 'Ponziani', Mikenas: 'Mikenas', 'Mikenas-Carls': 'Mikenas-Carls', Veresov: 'Weressow', Kmoch: 'Kmoch', Uhlmann: 'Uhlmann', Blackburne: 'Blackburne', Bronstein: 'Bronstein', Makogonov: 'Makogonow', Manhattan: 'Manhattan', Bird: 'Bird', "Bird's": 'Bird',
   Krause: 'Krause', Westphalian: 'Westfälische', Lisitsyn: 'Lisitzyn', Reti: 'Réti', Réti: 'Réti', Geller: 'Geller', Larsen: 'Larsen', Trompowsky: 'Trompowsky', Panteldakis: 'Panteldakis', Elephant: 'Elefanten', Zukertort: 'Zukertort', Pillsbury: 'Pillsbury', Agincourt: 'Agincourt', "From's": 'From', Lemberger: 'Lemberger',
 }
+for (const n of 'Mieses-Kotrč|Bowdler|Leonardis|Kennedy|Stanley|Busch-Gass|Polerio|McConnell|Black Mustang|Staunton-Cochrane|Boi|Löwenthal|Blackburne-Kloosterboer|Great Snake|Saduleto|Linksspringer|Hillbilly|MacLeod|Benoni|Ross|Kiddie|Schallopp|Gubinsky-Melts|Wade-Tartakower|Mason|Blackburne-Kostić|Schmidt|Short|Monte Carlo|Caro|Traxler|Steiner|Grob|Haxo|Czerniak|Franco-Nimzowitsch|Antal|Hartlaub-Charlick|Mengarini|Beyer|Omega|Rosenthal|Mongredien|Lasker-Dunne|Milner-Barry|Showalter|Blackmar|Beverwijk|Williams|Adler|Hübsch|Krejcik|Hromádka|Smith|Kramnik|Gunsberg|Boehnke|Yates|Perseus|Réti-Spielmann|Alburt|Soller|Hall|Gunderam|Colorado|Benima|Mindeno|Berger|Raphael|Roscher|Omaha|Byrne|Wade|Guatemala|Sörensen|Paulsen-Basman|Richter|Svenonius|Campomanes|Rasa-Studier|Neumann|Rousseau|Fritz|Ryder|Burille|Ranken|Liedmann|Hopton|Charousek|Kloosterboer|Hecht-Reefschläger|Becker|Brooklyn|Papa-Ticulat|Vos|Prins|Khan|Ulvestad|Abbazia|Pelikan|Villemson|Suttles|Godiva|Mlotkowski|Borg|Diemer-Duhm|Malvinas|Zeller|Hurst|Dunst-Perrenet|Deutz|Burn|Süchting|Møller|Gossip|Maurian|Sarratt|La Bourdonnais'.split('|')) EIGENNAMEN[n] ??= n.replaceAll(' ', '-')
+Object.assign(EIGENNAMEN, {
+  'Levitsky': 'Lewitzki', 'Przepiorka': 'Przepiórka', 'Opocensky': 'Opočenský', 'Lipnitsky': 'Lipnitzki', 'Chekhover': 'Tschechower', 'Botvinnik-Carls': 'Botwinnik-Carls', 'Lutikov': 'Lutikow', 'Bastrikov': 'Bastrikow', 'Geschev': 'Geschew', 'Nimzo-Larsen': 'Nimzowitsch-Larsen', 'Drazic': 'Dražić', 'Seirawan': 'Seirawan', 'Katalimov': 'Katalymow', 'Kupreichik': 'Kupreitschik', 'Jalalabad': 'Dschalalabad', 'Kasparov': 'Kasparow', 'Kramnik-Shirov': 'Kramnik-Schirow', 'Aronin-Taimanov': 'Aronin-Taimanow', 'Kotov': 'Kotow', 'Bronstein-Larsen': 'Bronstein-Larsen',
+})
 const ART = { Variation: 'Variante', Attack: 'Angriff', Defense: 'Verteidigung', Gambit: 'Gambit', System: 'System', Countergambit: 'Gegengambit', Counterattack: 'Gegenangriff', Line: 'Variante' }
 
 function variante(name) {
   if (VARIANTEN[name]) return VARIANTEN[name]
+  // „with Nc3“ → „mit Sc3“
+  const mit = /^with ([KQRBN]?)([a-h][1-8])$/.exec(name)
+  if (mit) return `mit ${{ K: 'K', Q: 'D', R: 'T', B: 'L', N: 'S' }[mit[1]] ?? ''}${mit[2]}`
   const kern = name.replace(/ (Accepted|Declined|Deferred)$/, '')
   const [, eigen, art] = /^(.+) (Variation|Attack|Defense|Gambit|System|Countergambit|Counterattack|Line)$/.exec(kern) ?? []
   if (!eigen || !EIGENNAMEN[eigen]) return null
@@ -103,9 +142,13 @@ function familie(name) {
   return `${m[1].replace(/ /g, '-')}-${{ Opening: 'Eröffnung', ...ART }[m[2]]}`
 }
 
-/** „Sicilian Defense: Najdorf Variation, English Attack“ → „Sizilianische Verteidigung|Najdorf-Variante“ */
-export function deutscherName(englisch) {
+/**
+ * „Sicilian Defense: Najdorf Variation, English Attack“ → „Sizilianische Verteidigung|Najdorf-Variante“.
+ * Mit `genau` gehört auch „Englischer Angriff“ dazu, und was sich nicht ganz übersetzen lässt, fällt weg.
+ */
+export function deutscherName(englisch, genau = false) {
   const [f, rest = ''] = englisch.split(': ')
-  const teil = variante(rest.split(', ')[0])
-  return teil ? `${familie(f)}|${teil}` : familie(f)
+  const teile = rest.split(', ').filter(Boolean).map(variante)
+  if (!genau) return teile[0] ? `${familie(f)}|${teile[0]}` : familie(f)
+  return teile.includes(null) ? null : [familie(f), ...teile.filter((x, i) => x !== teile[i - 1])].join('|')
 }

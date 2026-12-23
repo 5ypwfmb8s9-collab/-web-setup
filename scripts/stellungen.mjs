@@ -4,42 +4,38 @@
 //   zstd -dc lichess_db_standard_rated_2016-03.pgn.zst | node scripts/stellungen.mjs <arbeitsordner>
 //
 // Jede Runde legt ihr Ergebnis im Arbeitsordner ab und wird beim nächsten Lauf übersprungen.
-import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { availableParallelism, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { pathToFileURL } from 'node:url'
 import { Chess } from 'chess.js'
-import { rolldown } from 'rolldown'
+import { GROSS, LEICHT, ausApp, rechne, runden, src } from './motoren.mjs'
 
 const ORDNER = resolve(process.argv[2] ?? 'stellungen')
 const ZIEL = resolve(import.meta.dirname, '../src/strategie/stellungen.json')
-const MOTOREN = Math.max(1, Math.min(3, availableParallelism() - 1))
 /** Höchstens so viele Stellungen gehen je Plan in die zweite Runde und kommen am Ende in die App. */
 const JE_ZIEL = 44
 const JE_PLAN = 14
 
-mkdirSync(ORDNER, { recursive: true })
-const { Variantensammler, stellungFuerDrohung, ruhig, planVon, planfrageZu, ausRoh, istPlanArt } = await ladeCoach()
+const runde = runden(ORDNER)
+const { stellungFuerDrohung, ruhig, planVon, planfrageZu, ausRoh, istPlanArt } = await ladeCoach()
 
 const partien = await runde('partien', lesePartien)
 const runde1 = await runde('runde1', async (melde) => {
   const kandidaten = partien.flatMap(ruhigeStellungen)
   const gefunden = []
-  await rechne(kandidaten, 'stockfish-19-lite-single.js', async (motor, k) => {
+  await rechne(kandidaten, LEICHT, async (motor, k) => {
     const { varianten } = await motor.suche(k.fen, { tiefe: 12, knoten: 250_000, anzahl: 4 })
     const plan = planVon(k.fen, varianten)
     if (plan && istPlanArt(plan.art)) gefunden.push({ ...k, ...plan })
   })
   klarste(gefunden, JE_ZIEL).forEach(melde)
 })
-const runde2 = await runde('runde2', (melde) => rechne(runde1, 'stockfish-19-single.js', async (motor, k) => {
+const runde2 = await runde('runde2', (melde) => rechne(runde1, GROSS, async (motor, k) => {
   const { varianten } = await motor.suche(k.fen, { tiefe: 21, knoten: 800_000, anzahl: 5 })
   if (varianten.length > 0) melde({ fen: k.fen, id: k.id, zug: k.zug, varianten })
 }))
 const klare = runde2.filter((k) => istPlanArt(planVon(k.fen, k.varianten)?.art))
-const runde3 = await runde('runde3', (melde) => rechne(klare, 'stockfish-19-single.js', async (motor, k) => {
+const runde3 = await runde('runde3', (melde) => rechne(klare, GROSS, async (motor, k) => {
   const partie = partien.find((p) => p.id === k.id)
   const spiel = new Chess()
   for (const [san] of partie.zuege.slice(0, k.zug - 1)) spiel.move(san)
@@ -87,20 +83,6 @@ function klarste(stellungen, anzahl) {
   })
 }
 
-/** Führt eine Runde aus oder liest ihr Ergebnis, wenn sie schon gelaufen ist. */
-async function runde(name, arbeite) {
-  const datei = join(ORDNER, `${name}.jsonl`)
-  if (!existsSync(datei)) {
-    const halb = `${datei}.halb`
-    writeFileSync(halb, '')
-    await arbeite((satz) => appendFileSync(halb, `${JSON.stringify(satz)}\n`))
-    renameSync(halb, datei)
-  }
-  const saetze = readFileSync(datei, 'utf8').split('\n').filter(Boolean).map((z) => JSON.parse(z))
-  console.log(`${name}: ${saetze.length}`)
-  return saetze
-}
-
 /** Partien starker Spieler mit Bewertungen von Lichess. */
 async function lesePartien(melde) {
   let kopf = {}
@@ -135,48 +117,8 @@ function ruhigeStellungen({ id, zuege }) {
   return liste
 }
 
-/** Verteilt die Stellungen auf mehrere Prozesse von Stockfish. */
-async function rechne(stellungen, datei, arbeite) {
-  let naechste = 0
-  await Promise.all(Array.from({ length: MOTOREN }, async () => {
-    const motor = await neuerMotor(datei)
-    while (naechste < stellungen.length) await arbeite(motor, stellungen[naechste++])
-    motor.ende()
-  }))
-}
-
-async function neuerMotor(datei) {
-  const p = spawn(process.execPath, [resolve(import.meta.dirname, '../node_modules/stockfish/bin', datei)], { stdio: ['pipe', 'pipe', 'ignore'] })
-  const zeilen = createInterface({ input: p.stdout })[Symbol.asyncIterator]()
-  const sende = (text) => p.stdin.write(`${text}\n`)
-  const bis = async (anfang, lies) => {
-    for (;;) {
-      const { value, done } = await zeilen.next()
-      if (done) throw new Error('Stockfish hat sich beendet')
-      lies?.(value)
-      if (value.startsWith(anfang)) return
-    }
-  }
-  sende('uci')
-  await bis('uciok')
-  return {
-    ende: () => p.kill(),
-    // Begrenzt nach Knoten statt nach Zeit: So kommt auf jedem Rechner dasselbe heraus.
-    async suche(fen, { tiefe, knoten, anzahl }) {
-      sende(`setoption name MultiPV value ${anzahl}`)
-      sende(`position fen ${fen}`)
-      const sammler = new Variantensammler(anzahl)
-      sende(`go depth ${tiefe} nodes ${knoten}`)
-      await bis('bestmove', (z) => sammler.lies(z))
-      const varianten = sammler.varianten()
-      return { varianten, tiefe: varianten[0]?.tiefe ?? 0 }
-    },
-  }
-}
-
 /** Baut aus dem Quelltext der App die Teile, die hier gebraucht werden. */
 async function ladeCoach() {
-  const src = (pfad) => JSON.stringify(resolve(import.meta.dirname, '../src', pfad))
   const eingang = `
     import { beute } from ${src('coach/material.ts')}
     import { profil } from ${src('coach/profil.ts')}
@@ -185,7 +127,6 @@ async function ladeCoach() {
     import { spieleUci } from ${src('game/notation.ts')}
     import { antworten } from ${src('lernen/planfrage.ts')}
     import { Chess } from 'chess.js'
-    export { Variantensammler } from ${src('engine/uci.ts')}
     import { besterZug } from ${src('coach/bester.ts')}
     export { stellungFuerDrohung } from ${src('coach/bester.ts')}
     export { planfrageZu, ausRoh } from ${src('strategie/training.ts')}
@@ -217,13 +158,5 @@ async function ladeCoach() {
       if (gewinnVon(varianten[0]) < (k.ziel.art === 'stoppen' ? 25 : 38)) return null
       return { ziel: k.ziel.id, art: k.ziel.art, vorsprung: b ? a.punkte - b.punkte : 9, abstand: gewinnVon(varianten[0]) - gewinnVon(varianten[1]) }
     }`
-  const bau = await rolldown({
-    input: 'eingang',
-    platform: 'node',
-    logLevel: 'silent',
-    plugins: [{ name: 'eingang', resolveId: (id) => (id === 'eingang' ? id : null), load: (id) => (id === 'eingang' ? eingang : null) }],
-  })
-  const ordner = mkdtempSync(join(tmpdir(), 'stellungen-'))
-  const { output } = await bau.write({ dir: ordner, format: 'esm', entryFileNames: 'coach.mjs' })
-  return import(pathToFileURL(join(ordner, output[0].fileName)).href)
+  return ausApp(eingang)
 }
