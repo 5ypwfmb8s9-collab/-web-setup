@@ -27,7 +27,15 @@
 
 Die Lizenztexte aller Pakete, die in der fertigen App stecken, schreibt der Build nach `lizenzen.txt`.
 
-Die Töne erzeugt die App selbst (`src/ton`). Es sind keine fremden Aufnahmen dabei.
+Signale wie „richtig“ oder „Schach“ erzeugt die App selbst (`src/ton/klang.ts`).
+
+Die Töne der Figuren (`src/ton/figuren.wav`) sind aus zwei Aufnahmen von freesound.org geschnitten. Beide sind
+gemeinfrei ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)):
+
+- Aufsetzen: „baduk2“ von Hongsungbock, https://freesound.org/s/840425/
+- Reiben: „S_L_1_Friction_Stone_02.wav“ von Tim_Verberne, https://freesound.org/s/576086/
+
+Nur geschnitten und gleich laut gestellt mit `scripts/figurentoene.py`.
 
 Das Klopfen auf dem iPhone (`src/haptik/haptik.ts`) nutzt das Verfahren und die Maße aus **ios-haptics** 3.4.0,
 https://github.com/tijnjh/ios-haptics, unter dieser Lizenz:

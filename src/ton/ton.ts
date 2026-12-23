@@ -4,6 +4,7 @@
 import { Chess, type Move } from 'chess.js'
 import { vibriere } from '../haptik/haptik'
 import { einstellung } from '../speicher/einstellungen'
+import { figurenDa, ladeFiguren, spieleFigur } from './figuren'
 import { erzeugeKlang, type Klang } from './klang'
 
 interface TonSitzung {
@@ -46,6 +47,7 @@ function hole(): AudioContext | null {
   laut.gain.value = 0.95
   laut.connect(grenze).connect(ctx.destination)
   ausgang = laut
+  void ladeFiguren(ctx)
   return ctx
 }
 
@@ -72,6 +74,15 @@ export function letzterKlang(): Klang | null {
   return zuletzt
 }
 
+let losgelassen = 0
+/** Das Brett meldet, dass eine Figur aus der Hand abgesetzt wird. Sie ist schon da und reibt nicht mehr. */
+export function ausDerHand(): void {
+  losgelassen = performance.now()
+}
+
+/** Wann die letzte Figur aufsetzt. Ein Signal wie „richtig“ wartet darauf. */
+let aufgesetzt = 0
+
 /** Spielt den Klang und lässt ihn auf dem Handy auch spüren. */
 export function spiele(klang: Klang, verzoegerungMs = 0): void {
   vibriere(klang, verzoegerungMs)
@@ -79,13 +90,21 @@ export function spiele(klang: Klang, verzoegerungMs = 0): void {
   const c = hole()
   if (!c || !ausgang) return
   const ziel = ausgang
+  // Wer sich weniger Bewegung wünscht, sieht die Figur springen und hört sie gleich aufsetzen.
+  const sofort = performance.now() - losgelassen < 150 || matchMedia('(prefers-reduced-motion: reduce)').matches
+  losgelassen = 0
   const los = () => {
     zuletzt = klang
     document.documentElement.dataset.ton = klang
-    erzeugeKlang(c, ziel, klang, c.currentTime + 0.005 + verzoegerungMs / 1000)
+    const start = c.currentTime + 0.005 + verzoegerungMs / 1000
+    const da = spieleFigur(c, ziel, klang, start, sofort)
+    if (da !== null) aufgesetzt = da
+    else erzeugeKlang(c, ziel, klang, Math.max(start, aufgesetzt + 0.07))
   }
-  if (c.state === 'running') los()
-  else void c.resume().then(los).catch(() => undefined)
+  if (c.state === 'running' && figurenDa()) return los()
+  // Beim allerersten Ton nach dem Öffnen kurz auf die Aufnahmen warten, aber nie lange.
+  const geladen = Promise.race([ladeFiguren(c), new Promise((weiter) => setTimeout(weiter, 250))])
+  void Promise.all([c.state === 'running' ? null : c.resume(), geladen]).then(los).catch(() => undefined)
 }
 
 /** Passender Klang zu einem ausgeführten Zug. */

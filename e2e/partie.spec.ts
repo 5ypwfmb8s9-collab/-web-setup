@@ -78,6 +78,14 @@ test('Ein korrektes Damenopfer bekommt das Zeichen für brillant', async ({ page
   await expect(page.locator('.brett [data-symbol-feld="e5"]')).toBeVisible()
 })
 
+test('Figuren klingen nach den echten Aufnahmen', async ({ page }) => {
+  const aufnahmen = page.waitForResponse((r) => /figuren.*\.wav/.test(r.url()))
+  await starte(page)
+  await tippe(page, 'e2', 'e4')
+  expect((await aufnahmen).ok()).toBe(true)
+  await expect(page.locator('html')).toHaveAttribute('data-ton', 'zug')
+})
+
 test('Figuren gleiten zum Ziel, statt zu springen', async ({ page }) => {
   await starte(page)
   const id = await figurAuf(page, 'e2').getAttribute('data-figur')

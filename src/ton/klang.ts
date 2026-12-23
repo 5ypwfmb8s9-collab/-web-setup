@@ -1,6 +1,5 @@
-// Klänge der App, vollständig berechnet. Es gibt keine Tondateien: Holzfiguren aus Rauschen
-// und gedämpften Schwingungen, Signale aus weichen Einzeltönen. So entsteht kein Lizenzproblem
-// und die Töne funktionieren ohne Netz.
+// Berechnete Klänge: Signale aus weichen Einzeltönen. Die Figuren selbst sind Aufnahmen, siehe
+// figuren.ts. Ihre berechneten Gegenstücke hier springen nur ein, solange die Aufnahmen fehlen.
 
 export type Klang =
   | 'zug' | 'schlagen' | 'rochade' | 'schach' | 'umwandlung' | 'unerlaubt'
@@ -106,6 +105,15 @@ function dumpf(ctx: Ctx, ziel: AudioNode, t: number, f: number, laut: number, da
   schwingung(ctx, ziel, { t, f: f * 2, f2: f * 1.8, laut: laut * 0.45, dauer: dauer * 0.7, art: 'triangle', anschlag: 0.006 })
 }
 
+/** Leises Zeichen nach einem Zug, der Schach bietet. */
+export function schachglocke(ctx: Ctx, ziel: AudioNode, t: number) {
+  glocke(ctx, ziel, t, 784, 0.12, 0.26)
+}
+
+export function umwandlungsglocken(ctx: Ctx, ziel: AudioNode, t: number) {
+  ;[659.3, 784, 1046.5].forEach((f, i) => glocke(ctx, ziel, t + i * 0.07, f, 0.14, 0.3))
+}
+
 const REZEPTE: Record<Klang, (ctx: Ctx, z: AudioNode, t: number) => void> = {
   zug: (c, z, t) => ziehen(c, z, t),
   // Figur trifft Figur, die geschlagene kippt zur Seite.
@@ -121,11 +129,11 @@ const REZEPTE: Record<Klang, (ctx: Ctx, z: AudioNode, t: number) => void> = {
   },
   schach: (c, z, t) => {
     ziehen(c, z, t)
-    glocke(c, z, t + GLEITEN + 0.02, 784, 0.12, 0.26)
+    schachglocke(c, z, t + GLEITEN + 0.02)
   },
   umwandlung: (c, z, t) => {
     ziehen(c, z, t)
-    ;[659.3, 784, 1046.5].forEach((f, i) => glocke(c, z, t + 0.13 + i * 0.07, f, 0.14, 0.3))
+    umwandlungsglocken(c, z, t + 0.13)
   },
   // Handy-Lautsprecher geben unter 300 Hz kaum etwas wieder. Tiefe Signale brauchen Obertöne.
   unerlaubt: (c, z, t) => {

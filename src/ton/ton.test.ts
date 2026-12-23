@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
+import { AUFSETZER, REIBER } from './figuren'
+import aufnahmen from './figuren.wav?inline'
 import { klangZuZug } from './ton'
 
 const klang = (fen: string, zug: string) => klangZuZug(new Chess(fen).move(zug))
@@ -12,5 +14,25 @@ describe('Klang zum Zug', () => {
     expect(klang('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'Ra8+')).toBe('schach')
     expect(klang('8/P7/8/8/8/8/2k5/4K3 w - - 0 1', 'a8=Q')).toBe('umwandlung')
     expect(klang('6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1', 'Ra8#')).toBe('schlagen')
+  })
+})
+
+describe('Aufnahmen der Figuren', () => {
+  const bytes = Uint8Array.from(atob(aufnahmen.split(',')[1]), (z) => z.charCodeAt(0))
+  const werte = new Int16Array(bytes.buffer, 44)
+  const fach = 0.24 * 44100
+  const spitze = (von: number, bis: number) => werte.subarray(von, bis).reduce((m, w) => Math.max(m, Math.abs(w)), 0) / 32768
+
+  it('haben genau die Fächer, die der Code abspielt', () => {
+    expect(new DataView(bytes.buffer).getUint32(24, true)).toBe(44100)
+    expect(werte.length).toBe((AUFSETZER + REIBER) * fach)
+  })
+
+  it('setzen ohne Verzögerung auf, klingen vor dem nächsten Fach aus und übersteuern nicht', () => {
+    for (let i = 0; i < AUFSETZER; i++) {
+      expect(spitze(i * fach, i * fach + 0.012 * 44100)).toBeGreaterThan(0.6)
+      expect(spitze((i + 1) * fach - 400, (i + 1) * fach)).toBe(0)
+    }
+    expect(spitze(0, werte.length)).toBeLessThan(0.98)
   })
 })
