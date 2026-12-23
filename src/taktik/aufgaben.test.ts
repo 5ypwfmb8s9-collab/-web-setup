@@ -3,7 +3,7 @@ import { Chess } from 'chess.js'
 import { spieleUci } from '../game/notation'
 import { aufgabeDesTages, aufgabenStellung, ladeAufgaben, loeserFarbe, naechsteAufgabe, neueWertung, pruefeZug, tagesZahl } from './aufgaben'
 import { bonusSekunden, bonusZiel, sturmFolge } from './sturm'
-import { THEMEN, THEMEN_GRUPPEN, motive, type Thema } from './themen'
+import { LERNFOLGE, THEMEN, THEMEN_GRUPPEN, motive, type Thema } from './themen'
 
 const alle = await ladeAufgaben()
 
@@ -122,4 +122,9 @@ describe('Sturm', () => {
     expect(bonusZiel(13)).toEqual({ von: 12, bis: 20, sekunden: 7 })
     expect(bonusZiel(34)).toEqual({ von: 30, bis: 40, sekunden: 10 })
   })
+})
+
+it('die Lernfolge enthält jedes Thema genau einmal und beginnt leicht', () => {
+  expect([...LERNFOLGE].sort()).toEqual(THEMEN_GRUPPEN.flatMap((g) => g.themen).sort())
+  expect(LERNFOLGE[0]).toBe('mateIn1')
 })

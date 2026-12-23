@@ -62,10 +62,10 @@ export type Spielende =
 export function spielende(spiel: Chess): Spielende {
   if (spiel.isCheckmate()) {
     const gewinner = spiel.turn() === 'w' ? 'Schwarz' : 'Weiß'
-    return { ende: true, ergebnis: 'matt', text: `Schachmatt – ${gewinner} gewinnt.` }
+    return { ende: true, ergebnis: 'matt', text: `Schachmatt, ${gewinner} gewinnt.` }
   }
   if (spiel.isStalemate()) {
-    return { ende: true, ergebnis: 'remis', text: 'Patt – Remis.' }
+    return { ende: true, ergebnis: 'remis', text: 'Patt, also Remis.' }
   }
   if (spiel.isInsufficientMaterial()) {
     return { ende: true, ergebnis: 'remis', text: 'Remis durch unzureichendes Material.' }

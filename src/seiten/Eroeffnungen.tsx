@@ -67,6 +67,7 @@ type Rueckmeldung = { zug: Move; aufBrett: boolean; theorie: string | null }
 function Training({ k, linie }: { k: Kurs; linie: number }) {
   const zuege = useMemo(() => zuegeDer(k, linie), [k, linie])
   const texte = useMemo(() => schritte(k, linie), [k, linie])
+  const gelernt = useEinstellung('eroeffnungen')
   const [n, setN] = useState(0)
   /** Mit Pfeil und Erklärung, danach aus dem Kopf. */
   const [zeigen, setZeigen] = useState(true)
@@ -181,9 +182,20 @@ function Training({ k, linie }: { k: Kurs; linie: number }) {
             </>
           )}
           {k.linien.length > 1 && (fertig || n <= (k.farbe === 'w' ? 0 : 1)) && (
-            <div className="mt-5 flex flex-wrap gap-2">
-              {k.linien.map((x, i) => i !== linie && <Knopf key={x.titel} art="normal" onClick={() => gehe(`/lernen/eroeffnung/${k.id}/${i}`, { ersetzen: true, art: 'gleich' })}>{x.titel}</Knopf>)}
-            </div>
+            <>
+              <Ueberschrift>Andere Varianten</Ueberschrift>
+              <Liste>
+                {k.linien.map((x, i) => i !== linie && (
+                  <Zeile
+                    key={x.titel}
+                    feld={gelernt.includes(kennungDer(k, i)) ? <Check className="size-6" strokeWidth={2.6} /> : <span className="font-titel text-[20px] font-semibold tabular-nums">{i + 1}</span>}
+                    titel={x.titel}
+                    text={gelernt.includes(kennungDer(k, i)) ? 'Gelernt' : undefined}
+                    onClick={() => gehe(`/lernen/eroeffnung/${k.id}/${i}`, { ersetzen: true, art: 'gleich' })}
+                  />
+                ))}
+              </Liste>
+            </>
           )}
         </section>
       )}

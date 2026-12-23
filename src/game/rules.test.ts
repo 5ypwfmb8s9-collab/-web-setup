@@ -64,7 +64,7 @@ describe('Spielende', () => {
       ['h5', 'f7'],
     ])
     const ende = spielende(spiel)
-    expect(ende).toEqual({ ende: true, ergebnis: 'matt', text: 'Schachmatt – Weiß gewinnt.' })
+    expect(ende).toEqual({ ende: true, ergebnis: 'matt', text: 'Schachmatt, Weiß gewinnt.' })
   })
 
   it('erkennt Patt', () => {

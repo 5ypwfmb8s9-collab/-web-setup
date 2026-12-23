@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Color, PieceSymbol } from 'chess.js'
-import { CalendarDays, Cpu, Flag, Repeat, Swords, Timer } from 'lucide-react'
+import { BookOpen, CalendarDays, Cpu, Flag, Repeat, Swords, Timer } from 'lucide-react'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { figurBild } from '../brett/figuren'
+import { KURSE, LINIEN } from '../eroeffnung/kurse'
 import { faellige } from '../fehler/gedaechtnis'
 import { naechsteUebung, tagesSerie, themenStand } from '../fortschritt/statistik'
 import { LEKTIONEN } from '../lektionen/daten'
@@ -16,7 +17,7 @@ import { PLAENE } from '../strategie/plaene'
 import { naechsterPlan } from '../strategie/training'
 import { amZugText, aufgabeDesTages, loeserFarbe } from '../taktik/aufgaben'
 import { useAufgaben } from '../taktik/nutzung'
-import { THEMEN, THEMEN_GRUPPEN, type Thema } from '../taktik/themen'
+import { LERNFOLGE, THEMEN, type Thema } from '../taktik/themen'
 
 export function Start() {
   const laufend = usePartie()
@@ -35,11 +36,12 @@ export function Start() {
 
   const serie = useMemo(() => tagesSerie(aktivitaeten, heute), [aktivitaeten, heute])
   const tag = useMemo(() => (alle ? aufgabeDesTages(alle, heute) : null), [alle, heute])
-  const uebung = useMemo(() => naechsteUebung(themenStand(aktivitaeten), THEMEN_GRUPPEN.flatMap((g) => g.themen)), [aktivitaeten])
+  const uebung = useMemo(() => naechsteUebung(themenStand(aktivitaeten), LERNFOLGE), [aktivitaeten])
   const thema = uebung.thema as Thema
   const plan = useMemo(() => naechsterPlan(aktivitaeten), [aktivitaeten])
   const lektion = LEKTIONEN.find((l) => l.aufgaben.some((_, i) => !geloest.includes(`${l.id}:${i}`)))
   const eigene = faellige(useEinstellung('eigeneFehler'), heute).length
+  const varianten = useEinstellung('eroeffnungen').length
   const offen = laufend && !laufend.ende ? laufend : null
 
   return (
@@ -54,7 +56,7 @@ export function Start() {
         </div>
 
         <div className="breit:-mt-8">
-          <Ueberschrift>{offen || letzte ? 'Weitermachen' : 'Für zwischendurch'}</Ueberschrift>
+          <Ueberschrift>{offen || letzte ? 'Weitermachen' : 'Für heute'}</Ueberschrift>
           <Liste>
             {offen && (
               <Zeile
@@ -67,6 +69,7 @@ export function Start() {
             )}
             {eigene > 0 && <Zeile icon={Repeat} titel="Meine Fehler" text={eigene === 1 ? 'Eine Stellung aus deinen Partien steht an' : `${eigene} Stellungen aus deinen Partien stehen an`} aktion="Üben" zu="/aufgaben/meine/ueben" />}
             {tag && <Zeile icon={CalendarDays} titel="Aufgabe des Tages" text={gesehen.has(tag.id) ? 'Schon gelöst, morgen kommt eine neue' : amZugText(loeserFarbe(tag))} aktion={gesehen.has(tag.id) ? 'Ansehen' : 'Lösen'} zu="/aufgaben/tag" />}
+            <Zeile icon={BookOpen} titel="Eröffnungen" text={varianten > 0 ? `${varianten} von ${LINIEN} Varianten gelernt` : `${KURSE.length} Eröffnungen, Zug für Zug erklärt`} aktion="Lernen" zu="/lernen/eroeffnungen" />
             {letzte && <LetztePartie p={letzte} />}
             <Zeile icon={Timer} titel="Aufgaben-Sturm" text={rekord > 0 ? `3 Minuten, dein Rekord liegt bei ${rekord}` : '3 Minuten, so viele Aufgaben wie möglich'} aktion="Starten" zu="/aufgaben/sturm" />
           </Liste>

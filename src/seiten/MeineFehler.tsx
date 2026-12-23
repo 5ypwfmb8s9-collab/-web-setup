@@ -13,6 +13,9 @@ import { Fehleruebung } from '../partie/Fehleruebung'
 import { useEinstellung } from '../speicher/einstellungen'
 import { useNiveau } from '../speicher/niveau'
 
+/** Ab so vielen Fehlern derselben Art ist es eine Gewohnheit. */
+const OFT = 3
+
 const stellungen = (n: number) => (n === 1 ? 'eine Stellung' : `${n} Stellungen`)
 
 /** Was die App über die eigenen Fehler gegen Stockfish weiß. */
@@ -28,7 +31,7 @@ export function MeineFehler() {
       <Unterseite titel="Meine Fehler" ziel="/aufgaben">
         <p className="text-[16px] leading-[23px]">Hier entstehen Aufgaben aus deinen eigenen Partien. Machst du gegen Stockfish einen Fehler, merkt sich die App die Stellung und legt sie dir später wieder vor.</p>
         <p className="mt-2.5 text-[16px] leading-[23px] text-leise">Ältere Partien kommen dazu, wenn du ihre Analyse öffnest. Alles bleibt auf diesem Gerät.</p>
-        <Knopf art="haupt" className="mt-4" onClick={() => gehe('/partie/neu')}>Partie spielen</Knopf>
+        <Knopf art="haupt" className="mt-5 w-full" onClick={() => gehe('/partie/neu')}>Partie spielen</Knopf>
       </Unterseite>
     )
   }
@@ -42,7 +45,7 @@ export function MeineFehler() {
           {offen.length > 0 && <Knopf art="haupt" className="mt-3 self-start" onClick={() => gehe('/aufgaben/meine/ueben')}>Jetzt üben</Knopf>}
         </div>
       </div>
-      <Ueberschrift neben={geschafft > 0 && <span className="text-[15.5px] text-leise">{geschafft} gelernt</span>}>Diese Fehler machst du oft</Ueberschrift>
+      <Ueberschrift neben={geschafft > 0 && <span className="text-[15.5px] text-leise">{geschafft} gelernt</span>}>{arten[0].anzahl >= OFT ? 'Diese Fehler machst du oft' : 'Deine Fehler bisher'}</Ueberschrift>
       <Liste>
         {arten.map(({ muster, anzahl }) => (
           <Zeile
@@ -74,7 +77,7 @@ export function MeineFehlerUeben() {
     return (
       <Unterseite titel="Meine Fehler" ziel="/aufgaben/meine">
         <p className="text-[16px] leading-[23px]">Heute steht keine Stellung mehr an.</p>
-        <Knopf art="haupt" className="mt-4" onClick={fertig}>Zur Übersicht</Knopf>
+        <Knopf art="haupt" className="mt-5 w-full" onClick={fertig}>Zur Übersicht</Knopf>
       </Unterseite>
     )
   }
@@ -84,7 +87,8 @@ export function MeineFehlerUeben() {
       z={z}
       davor={davor}
       niveau={niveau}
-      nummer={`${nr + 1} von ${reihe.length}, ${MUSTER[f.muster].titel}`}
+      // Die Art des Fehlers würde die Lösung verraten.
+      nummer={reihe.length === 1 ? 'Aus deiner Partie' : `Stellung ${nr + 1} von ${reihe.length}`}
       ende="Fertig"
       onZurueck={fertig}
       onWeiter={nr + 1 < reihe.length ? () => setNr(nr + 1) : null}

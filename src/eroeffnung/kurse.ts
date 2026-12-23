@@ -615,3 +615,6 @@ export function zuegeDer(k: Kurs, linie: number): Move[] {
 }
 
 export const kennungDer = (k: Kurs, linie: number) => `${k.id}:${linie}`
+
+/** Alle Varianten zusammen. */
+export const LINIEN = KURSE.reduce((n, k) => n + k.linien.length, 0)

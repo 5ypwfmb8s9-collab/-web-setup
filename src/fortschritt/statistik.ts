@@ -104,10 +104,28 @@ export function staerkenUndSchwaechen(stand: ThemaStand[]): { staerken: ThemaSta
   }
 }
 
-/** Vorschlag für die nächste Übung: das schwächste Thema, sonst eines, das noch fehlt. */
-export function naechsteUebung(stand: ThemaStand[], alleThemen: string[]): { thema: string; grund: 'schwach' | 'neu' | 'mix'; stand?: ThemaStand } {
+export interface Uebung {
+  thema: string
+  grund: 'schwach' | 'neu' | 'mix'
+  stand?: ThemaStand
+}
+
+/** Vorschlag für die nächste Übung: das schwächste Thema, sonst das erste, das noch fehlt. */
+export function naechsteUebung(stand: ThemaStand[], alleThemen: string[]): Uebung {
   const schwach = staerkenUndSchwaechen(stand).schwaechen[0]
   if (schwach) return { thema: schwach.thema, grund: 'schwach', stand: schwach }
   const neu = alleThemen.find((t) => !stand.some((s) => s.thema === t))
   return neu ? { thema: neu, grund: 'neu' } : { thema: 'mix', grund: 'mix' }
+}
+
+export type Schritt = { art: 'fehler'; anzahl: number } | { art: 'lektion'; id: number } | { art: 'uebung'; uebung: Uebung }
+
+/**
+ * Was jetzt am meisten bringt: erst die eigenen Fehler, dann ein erkennbar schwaches Thema, dann die
+ * nächste Lektion. So beginnt, wer neu ist, bei Lektion 1. Erst danach kommen neue Themen.
+ */
+export function naechsterSchritt(eigeneFehler: number, uebung: Uebung, lektion: number | null): Schritt {
+  if (eigeneFehler > 0) return { art: 'fehler', anzahl: eigeneFehler }
+  if (uebung.grund !== 'schwach' && lektion !== null) return { art: 'lektion', id: lektion }
+  return { art: 'uebung', uebung }
 }

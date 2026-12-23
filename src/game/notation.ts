@@ -59,3 +59,9 @@ export function zugInWorten(zug: Move): string {
   const kern = `${FIGUR_NAME[zug.piece]} ${zug.captured ? 'schlägt auf' : 'nach'} ${zug.to}`
   return zug.promotion ? `${kern}, wird ${FIGUR_NAME[zug.promotion]}` : kern
 }
+
+/** Zug und Erklärung hintereinander, ohne das Schlagen zweimal zu nennen: „Springer schlägt die Dame auf e2 …“. */
+export function zugMitGrund(zug: Move, grund: string): { zug: string; grund: string } {
+  if (zug.captured && !zug.promotion && /^(Schlägt (auf|den|die) |Gewinnt (den|die) \S+ auf )/.test(grund)) return { zug: FIGUR_NAME[zug.piece], grund: grund[0].toLowerCase() + grund.slice(1) }
+  return { zug: `${zugInWorten(zug)}.`, grund }
+}

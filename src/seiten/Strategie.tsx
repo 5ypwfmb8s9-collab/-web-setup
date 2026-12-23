@@ -312,6 +312,7 @@ function PlanGefunden({ richtig, irrtum, titel, warum }: { richtig: boolean; irr
     <div role="status" className="flex items-start gap-3">
       <Icon aria-hidden="true" className={`size-8 shrink-0 ${richtig ? 'text-gut' : 'text-schlecht'}`} strokeWidth={1.8} />
       <div className="flex-1 text-[16px] leading-[22px]">
+        {!richtig && <p className="text-leise">Nicht ganz. Hier passt besser:</p>}
         <h2 className="text-[18px] leading-6 font-semibold">{titel}</h2>
         {!richtig && irrtum && <p className="mt-1">{irrtum}</p>}
         <p className="mt-1">{warum}</p>

@@ -199,7 +199,7 @@ describe('Partie gegen Stockfish', () => {
     await ruhe()
     a.p.ziehe('g2', 'g4')
     await ruhe()
-    expect(a.p.zustand()?.ende).toEqual({ ergebnis: 'niederlage', text: 'Schachmatt – Schwarz gewinnt.' })
+    expect(a.p.zustand()?.ende).toEqual({ ergebnis: 'niederlage', text: 'Schachmatt, Schwarz gewinnt.' })
     expect(a.beendet).toHaveLength(1)
     expect(a.gesichert.at(-1)).toBeNull()
     expect(a.p.zustand()?.gegnerDenkt).toBe(false)

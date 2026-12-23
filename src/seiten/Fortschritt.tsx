@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChartNoAxesColumn, GraduationCap, History, Target, Timer } from 'lucide-react'
+import { ChartNoAxesColumn, GraduationCap, History, Repeat, Target, Timer } from 'lucide-react'
 import { Kurve } from '../bausteine/Kurve'
 import { Karte, Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite, Unterseite } from '../bausteine/Rahmen'
 import { Knopf } from '../bausteine/Bedienung'
 import { figurBild } from '../brett/figuren'
+import { faellige } from '../fehler/gedaechtnis'
 import { tagName } from '../fortschritt/datum'
-import { naechsteUebung, staerkenUndSchwaechen, tagVon, tagesSerie, themenStand, uebungenProTag } from '../fortschritt/statistik'
+import { naechsteUebung, naechsterSchritt, staerkenUndSchwaechen, tagVon, tagesSerie, themenStand, uebungenProTag, type Schritt } from '../fortschritt/statistik'
 import { LEKTIONEN } from '../lektionen/daten'
 import { gehe } from '../navigation'
 import { useAktivitaeten } from '../speicher/aktivitaeten'
@@ -15,7 +16,7 @@ import { partienLesen, type GespeichertePartie } from '../speicher/partien'
 import { usePlanaufgaben } from '../strategie/nutzung'
 import { planStand } from '../strategie/training'
 import { THEMA_ICON } from '../taktik/symbole'
-import { THEMEN, THEMEN_GRUPPEN, type Thema } from '../taktik/themen'
+import { LERNFOLGE, THEMEN, type Thema } from '../taktik/themen'
 import { PartieZeile } from './PartieZeile'
 import { ThemenBalken } from './ThemenStand'
 
@@ -43,9 +44,9 @@ export function Fortschritt() {
   const tage = uebungenProTag(aktivitaeten, heute)
   const stand = useMemo(() => themenStand(aktivitaeten), [aktivitaeten])
   const { staerken, schwaechen } = staerkenUndSchwaechen(stand)
-  const uebung = naechsteUebung(stand, THEMEN_GRUPPEN.flatMap((g) => g.themen))
-  const thema = uebung.thema as Thema
-  const lektionen = LEKTIONEN.filter((l) => l.aufgaben.every((_, i) => geloest.includes(`${l.id}:${i}`))).length
+  const eigene = faellige(useEinstellung('eigeneFehler'), heute).length
+  const offeneLektionen = LEKTIONEN.filter((l) => !l.aufgaben.every((_, i) => geloest.includes(`${l.id}:${i}`)))
+  const schritt = naechsterSchritt(eigene, naechsteUebung(stand, LERNFOLGE), offeneLektionen[0]?.id ?? null)
 
   return (
     <TabSeite titel="Fortschritt">
@@ -55,19 +56,14 @@ export function Fortschritt() {
 
       <Ueberschrift>Dein nächster Schritt</Ueberschrift>
       <Liste>
-        <Zeile
-          icon={THEMA_ICON[thema]}
-          titel={`${THEMEN[thema].name} üben`}
-          text={uebung.grund === 'schwach' && uebung.stand ? `Dein schwächstes Thema: ${uebung.stand.richtig} von ${uebung.stand.gesamt} gelöst` : uebung.grund === 'neu' ? 'Dazu hast du noch keine Aufgabe gelöst.' : 'Alle Themen sitzen. Bleib mit gemischten Aufgaben in Form.'}
-          zu={`/aufgaben/t/${thema}`}
-        />
+        <SchrittZeile s={schritt} neu={geloest.length === 0} />
       </Liste>
 
       <Ueberschrift>Dein Stand</Ueberschrift>
       <Liste>
         <Zeile icon={ChartNoAxesColumn} titel="Aufgaben-Wertung" wert={wertung} zu="/aufgaben/uebersicht" />
         <Zeile icon={Target} titel="Strategie" wert={plaene ? `${plaeneGeschafft} von ${plaene.length}` : undefined} zu="/aufgaben/strategie" />
-        <Zeile icon={GraduationCap} titel="Lektionen" wert={`${lektionen} von ${LEKTIONEN.length}`} zu="/lernen" />
+        <Zeile icon={GraduationCap} titel="Lektionen" wert={`${LEKTIONEN.length - offeneLektionen.length} von ${LEKTIONEN.length}`} zu="/lernen" />
         <Zeile icon={Timer} titel="Aufgaben-Sturm" wert={rekord > 0 ? `Rekord ${rekord}` : 'Noch offen'} zu="/aufgaben/sturm" />
       </Liste>
 
@@ -75,6 +71,24 @@ export function Fortschritt() {
       {staerken.length > 0 && <><Ueberschrift>Stärken</Ueberschrift><ThemenBalken stand={staerken.slice(0, 3)} /></>}
       {partien && partien.length > 0 && <Partien partien={partien} heute={heute} />}
     </TabSeite>
+  )
+}
+
+function SchrittZeile({ s, neu }: { s: Schritt; neu: boolean }) {
+  if (s.art === 'fehler') return <Zeile icon={Repeat} titel="Deine eigenen Fehler üben" text={s.anzahl === 1 ? 'Eine Stellung aus deinen Partien steht an' : `${s.anzahl} Stellungen aus deinen Partien stehen an`} zu="/aufgaben/meine/ueben" />
+  if (s.art === 'lektion') {
+    const l = LEKTIONEN.find((x) => x.id === s.id)!
+    return <Zeile icon={GraduationCap} titel={neu ? `Mit Lektion ${l.id} beginnen` : `Weiter mit Lektion ${l.id}`} text={l.titel} zu={`/lernen/${l.id}`} />
+  }
+  const thema = s.uebung.thema as Thema
+  const { grund, stand } = s.uebung
+  return (
+    <Zeile
+      icon={THEMA_ICON[thema]}
+      titel={`${THEMEN[thema].name} üben`}
+      text={grund === 'schwach' && stand ? `Dein schwächstes Thema: ${stand.richtig} von ${stand.gesamt} gelöst` : grund === 'neu' ? 'Dazu hast du noch keine Aufgabe gelöst.' : 'Alle Themen sitzen. Bleib mit gemischten Aufgaben in Form.'}
+      zu={`/aufgaben/t/${thema}`}
+    />
   )
 }
 

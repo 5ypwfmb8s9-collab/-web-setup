@@ -13,7 +13,7 @@ import { erklaereFolgezug, folgezuege } from '../coach/folge'
 import { niveauAusWertung } from '../coach/niveau'
 import { tipps } from '../coach/tipp'
 import { offeneFehler } from '../fortschritt/statistik'
-import { uciVon, zugInWorten } from '../game/notation'
+import { uciVon, zugMitGrund } from '../game/notation'
 import { aufgabenAuftrag, type AufgabenText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
 import { useKiText, type KiStand } from '../ki/useKiText'
@@ -181,6 +181,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   const letzterRichtiger = stand.zuege.at(-1)
   /** Zu diesem Zug der Lösung steht die Erklärung da: der in der Vorschau, sonst der letzte. */
   const gezeigterZug = (v ? Math.max(1, v.schritt) : loesung.length) - 1
+  const satz = loesung[gezeigterZug] && zugMitGrund(loesung[gezeigterZug].zug, ki.text?.zuege[gezeigterZug] ?? erklaereFolgezug(loesung, gezeigterZug, stand.zuege[0]))
   const symbole = v ? [] : stand.falsch ? [{ feld: stand.falsch.to, art: 'falsch' as const }]
     : letzterRichtiger?.color === farbe && !stand.aufgedeckt ? [{ feld: letzterRichtiger.to, art: 'richtig' as const }] : []
   const pfeile: Pfeil[] = tipp?.pfeil ? [tipp.pfeil] : []
@@ -248,12 +249,12 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
                   setGrund(g)
                 }}
               >
-                {loesung.length > 0 && (
+                {satz && (
                   <>
                     {loesung.length > 1 && <LinienRaster folge={loesung} ich={farbe} spalten={Math.ceil(loesung.length / 2)} schritt={v?.schritt ?? loesung.length} onSchritt={(n) => vorschau.zeige(loesung, n)} />}
                     <p className="text-[16px] leading-[22px] text-text" aria-live="polite">
-                      <b className="font-semibold text-text">{zugInWorten(loesung[gezeigterZug].zug)}. </b>
-                      {ki.text?.zuege[gezeigterZug] ?? erklaereFolgezug(loesung, gezeigterZug, stand.zuege[0])}
+                      <b className="font-semibold text-text">{satz.zug} </b>
+                      {satz.grund}
                     </p>
                   </>
                 )}

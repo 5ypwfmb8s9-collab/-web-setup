@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { naechsteUebung, staerkenUndSchwaechen, tagesSerie, tagVon, themenStand, uebungenProTag, type Aktivitaet } from './statistik'
+import { naechsteUebung, naechsterSchritt, staerkenUndSchwaechen, tagesSerie, tagVon, themenStand, uebungenProTag, type Aktivitaet } from './statistik'
 
 const heute = new Date(2026, 11, 22, 15, 0)
 const am = (tage: number, stunde = 12): string => new Date(2026, 11, 22 - tage, stunde).toISOString()
@@ -51,5 +51,20 @@ describe('Auswertung nach Thema', () => {
     const tage = uebungenProTag([a(am(0)), a(am(0)), { zeit: am(2), typ: 'sturm', thema: 'mix', richtig: true, punkte: 14 }], heute)
     expect(tage).toHaveLength(7)
     expect(tage.map((t) => t.anzahl)).toEqual([0, 0, 0, 0, 14, 0, 2])
+  })
+})
+
+describe('Dein nächster Schritt', () => {
+  const neu = { thema: 'mateIn1', grund: 'neu' as const }
+  const schwach = { thema: 'pin', grund: 'schwach' as const, stand: { thema: 'pin', gesamt: 5, richtig: 1, quote: 0.2 } }
+  it('beginnt für Neue mit Lektion 1', () => {
+    expect(naechsterSchritt(0, neu, 1)).toEqual({ art: 'lektion', id: 1 })
+  })
+  it('stellt eigene Fehler vor alles andere und ein schwaches Thema vor die nächste Lektion', () => {
+    expect(naechsterSchritt(2, schwach, 3)).toEqual({ art: 'fehler', anzahl: 2 })
+    expect(naechsterSchritt(0, schwach, 3)).toEqual({ art: 'uebung', uebung: schwach })
+  })
+  it('schlägt nach der letzten Lektion ein neues Thema vor', () => {
+    expect(naechsterSchritt(0, neu, null)).toEqual({ art: 'uebung', uebung: neu })
   })
 })

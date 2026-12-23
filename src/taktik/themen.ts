@@ -8,7 +8,7 @@ export type Thema =
   | 'promotion' | 'advancedPawn' | 'enPassant'
 
 export const THEMEN: Record<Thema, { name: string; text: string }> = {
-  mix: { name: 'Gesunder Mix', text: 'Von allem etwas. Du weißt vorher nicht, welches Motiv kommt, wie in einer echten Partie.' },
+  mix: { name: 'Bunt gemischt', text: 'Von allem etwas. Du weißt vorher nicht, welches Motiv kommt, wie in einer echten Partie.' },
   opening: { name: 'Eröffnung', text: 'Taktik in den ersten Zügen, wenn noch nicht alle Figuren entwickelt sind.' },
   middlegame: { name: 'Mittelspiel', text: 'Alle Figuren sind im Spiel. Hier fallen die meisten Entscheidungen.' },
   endgame: { name: 'Endspiel', text: 'Wenige Figuren, aber jeder Zug zählt.' },
@@ -44,6 +44,13 @@ export const THEMEN_GRUPPEN: { titel: string; themen: Thema[] }[] = [
   },
   { titel: 'Matt', themen: ['mateIn1', 'mateIn2', 'mateIn3', 'backRankMate', 'smotheredMate'] },
   { titel: 'Bauern', themen: ['promotion', 'advancedPawn', 'enPassant'] },
+]
+
+/** Womit man anfängt: erst einzügige Motive, die in jeder Anfängerpartie vorkommen, dann die schwereren. */
+export const LERNFOLGE: Thema[] = [
+  'mateIn1', 'hangingPiece', 'fork', 'pin', 'mateIn2', 'backRankMate', 'skewer', 'discoveredAttack', 'trappedPiece', 'promotion',
+  'defensiveMove', 'capturingDefender', 'deflection', 'opening', 'endgame', 'middlegame', 'doubleCheck', 'attraction', 'sacrifice',
+  'smotheredMate', 'advancedPawn', 'enPassant', 'mateIn3', 'intermezzo', 'quietMove',
 ]
 
 /** Phasen und Sammelbegriffe sagen wenig über die Idee. Das eigentliche Motiv steht vorn. */

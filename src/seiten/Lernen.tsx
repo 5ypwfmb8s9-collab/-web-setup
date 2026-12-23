@@ -3,12 +3,10 @@ import { Knopf } from '../bausteine/Bedienung'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { MiniBrett } from '../brett/MiniBrett'
-import { KURSE } from '../eroeffnung/kurse'
+import { KURSE, LINIEN } from '../eroeffnung/kurse'
 import { KAPITEL, LEKTIONEN, type Lektion } from '../lektionen/daten'
 import { gehe } from '../navigation'
 import { useEinstellung } from '../speicher/einstellungen'
-
-const LINIEN = KURSE.reduce((n, k) => n + k.linien.length, 0)
 
 const zuegig = (fen: string) => (fen.split(' ')[1] === 'b' ? 'b' : 'w')
 

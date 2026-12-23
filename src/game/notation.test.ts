@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { findeUci, sanDeutsch, sanTeile, spieleUci, teileUci, uciVon, zugNummer } from './notation'
+import { findeUci, sanDeutsch, sanTeile, spieleUci, teileUci, uciVon, zugMitGrund, zugNummer } from './notation'
 
 describe('Deutsche Notation', () => {
   it('übersetzt Figurenbuchstaben', () => {
@@ -41,5 +41,20 @@ describe('UCI-Züge', () => {
   it('zählt Zugnummern auch bei Schwarz am Zug', () => {
     expect([0, 1, 2, 3].map((i) => zugNummer(i))).toEqual(['1.', '1…', '2.', '2…'])
     expect([0, 1, 2].map((i) => zugNummer(i, 12, 'b'))).toEqual(['12…', '13.', '13…'])
+  })
+})
+
+describe('Zug mit Erklärung', () => {
+  const zug = (fen: string, uci: string) => spieleUci(new Chess(fen), uci)!
+  it('nennt das Schlagen nur einmal', () => {
+    const z = zug('4k3/8/8/8/3n4/8/4Q3/4K3 b - - 0 1', 'd4e2')
+    expect(zugMitGrund(z, 'Schlägt die Dame auf e2 und gewinnt dabei Material.')).toEqual({ zug: 'Springer', grund: 'schlägt die Dame auf e2 und gewinnt dabei Material.' })
+    expect(zugMitGrund(z, 'Gewinnt die Dame auf e2.')).toEqual({ zug: 'Springer', grund: 'gewinnt die Dame auf e2.' })
+    expect(zugMitGrund(z, 'Gewinnt Raum.').zug).toBe('Springer schlägt auf e2.')
+    expect(zugMitGrund(z, 'Gabelt König und Dame.')).toEqual({ zug: 'Springer schlägt auf e2.', grund: 'Gabelt König und Dame.' })
+  })
+  it('lässt die Umwandlung und ruhige Züge stehen', () => {
+    expect(zugMitGrund(zug('1r2k3/P7/8/8/8/8/8/4K3 w - - 0 1', 'a7b8q'), 'Schlägt den Turm auf b8.').zug).toBe('Bauer schlägt auf b8, wird Dame.')
+    expect(zugMitGrund(zug('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'a1a5'), 'Schlägt nichts.').zug).toBe('Turm nach a5.')
   })
 })

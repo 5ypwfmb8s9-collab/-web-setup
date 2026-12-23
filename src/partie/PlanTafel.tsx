@@ -8,7 +8,7 @@ import { begriff, type Niveau } from '../coach/niveau'
 import { aussicht, type Kurs } from '../coach/strategie'
 import { gewinnVon } from '../engine/gewinn'
 import { ideeZu } from '../eroeffnung/ideen'
-import { zugInWorten } from '../game/notation'
+import { zugInWorten, zugMitGrund } from '../game/notation'
 import type { PlanText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
 import type { KiStand } from '../ki/useKiText'
@@ -56,6 +56,7 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
   const kiZug = beste ? ((schritt === 0 ? ki.text?.bester : undefined) ?? ki.text?.zuege[index]) : ki.text?.andere[gewaehlt]
   const weniger = gewinnVon(ideen[0].zeile) - gewinnVon(idee.zeile)
   const zumZug = schritt > 0 || !beste ? erklaerung : (warum?.wirkung ?? erklaerung)
+  const satz = zugMitGrund(aktiv.zug, kiZug ?? zumZug)
   const zusatz = schritt > 0 ? null
     : !beste ? (weniger < 2 ? 'Der Zug ist genauso gut wie die erste Idee.' : `Etwas schwächer als die erste Idee: ${Math.round(weniger)} Prozentpunkte weniger Gewinnchance.`)
       : (warum?.vergleich ?? hinweis)
@@ -105,8 +106,8 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
           </div>
         ) : null}
         <p className="min-h-[42px] text-[16px] leading-[22px]" aria-live="polite">
-          <b className="font-semibold">{schritt > 0 || !beste ? '' : 'Bester Zug: '}{zugInWorten(aktiv.zug)}. </b>
-          {kiZug ?? zumZug}
+          <b className="font-semibold">{schritt > 0 || !beste ? '' : 'Bester Zug: '}{satz.zug} </b>
+          {satz.grund}
           {schritt === 0 && beste && warum?.weiter && !kiZug && ` ${warum.weiter}`}
           {zusatz && !(schritt === 0 && beste && ki.text?.bester) && <span className="text-leise"> {zusatz}</span>}
         </p>

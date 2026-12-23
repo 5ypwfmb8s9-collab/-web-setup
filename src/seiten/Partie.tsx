@@ -223,6 +223,8 @@ function Partie({ z }: { z: PartieZustand }) {
 
   // ---------- Tipp ----------
   const tippStufe = tipp?.basis === anzahl && live && !v ? tipp.stufe : 0
+  /** Lernmodus: Unter der Besprechung geht es zur Frage der neuen Stellung. */
+  const zurFrage = Boolean(offeneFrage) && live && reiter === 'zug' && besprochen !== null && tippStufe === 0
   // Alle drei Stufen müssen vom selben Zug handeln. Deshalb entstehen sie auf einmal, sobald die Suche tief genug ist.
   if (tipp && tippStufe > 0 && !tipp.liste && amZug && z.analyse && (!z.rechnet || z.analyse.tiefe >= TIPP_TIEFE)) {
     setTipp({ ...tipp, liste: tipps(stellung, z.analyse, z.zuege.at(-1)) })
@@ -397,7 +399,7 @@ function Partie({ z }: { z: PartieZustand }) {
               ) : besprochen !== null ? (
                 <>
                   <CoachZug zuege={z.zuege} urteile={z.urteile} index={besprochen} ich={ich} niveau={niveau} rechnetNoch={partie.bewertetNoch} vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
-                  {offeneFrage && live && <Knopf art="haupt" className="mt-3 w-full" onClick={() => waehle('frage')}>Frage zur neuen Stellung</Knopf>}
+                  {zurFrage && <div className="mt-4 hidden knapp:block"><Knopf art="haupt" className="w-full" onClick={() => waehle('frage')}>Frage zur neuen Stellung</Knopf></div>}
                 </>
               ) : (
                 <div className="text-[16px] leading-[22px]">
@@ -407,6 +409,12 @@ function Partie({ z }: { z: PartieZustand }) {
                 </div>
               )}
             </div>
+            {/* Auf niedrigen Bildschirmen bliebe darüber kein Platz zum Lesen, dort steht er unter dem Text. */}
+            {zurFrage && (
+              <div className="shrink-0 border-t border-linie px-4 py-2.5 knapp:hidden">
+                <Knopf art="haupt" className="w-full" onClick={() => waehle('frage')}>Frage zur neuen Stellung</Knopf>
+              </div>
+            )}
           </section>
         )}
         leiste={stift.an ? <Stiftleiste stift={stift} /> : (
