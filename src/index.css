@@ -1,21 +1,45 @@
 @import "tailwindcss";
 
-/* Farben aus der Vorlage (Lichess-App): fast schwarzer Grund, graue Karten, ein oranger Akzent. */
+/*
+ * Farbe heißt Bewertung. Violett heißt: Dahin geht es (Plan, Tipp, Bedienung).
+ * Alles andere ist hell und dunkel wie die Figuren auf dem Brett.
+ */
 @theme {
-  --color-grund: #131313;
-  --color-karte: #2a2a2a;
-  --color-karte-hoch: #383838;
-  --color-linie: #3d3d3f;
-  --color-text: #e4e4e4;
-  --color-leise: #ababab;
-  --color-matt: #8f8f8f;
-  --color-orange: #dc8736;
-  --color-auf-orange: #1a1108;
-  --color-gut: #81b64c;
-  --color-schlecht: #f0705f;
-  --color-hell: #f0d9b6;
-  --color-dunkel: #b58863;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Tintenblau in vier Stufen */
+  --color-tief: #161c36;
+  --color-grund: #1c2442;
+  --color-karte: #28325a;
+  --color-karte-hoch: #35406d;
+  --color-linie: #3b4775;
+  /* Elfenbein. Auch die Farbe der Hauptknöpfe, mit Tinte beschriftet. */
+  --color-text: #f5f1e8;
+  --color-leise: #b3bad6;
+  --color-matt: #9aa4c8;
+  --color-tinte: #1c2442;
+  --color-weg: #c4b5ff;
+  --color-gut: #8fc65a;
+  --color-schlecht: #ff8a7a;
+  /* Felder des Bretts. Sie tauchen auch in Listen und auf der Startseite auf. */
+  --color-hell: #e6e9f1;
+  --color-dunkel: #7d8eb8;
+  --font-sans: "Familjen Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-titel: "Jost", "Familjen Grotesk", system-ui, sans-serif;
+}
+
+/* Beide Schriften liegen der App bei. Es wird nichts von fremden Servern geladen. */
+@font-face {
+  font-family: "Familjen Grotesk";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/jost/files/jost-latin-wght-normal.woff2") format("woff2");
 }
 
 /* Zweispaltig auf breiten Bildschirmen und auf dem quer gehaltenen Handy. */
@@ -53,7 +77,7 @@
     color: var(--color-text);
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
-    scrollbar-color: #4a4a4a transparent;
+    scrollbar-color: var(--color-karte-hoch) transparent;
   }
   body {
     min-height: 100dvh;
@@ -61,6 +85,7 @@
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3 {
+    font-family: var(--font-titel);
     text-wrap: balance;
   }
   p {
@@ -89,16 +114,18 @@
     visibility: hidden;
   }
   :focus-visible {
-    outline: 3px solid var(--color-orange);
+    outline: 3px solid var(--color-weg);
     outline-offset: 2px;
   }
 }
 
 /* ---------- Brett ---------- */
 .brett {
-  /* Hervorgehobene Felder: Tipp und Ziel des Plans. */
-  --brett-tipp: rgb(220 135 54 / 0.75);
-  --brett-ziel: rgb(70 130 200 / 0.5);
+  /* Hervorgehobene Felder: Tipp und Ziel des Plans sind violett, weil es dahin geht. */
+  --brett-tipp: rgb(158 128 255 / 0.8);
+  --brett-ziel: rgb(158 128 255 / 0.55);
+  /* Letzter Zug: erst neutral, dann in der Farbe seiner Bewertung. */
+  --letzter: var(--color-tinte);
   position: relative;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
@@ -135,11 +162,11 @@
 }
 .feld-hell {
   background-color: var(--color-hell);
-  --gegenfarbe: #946b48;
+  --koordinate: #4f5f92;
 }
 .feld-dunkel {
   background-color: var(--color-dunkel);
-  --gegenfarbe: #f0d9b6;
+  --koordinate: var(--color-tinte);
 }
 /* Eine gemeinsame Ebene für alle Hervorhebungen, damit sie sich nicht gegenseitig verdecken. */
 .feld::before {
@@ -148,13 +175,20 @@
   inset: 0;
 }
 .feld[data-letzter]::before {
-  background: rgb(155 199 0 / 0.48);
+  background: var(--letzter);
+  opacity: 0.32;
+  transition: background-color 260ms ease-out, opacity 260ms ease-out;
+}
+.brett[data-bewertet] .feld[data-letzter]::before {
+  opacity: 0.58;
 }
 .feld[data-auswahl]::before {
-  background: rgb(20 85 30 / 0.5);
+  background: rgb(158 128 255 / 0.62);
+  opacity: 1;
 }
 .feld[data-schach]::before {
-  background: radial-gradient(ellipse at center, #ff1a1a 0%, #e70000 25%, rgb(169 0 0 / 0) 89%);
+  background: radial-gradient(ellipse at center, #ff2d1a 0%, #e8200f 25%, rgb(190 20 10 / 0) 89%);
+  opacity: 1;
 }
 .feld[data-ziel]::after {
   content: "";
@@ -162,10 +196,10 @@
   inset: 0;
 }
 .feld[data-ziel="frei"]::after {
-  background: radial-gradient(circle, rgb(20 85 30 / 0.55) 0 17%, transparent 18%);
+  background: radial-gradient(circle, rgb(28 36 66 / 0.42) 0 17%, transparent 18%);
 }
 .feld[data-ziel="schlagen"]::after {
-  background: radial-gradient(circle, transparent 0 64%, rgb(20 85 30 / 0.55) 65%);
+  background: radial-gradient(circle, transparent 0 64%, rgb(28 36 66 / 0.42) 65%);
 }
 .feld-markierung {
   position: absolute;
@@ -177,7 +211,7 @@
   font-size: max(9px, 2.5cqw);
   font-weight: 700;
   line-height: 1;
-  color: var(--gegenfarbe);
+  color: var(--koordinate);
 }
 .koordinate-reihe {
   left: 0.35cqw;
@@ -186,6 +220,13 @@
 .koordinate-linie {
   right: 0.45cqw;
   bottom: 0.35cqw;
+}
+/* Die vier Mittelfelder: Wer sie beherrscht, hat mehr Platz. Daher hat die App ihren Namen. */
+.brett-zentrum {
+  position: absolute;
+  inset: 37.5%;
+  box-shadow: 0 0 0 max(1px, 0.32cqw) rgb(28 36 66 / 0.5);
+  pointer-events: none;
 }
 .figuren,
 .pfeile {
@@ -277,12 +318,12 @@
   width: 12.5%;
   height: 12.5%;
   border-radius: 50%;
-  background: #d6d6d6;
+  background: var(--color-text);
   box-shadow: 0 0 10px rgb(0 0 0 / 0.6);
 }
 .umwandlung-wahl:hover,
 .umwandlung-wahl:focus-visible {
-  background: var(--color-orange);
+  background: var(--color-weg);
 }
 .umwandlung-wahl img {
   width: 100%;
@@ -293,7 +334,6 @@
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
-  border-radius: 5px;
   background: conic-gradient(var(--color-dunkel) 25%, var(--color-hell) 0 50%, var(--color-dunkel) 0 75%, var(--color-hell) 0) 0 0 / 25% 25%;
 }
 .mini-brett > * {
@@ -301,19 +341,18 @@
   width: 12.5%;
   height: 12.5%;
 }
-.mini-hell {
-  background: #c6d05a;
-}
-.mini-dunkel {
-  background: #a8a731;
+.mini-letzter {
+  background: rgb(28 36 66 / 0.32);
 }
 
 /* ---------- Oberfläche ---------- */
-.glas {
-  background: rgb(52 52 52 / 0.72);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5);
-  backdrop-filter: blur(18px) saturate(1.5);
-  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.22), 0 8px 28px rgb(0 0 0 / 0.45);
+/* Listen sind Brettränder: Ihre Symbole stehen auf hellen und dunklen Feldern im Wechsel. */
+.randfeld {
+  background-color: var(--color-dunkel);
+  color: var(--color-tinte);
+}
+:nth-child(even) > .randfeld {
+  background-color: var(--color-hell);
 }
 .rollen {
   overflow-y: auto;

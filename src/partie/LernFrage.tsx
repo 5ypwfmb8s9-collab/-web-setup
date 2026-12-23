@@ -22,7 +22,7 @@ export function Antworten({ optionen, richtig, antwort, onAntwort }: { optionen:
               onAntwort(i)
               spiele(i === richtig ? 'richtig' : 'falsch')
             }}
-            className={`flex min-h-12 items-center gap-2 rounded-[11px] ${lang ? 'justify-start px-3.5 text-left text-[15.5px] leading-5' : 'justify-center text-[16px]'} font-medium ${stimmt ? 'bg-gut text-[#12200a]' : falsch ? 'bg-schlecht text-[#2a0c08]' : 'bg-karte enabled:hover:bg-karte-hoch disabled:opacity-60'}`}
+            className={`flex min-h-12 items-center gap-2 rounded-[10px] ${lang ? 'justify-start px-3.5 text-left text-[15.5px] leading-5' : 'justify-center text-[16px]'} font-medium ${stimmt ? 'bg-gut text-tinte' : falsch ? 'bg-schlecht text-tinte' : 'bg-karte enabled:hover:bg-karte-hoch disabled:opacity-60'}`}
           >
             {stimmt && <Check aria-hidden="true" className="size-5 shrink-0" strokeWidth={2.6} />}
             {falsch && <X aria-hidden="true" className="size-5 shrink-0" strokeWidth={2.6} />}
@@ -44,12 +44,12 @@ export function LernFrage({ frage, onFertig }: { frage: Lernfrage; onFertig: () 
       <h2 className="text-[17px] leading-6 font-semibold">{frage.frage}</h2>
       <Antworten optionen={frage.optionen} richtig={frage.richtig} antwort={antwort} onAntwort={setAntwort} />
       {antwort === null && tipp > 0 && (
-        <ul className="flex flex-col gap-1 text-[15px] leading-[21px] text-[#d0d0d0]">
-          {frage.tipps.slice(0, tipp).map((t, i) => <li key={i}><b className="font-semibold text-orange">Tipp {i + 1}: </b>{t}</li>)}
+        <ul className="flex flex-col gap-1 text-[16px] leading-[22px] text-text">
+          {frage.tipps.slice(0, tipp).map((t, i) => <li key={i}><b className="font-semibold text-weg">Tipp {i + 1}: </b>{t}</li>)}
         </ul>
       )}
       {antwort !== null && (
-        <p role="status" className="text-[15px] leading-[21px]"><b className="font-semibold">{antwort === frage.richtig ? 'Richtig. ' : 'Nicht ganz. '}</b>{irrtum && `${irrtum} `}{frage.erklaerung}</p>
+        <p role="status" className="text-[16px] leading-[22px]"><b className="font-semibold">{antwort === frage.richtig ? 'Richtig. ' : 'Nicht ganz. '}</b>{irrtum && `${irrtum} `}{frage.erklaerung}</p>
       )}
       <div className="flex gap-2">
         {antwort === null && tipp < 3 && <Knopf className="flex-1" onClick={() => setTipp((n) => n + 1)}>{tipp === 0 ? 'Tipp' : 'Nächster Tipp'}</Knopf>}

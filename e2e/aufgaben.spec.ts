@@ -3,22 +3,22 @@ import { anDerReihe, aufgabeAufDemBrett, brett, expect, feld, fen, knopf, loese,
 
 const wertung = async (page: Page) => Number((await page.getByText(/^Deine Wertung: \d+$/).innerText()).replace(/\D/g, ''))
 
-test('Liste wie in der Vorlage: Jedes Thema zeigt seine Stellung, Antippen öffnet genau diese', async ({ page }) => {
+test('Die Liste zeigt alle Themen, und Antippen öffnet eine Aufgabe zu genau diesem Thema', async ({ page }) => {
   await oeffne(page, '/aufgaben')
-  await expect(page.getByRole('heading', { name: 'Schachtaktik-Trainer' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Aufgabe des Tages/ })).toContainText('mal gespielt')
+  await expect(page.getByRole('radio', { name: 'Taktik' })).toBeChecked()
+  await expect(page.getByRole('link', { name: /Aufgabe des Tages/ })).toContainText(/(Weiß|Schwarz) am Zug/)
   const gabel = page.getByRole('link', { name: /^Gabel/ })
-  await expect(gabel).toContainText(/(Weiß|Schwarz) am Zug/)
-  const amZug = (await gabel.innerText()).includes('Schwarz am Zug') ? 'b' : 'w'
-  // Kein Thema zeigt dieselbe Aufgabe wie ein anderes.
+  // Jedes Thema steht nur einmal in der Liste.
   const ziele = await page.locator('a[href*="/aufgaben/t/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!.split('/').at(-1)))
   expect(ziele.length).toBeGreaterThan(8)
   expect(new Set(ziele).size).toBe(ziele.length)
 
   await gabel.click()
   await expect(page.getByRole('navigation', { name: 'Hauptmenü' })).toHaveCount(0)
-  await expect(page.getByRole('grid', { name: amZug === 'b' ? 'Schachbrett, Schwarz unten' : 'Schachbrett, Weiß unten' })).toBeVisible()
   const r = await aufgabeAufDemBrett(page)
+  // Die Seite am Zug sitzt unten. Den ersten Zug der Aufgabe macht der Gegner.
+  const ich = r.fen.split(' ')[1] === 'w' ? 'Schwarz' : 'Weiß'
+  await expect(page.getByRole('grid', { name: `Schachbrett, ${ich} unten` })).toBeVisible()
   expect(r.themen).toContain('fork')
   expect(page.url()).toContain(r.id)
 })

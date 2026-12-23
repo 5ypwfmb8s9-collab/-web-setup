@@ -12,46 +12,50 @@ const TABS: { tab: Tab; pfad: string; text: string; icon: LucideIcon }[] = [
   { tab: 'mehr', pfad: '/mehr', text: 'Mehr', icon: Menu },
 ]
 
-/** Schwebende Leiste unten auf dem Handy, Spalte links auf breiten Bildschirmen. */
+/** Bündige Leiste unten auf dem Handy, Spalte links auf breiten Bildschirmen. Der aktive Bereich steht auf einem hellen Feld. */
 export function TabLeiste() {
   const ort = useOrt()
   const aktiv = tabVon(ort)
   return (
     <nav
       aria-label="Hauptmenü"
-      className="glas fixed inset-x-[21px] bottom-[max(14px,calc(var(--unten)-6px))] z-30 mx-auto flex h-[61px] max-w-[460px] rounded-full p-[4px] breit:inset-y-0 breit:right-auto breit:left-0 breit:mx-0 breit:h-dvh breit:w-[212px] breit:flex-col breit:gap-1 breit:rounded-none breit:border-r breit:border-linie breit:bg-[#1b1b1b] breit:p-3 breit:pt-6 breit:shadow-none"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-linie bg-grund pb-[max(4px,calc(var(--unten)-8px))] breit:inset-y-0 breit:right-auto breit:w-[212px] breit:border-t-0 breit:border-r breit:pb-0 breit:pl-[var(--links)]"
     >
-      <span className="hidden items-center gap-3 px-3 pb-5 text-[19px] font-semibold breit:flex">
-        <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-8 rounded-[7px]" />
-        Zentrum
-      </span>
-      {TABS.map(({ tab, pfad, text, icon: Icon }) => (
-        <a
-          key={tab}
-          href={`#${pfad}`}
-          aria-current={aktiv === tab ? 'page' : undefined}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey) return
-            e.preventDefault()
-            if (ort.pfad === pfad) window.scrollTo({ top: 0, behavior: 'smooth' })
-            else gehe(pfad)
-          }}
-          className={`flex flex-1 flex-col items-center justify-center gap-[3px] rounded-full text-[10.5px] transition-colors breit:min-h-12 breit:flex-none breit:flex-row breit:justify-start breit:gap-3.5 breit:rounded-[11px] breit:px-3 breit:text-[16px] ${aktiv === tab ? 'bg-black/45 font-medium text-white breit:bg-karte' : 'text-[#e8e8e8] breit:text-leise breit:hover:bg-karte/60 breit:hover:text-text'}`}
-        >
-          <Icon aria-hidden="true" strokeWidth={1.8} className="size-[23px]" fill={aktiv === tab && tab !== 'mehr' && tab !== 'fortschritt' && tab !== 'lernen' ? 'currentColor' : 'none'} />
-          {text}
-        </a>
-      ))}
+      <div className="mx-auto flex max-w-[520px] breit:mx-0 breit:h-full breit:flex-col breit:p-3 breit:pt-7">
+        <span className="hidden items-center gap-3 px-2 pb-7 font-titel text-[24px] font-semibold breit:flex">
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-9 rounded-[9px]" />
+          Zentrum
+        </span>
+        {TABS.map(({ tab, pfad, text, icon: Icon }) => (
+          <a
+            key={tab}
+            href={`#${pfad}`}
+            aria-current={aktiv === tab ? 'page' : undefined}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey) return
+              e.preventDefault()
+              if (ort.pfad === pfad) window.scrollTo({ top: 0, behavior: 'smooth' })
+              else gehe(pfad)
+            }}
+            className={`group flex min-w-0 flex-1 flex-col items-center gap-[3px] pt-[7px] pb-1 text-[12px] leading-4 breit:min-h-[52px] breit:flex-none breit:flex-row breit:gap-3 breit:rounded-[10px] breit:p-2 breit:text-[17px] ${aktiv === tab ? 'font-medium text-text' : 'text-leise hover:text-text'}`}
+          >
+            <span className={`flex h-[30px] w-[34px] items-center justify-center rounded-[7px] transition-colors breit:size-9 ${aktiv === tab ? 'bg-text text-tinte' : 'group-hover:bg-karte'}`}>
+              <Icon aria-hidden="true" strokeWidth={1.9} className="size-[22px]" />
+            </span>
+            {text}
+          </a>
+        ))}
+      </div>
     </nav>
   )
 }
 
-/** Seite mit Tab-Leiste: große Überschrift, Inhalt rollt mit der Seite. */
-export function TabSeite({ titel, children, neben }: { titel: string; children: ReactNode; neben?: ReactNode }) {
+/** Seite mit Tab-Leiste: große Überschrift, Inhalt rollt mit der Seite. `weit` nutzt breite Bildschirme für zwei Spalten. */
+export function TabSeite({ titel, children, neben, weit }: { titel: string; children: ReactNode; neben?: ReactNode; weit?: boolean }) {
   return (
-    <main className="mx-auto w-full max-w-[660px] px-4 pt-[calc(var(--oben)+14px)] pb-[calc(var(--unten)+104px)] breit:pt-9 breit:pb-14">
-      <div className="mb-4 flex min-h-9 items-center justify-between gap-3">
-        <h1 className="text-[29px] leading-9 font-bold tracking-[-0.01em]">{titel}</h1>
+    <main className={`mx-auto w-full px-4 ${weit ? 'max-w-[660px] breit:max-w-[1120px] breit:px-8' : 'max-w-[660px]'} pt-[calc(var(--oben)+16px)] pb-[calc(var(--unten)+88px)] breit:pt-10 breit:pb-14`}>
+      <div className="mb-4 flex min-h-10 items-baseline justify-between gap-3">
+        <h1 className="text-[33px] leading-10 font-semibold tracking-[-0.01em]">{titel}</h1>
         {neben}
       </div>
       {children}
@@ -67,8 +71,8 @@ export function Kopf({ titel, unter, ziel, neben, onZurueck }: { titel: ReactNod
         <ChevronLeft aria-hidden="true" className="size-7" strokeWidth={2.1} />
       </button>
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-[17px] leading-[21px] font-semibold">{titel}</h1>
-        {unter && <div className="truncate text-[13px] leading-[17px] text-leise">{unter}</div>}
+        <h1 className="truncate text-[19px] leading-[23px] font-semibold">{titel}</h1>
+        {unter && <div className="truncate text-[14px] leading-[18px] text-leise">{unter}</div>}
       </div>
       {neben}
     </header>
@@ -84,7 +88,7 @@ export function Unterseite({ titel, ziel, children, neben }: { titel: string; zi
           <Kopf titel={titel} ziel={ziel} neben={neben} />
         </div>
       </div>
-      <main className="mx-auto w-full max-w-[660px] px-4 pt-2 pb-[calc(var(--unten)+104px)] breit:pb-14">{children}</main>
+      <main className="mx-auto w-full max-w-[660px] px-4 pt-2 pb-[calc(var(--unten)+88px)] breit:pb-14">{children}</main>
     </div>
   )
 }
@@ -109,7 +113,7 @@ export function BrettSeite({ kopf, brett, unter, seite, leiste }: {
           {brett}
           {unter}
         </div>
-        <div className="flex min-h-0 flex-1 flex-col breit:overflow-hidden breit:rounded-[16px] breit:bg-[#1c1c1c]">
+        <div className="flex min-h-0 flex-1 flex-col breit:overflow-hidden breit:bg-karte/45">
           {seite}
           {leiste}
         </div>
@@ -121,8 +125,8 @@ export function BrettSeite({ kopf, brett, unter, seite, leiste }: {
 /** Knopf der Werkzeugleiste unter dem Brett. */
 export function Werkzeug({ icon: Icon, text, onClick, disabled, aktiv }: { icon: LucideIcon; text: string; onClick: () => void; disabled?: boolean; aktiv?: boolean }) {
   return (
-    <button type="button" onClick={() => { vibriere('tick'); onClick() }} disabled={disabled} aria-pressed={aktiv} className={`flex h-[52px] flex-col items-center justify-center gap-[3px] text-[11.5px] transition-colors hover:bg-karte active:bg-karte-hoch disabled:opacity-35 knapp:h-[42px] knapp:flex-row knapp:gap-1.5 ${aktiv ? 'text-orange' : 'text-[#d8d8d8]'}`}>
-      <Icon aria-hidden="true" className="size-[22px] knapp:size-[18px]" strokeWidth={1.9} />
+    <button type="button" onClick={() => { vibriere('tick'); onClick() }} disabled={disabled} aria-pressed={aktiv} className={`flex h-[52px] flex-col items-center justify-center gap-[3px] text-[12.5px] leading-4 whitespace-nowrap transition-colors hover:bg-karte active:bg-karte-hoch disabled:opacity-35 knapp:h-[46px] knapp:gap-0.5 ${aktiv ? 'text-weg' : 'text-text'}`}>
+      <Icon aria-hidden="true" className="size-[22px] knapp:size-5" strokeWidth={1.9} />
       {text}
       {!disabled && <Tipphaptik />}
     </button>
@@ -131,7 +135,7 @@ export function Werkzeug({ icon: Icon, text, onClick, disabled, aktiv }: { icon:
 
 export function Werkzeugleiste({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div role="toolbar" aria-label={name} className="grid shrink-0 auto-cols-fr grid-flow-col border-t-[0.5px] border-linie bg-[#1c1c1c] pb-[calc(var(--unten)*0.75)]">
+    <div role="toolbar" aria-label={name} className="grid shrink-0 auto-cols-fr grid-flow-col border-t border-linie bg-grund pb-[calc(var(--unten)*0.75)]">
       {children}
     </div>
   )

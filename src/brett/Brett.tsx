@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Chess, type Color, type Square } from 'chess.js'
-import type { SymbolArt } from '../coach/symbole'
+import { ZUG_SYMBOLE, type SymbolArt } from '../coach/symbole'
 import { NAME } from '../coach/sprache'
 import { zielfelder, zugPruefen, type Umwandlung } from '../game/rules'
 import { legeTastbrett, useHaptik, vibriere, type Tastbrett } from '../haptik/haptik'
@@ -43,7 +43,8 @@ interface Props {
   onAntippen?: () => void
 }
 
-const PFEILFARBE = { gruen: '#1d8a3a', blau: '#2d6cc0', rot: '#b8281d', weg: '#1d8a3a' }
+/** Grün ist der beste Zug, violett führt der Plan weiter, rot droht. Alle anderen Ideen bleiben neutral. */
+const PFEILFARBE = { gruen: '#2a8a3a', blau: '#1c2442', rot: '#d3382a', weg: '#7a52e8' }
 const WAHL: { art: Umwandlung; name: string }[] = [
   { art: 'q', name: 'Dame' }, { art: 'n', name: 'Springer' }, { art: 'r', name: 'Turm' }, { art: 'b', name: 'Läufer' },
 ]
@@ -345,6 +346,8 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   const neuerStrich = entwurf?.fen === fen ? entwurf.strich : null
   const striche = neuerStrich ? [...stift.striche.filter((s) => s.von !== neuerStrich.von || s.nach !== neuerStrich.nach), neuerStrich] : stift.striche
   const gezeichnet = new Map(striche.filter((s) => s.von === s.nach).map((s) => [s.von, s.farbe]))
+  // Wie bei chess.com trägt der letzte Zug die Farbe seiner Bewertung.
+  const bewertet = letzter && symbole?.find((s) => s.feld === letzter.to)
 
   return (
     <div
@@ -355,7 +358,8 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       data-fen={fen}
       data-aktiv={kannZiehen || undefined}
       data-stift={stift.an || undefined}
-      style={stift.an ? { '--stift': ZEICHENFARBEN[stift.farbe].knopf } as CSSProperties : undefined}
+      data-bewertet={bewertet ? '' : undefined}
+      style={{ '--stift': ZEICHENFARBEN[stift.farbe].knopf, ...(bewertet && { '--letzter': ZUG_SYMBOLE[bewertet.art].farbe }) } as CSSProperties}
       onPointerDown={druecken}
       onPointerMove={bewegen}
       onPointerUp={loslassen}
@@ -394,6 +398,8 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
         </div>
       ))}
 
+      {optionen.zentrum && <div aria-hidden="true" className="brett-zentrum" />}
+
       {/* Neue Drehung, neue Ebene: Beim Umdrehen sollen nicht alle Figuren quer übers Brett fliegen. */}
       <div key={unten} aria-hidden="true" className="figuren">
         {bild.geschlagen.map((f) => (
@@ -424,7 +430,9 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
               data-farbe={p.farbe ?? 'gruen'}
               d={pfeilPfad(punktVon(p.von, unten), punktVon(p.nach, unten))}
               fill={PFEILFARBE[p.farbe ?? 'gruen']}
-              opacity={p.farbe === 'weg' ? 0.38 : 0.82}
+              stroke="#f5f1e8"
+              strokeWidth={p.farbe === 'weg' ? 0 : 0.045}
+              opacity={p.farbe === 'weg' ? 0.5 : p.farbe === 'blau' ? 0.72 : 0.88}
             />
           ))}
         </svg>

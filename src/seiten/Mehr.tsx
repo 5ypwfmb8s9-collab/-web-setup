@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CircleQuestionMark, Cpu, Info, MessageSquareText, Smartphone, Sparkles, Volume2 } from 'lucide-react'
 import { Auswahl, Blatt, Schalter } from '../bausteine/Bedienung'
-import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
+import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { GRUENDLICH_TEXT } from '../engine/stufen'
 import { SPRACHEN } from '../coach/niveau'
@@ -38,15 +38,15 @@ export function Mehr() {
   return (
     <TabSeite titel="Mehr">
       <Ueberschrift>Coach</Ueberschrift>
-      <Karte>
+      <Liste>
         <Zeile icon={Sparkles} titel="Erklärungen von Claude" text={ki.schluessel ? (ki.automatisch ? 'Schreibt nach jedem Zug' : 'Schreibt auf Knopfdruck') : 'Noch nicht eingerichtet'} wert={ki.schluessel ? modellZu(ki.modell).name : undefined} zu="/mehr/ki" />
         <Zeile icon={Cpu} titel="Stockfish" text={engine.netz === 'voll' ? 'Rechnet mit dem großen Netz' : 'Rechnet mit dem kleinen Netz'} wert={GRUENDLICH_TEXT[engine.gruendlichkeit]} zu="/mehr/stockfish" />
         <Zeile icon={MessageSquareText} titel="Sprache des Coachs" text={SPRACHEN[coach.sprache].text} wert={SPRACHEN[coach.sprache].titel} onClick={() => setBlatt('sprache')} />
         <Zeile icon={CircleQuestionMark} titel="Was bedeuten die Zeichen?" text="Vom brillanten Zug bis zum Patzer" onClick={() => setBlatt('zeichen')} />
-      </Karte>
+      </Liste>
 
       <Ueberschrift>{spuerbar ? 'Ton und Vibration' : 'Ton'}</Ueberschrift>
-      <Karte>
+      <Liste>
         {spuerbar && (
           <Schalter
             an={haptik.an}
@@ -82,37 +82,38 @@ export function Mehr() {
           />
         )}
         {ton.an && (
-          <div className="border-t-[0.5px] border-linie px-4 py-3">
-            <h3 className="flex items-center gap-2 text-[13.5px] text-leise"><Volume2 aria-hidden="true" className="size-[17px]" />Zum Anhören antippen</h3>
+          <div className="border-t border-linie px-4 py-3">
+            <h3 className="flex items-center gap-2 font-sans text-[14.5px] text-leise"><Volume2 aria-hidden="true" className="size-[17px]" />Zum Anhören antippen</h3>
             <div className="mt-2 flex flex-wrap gap-2">
               {HOERPROBEN.map(({ klang, text }) => (
-                <button key={klang} type="button" onClick={() => spiele(klang)} className="min-h-10 rounded-full bg-karte-hoch px-3.5 text-[14.5px] hover:bg-[#464646] active:bg-[#505050]">{text}</button>
+                <button key={klang} type="button" onClick={() => spiele(klang)} className="min-h-11 rounded-[8px] bg-karte px-3.5 text-[15.5px] hover:bg-karte-hoch active:brightness-90">{text}</button>
               ))}
             </div>
           </div>
         )}
-      </Karte>
+      </Liste>
 
       <Ueberschrift>Brett</Ueberschrift>
-      <Karte>
+      <Liste>
         <Schalter an={brett.zielfelder} onChange={(zielfelder) => aendere('brett', { zielfelder })} titel="Mögliche Züge zeigen" text="Punkte auf allen Feldern, die eine angetippte Figur erreicht" />
         <Schalter an={brett.koordinaten} onChange={(koordinaten) => aendere('brett', { koordinaten })} titel="Koordinaten" text="Buchstaben und Zahlen am Brettrand" />
-      </Karte>
+        <Schalter an={brett.zentrum} onChange={(zentrum) => aendere('brett', { zentrum })} titel="Zentrum hervorheben" text="Feiner Rahmen um e4, d4, e5 und d5, die wichtigsten Felder" />
+      </Liste>
 
       <Ueberschrift>App</Ueberschrift>
-      <Karte>
+      <Liste>
         {!laeuftAlsApp() && <Zeile icon={Smartphone} titel="Als App installieren" text="Eigenes Symbol, ganzer Bildschirm, läuft ohne Internet" zu="/mehr/installieren" />}
         <Zeile icon={Info} titel="Über Zentrum" text="Quellen, Lizenzen und Datenschutz" zu="/mehr/ueber" />
-      </Karte>
+      </Liste>
       <Blatt titel="Sprache des Coachs" offen={blatt === 'sprache'} onZu={() => setBlatt(null)}>
-        <Karte>
+        <Liste>
           <Auswahl
             name="Sprache des Coachs"
             wert={coach.sprache}
             onChange={(sprache) => aendere('coach', { sprache })}
             wahl={Object.entries(SPRACHEN).map(([wert, s]) => ({ wert: wert as typeof coach.sprache, ...s }))}
           />
-        </Karte>
+        </Liste>
       </Blatt>
       <Zeichenerklaerung offen={blatt === 'zeichen'} onZu={() => setBlatt(null)} />
     </TabSeite>

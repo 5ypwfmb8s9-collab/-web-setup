@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react'
 import { Auswahl, Knopf, Segmente } from '../bausteine/Bedienung'
-import { Karte, Ueberschrift } from '../bausteine/Liste'
+import { Liste, Ueberschrift } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
 import { brichAb, entferneNetz, ladeNetz, useNetz, waehleNetz } from '../engine/netzLader'
 import type { Netz } from '../engine/netz'
@@ -23,7 +23,7 @@ export function MehrStockfish() {
       <p className="text-[15.5px] leading-[22px]">Alle Vorschläge und Bewertungen des Coachs berechnet Stockfish in voller Stärke, egal gegen welche Stufe du spielst.</p>
 
       <Ueberschrift>Netz</Ueberschrift>
-      <Karte>
+      <Liste>
         <Auswahl<Netz>
           name="Netz"
           wert={engine.netz}
@@ -36,12 +36,12 @@ export function MehrStockfish() {
             { wert: 'voll', titel: 'Großes Netz', text: netz.da ? 'Liegt auf deinem Gerät. Beurteilt schwierige Stellungen genauer.' : 'Beurteilt schwierige Stellungen genauer. Wird einmal geladen, am besten im WLAN.', rechts: '95 MB' },
           ]}
         />
-      </Karte>
+      </Liste>
       {laedt ? (
         <div className="mt-3 flex items-center gap-3">
           <div className="flex-1">
-            <div role="progressbar" aria-label="Großes Netz wird geladen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((netz.anteil ?? 0) * 100)} className="h-1.5 overflow-hidden rounded-full bg-[#46331f]">
-              <div className="h-full rounded-full bg-orange transition-[width] duration-200" style={{ width: `${(netz.anteil ?? 0) * 100}%` }} />
+            <div role="progressbar" aria-label="Großes Netz wird geladen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((netz.anteil ?? 0) * 100)} className="h-1.5 overflow-hidden rounded-full bg-karte-hoch">
+              <div className="h-full rounded-full bg-weg transition-[width] duration-200" style={{ width: `${(netz.anteil ?? 0) * 100}%` }} />
             </div>
             <p className="mt-1.5 text-[13.5px] leading-[18px] text-leise tabular-nums">{Math.round((netz.anteil ?? 0) * 95)} von 95 MB geladen. Du kannst inzwischen weiterspielen.</p>
           </div>

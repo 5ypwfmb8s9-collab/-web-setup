@@ -47,8 +47,8 @@ export function AufgabenUebersicht() {
   return (
     <Unterseite titel="Aufgabenübersicht" ziel="/aufgaben">
       <Karte className="px-4 pt-3.5 pb-3.5">
-        <p className="text-[15px] text-leise">Deine Wertung</p>
-        <p className="text-[50px] leading-[56px] font-bold">{punkt === null ? wertung : verlauf[punkt]}</p>
+        <p className="text-[16px] text-leise">Deine Wertung</p>
+        <p className="font-titel text-[56px] leading-[60px] font-semibold tabular-nums">{punkt === null ? wertung : verlauf[punkt]}</p>
         <p className="min-h-5 text-[15px] leading-5 text-leise">
           {punkt !== null ? zumPunkt(punkt) : unterschied !== 0 ? `${unterschied > 0 ? '+' : '−'}${Math.abs(unterschied)} in den letzten ${verlauf.length} Aufgaben` : ''}
         </p>
@@ -67,15 +67,15 @@ export function AufgabenUebersicht() {
         )}
       </Karte>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2">
+      <dl className="mt-5 flex justify-between gap-4 pr-4">
         {[
           ['Gelöst', String(richtig)],
           ['Trefferquote', `${Math.round((richtig / versuche.length) * 100)} %`],
           ['Sturmrekord', String(rekord)],
         ].map(([name, wert]) => (
-          <div key={name} className="flex flex-col-reverse rounded-[13px] bg-karte px-3 py-2.5">
-            <dt className="text-[13px] text-leise">{name}</dt>
-            <dd className="text-[24px] leading-8 font-semibold">{wert}</dd>
+          <div key={name} className="flex flex-col-reverse">
+            <dt className="text-[15px] text-leise">{name}</dt>
+            <dd className="font-titel text-[30px] leading-9 font-semibold tabular-nums">{wert}</dd>
           </div>
         ))}
       </dl>
@@ -83,7 +83,7 @@ export function AufgabenUebersicht() {
       {schwaechen.length > 0 && <><Ueberschrift>Das solltest du üben</Ueberschrift><ThemenBalken stand={schwaechen} /></>}
       {staerken.length > 0 && <><Ueberschrift>Das kannst du schon gut</Ueberschrift><ThemenBalken stand={staerken} /></>}
       {rest.length > 0 && <><Ueberschrift>{gezeigt.size > 0 ? 'Weitere Themen' : 'Deine Themen'}</Ueberschrift><ThemenBalken stand={[...rest].sort((a, b) => b.gesamt - a.gesamt)} /></>}
-      <p className="mt-3 text-[13.5px] leading-[18px] text-matt">Ein Thema gilt als Stärke oder Schwäche, sobald du {MINDEST_VERSUCHE} Aufgaben dazu versucht hast. Aufgaben mit Tipp und Wiederholungen zählen nicht mit.</p>
+      <p className="mt-4 text-[14.5px] leading-[19px] text-leise">Ein Thema gilt als Stärke oder Schwäche, sobald du {MINDEST_VERSUCHE} Aufgaben dazu versucht hast. Aufgaben mit Tipp und Wiederholungen zählen nicht mit.</p>
     </Unterseite>
   )
 }

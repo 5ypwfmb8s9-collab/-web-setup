@@ -7,8 +7,8 @@ const KNOPF = 'flex size-11 shrink-0 items-center justify-center rounded-full tr
 /** Steht an der Stelle der Werkzeugleiste, solange mit dem Stift gezeichnet wird. */
 export function Stiftleiste({ stift }: { stift: Stift }) {
   return (
-    <div role="toolbar" aria-label="Zeichnen" className="shrink-0 border-t-[0.5px] border-linie bg-[#1c1c1c] px-2 pt-2 pb-[max(6px,calc(var(--unten)*0.75))]">
-      <p className="px-2 text-[13.5px] leading-[17px] text-leise">
+    <div role="toolbar" aria-label="Zeichnen" className="shrink-0 border-t border-linie bg-grund px-2 pt-2 pb-[max(6px,calc(var(--unten)*0.75))]">
+      <p className="px-2 text-[14px] leading-[18px] text-leise">
         Wische für einen Pfeil, tippe für ein Feld.
         <span className="hidden mausgeraet:inline"> Mit der Maus geht es auch ohne Stift: rechte Taste, dazu Umschalt, Alt oder Strg für andere Farben.</span>
       </p>
@@ -16,7 +16,7 @@ export function Stiftleiste({ stift }: { stift: Stift }) {
         <div role="radiogroup" aria-label="Farbe" className="flex">
           {(Object.keys(ZEICHENFARBEN) as Zeichenfarbe[]).map((farbe) => (
             <button key={farbe} type="button" role="radio" aria-checked={stift.farbe === farbe} aria-label={ZEICHENFARBEN[farbe].name} onClick={() => stift.setzeFarbe(farbe)} className="flex h-11 w-10 items-center justify-center">
-              <span className={`size-[26px] rounded-full transition-shadow ${stift.farbe === farbe ? 'shadow-[0_0_0_2px_#1c1c1c,0_0_0_4.5px_#fff]' : ''}`} style={{ backgroundColor: ZEICHENFARBEN[farbe].knopf }} />
+              <span className={`size-[26px] rounded-full transition-shadow ${stift.farbe === farbe ? 'shadow-[0_0_0_2px_var(--color-grund),0_0_0_4.5px_var(--color-text)]' : ''}`} style={{ backgroundColor: ZEICHENFARBEN[farbe].knopf }} />
             </button>
           ))}
         </div>

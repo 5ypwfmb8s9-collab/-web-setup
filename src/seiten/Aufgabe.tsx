@@ -3,7 +3,7 @@ import { ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, Lightbulb, Pencil
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { LinienRaster } from '../bausteine/LinienRaster'
-import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
+import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
 import { figurBild } from '../brett/figuren'
@@ -205,7 +205,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   const titel = quelle.art === 'tag' ? 'Aufgabe des Tages' : quelle.art === 'fehler' ? 'Fehler wiederholen' : quelle.art === 'verlauf' ? 'Aufgabe wiederholen' : (
     <button type="button" onClick={() => setThemenOffen(true)} aria-haspopup="dialog" className="-mx-1.5 flex max-w-full items-center gap-1 rounded-[8px] px-1.5 hover:bg-karte">
       <span className="truncate">{THEMEN[quelle.thema].name}</span>
-      <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-orange" strokeWidth={2.4} />
+      <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-weg" strokeWidth={2.4} />
       <span className="sr-only">Thema wechseln</span>
     </button>
   )
@@ -251,7 +251,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
                 {loesung.length > 0 && (
                   <>
                     {loesung.length > 1 && <LinienRaster folge={loesung} ich={farbe} spalten={Math.ceil(loesung.length / 2)} schritt={v?.schritt ?? loesung.length} onSchritt={(n) => vorschau.zeige(loesung, n)} />}
-                    <p className="text-[15px] leading-[21px] text-[#d0d0d0]" aria-live="polite">
+                    <p className="text-[16px] leading-[22px] text-text" aria-live="polite">
                       <b className="font-semibold text-text">{zugInWorten(loesung[gezeigterZug].zug)}. </b>
                       {ki.text?.zuege[gezeigterZug] ?? erklaereFolgezug(loesung, gezeigterZug, stand.zuege[0])}
                     </p>
@@ -268,16 +268,16 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
                   auftrag={quelle.art === 'thema' && quelle.thema.startsWith('mateIn') ? mattText(restZuege(r, stand)) : null}
                 />
                 {stand.letzterFehler && (
-                  <div className="mt-2.5 flex flex-col gap-1 text-[15px] leading-[21px]" aria-live="polite">
+                  <div className="mt-2.5 flex flex-col gap-1 text-[16px] leading-[22px]" aria-live="polite">
                     {gruende?.nach === stand.letzterFehler.after
                       ? gruende.texte.map((t) => <p key={t}>{t}</p>)
                       : <p className="flex items-center gap-2 text-leise">Stockfish prüft, warum<Denkpunkte /></p>}
                   </div>
                 )}
-                {meldung && <p role="alert" className="mt-2.5 text-[15px] leading-[21px] text-schlecht">{meldung}</p>}
+                {meldung && <p role="alert" className="mt-2.5 text-[16px] leading-[22px] text-schlecht">{meldung}</p>}
                 {tipp && (
-                  <p role="status" className="mt-3 rounded-[11px] bg-karte px-3 py-2.5 text-[15px] leading-[21px]">
-                    <b className="font-semibold text-orange">Tipp {stand.tippJetzt} von 3: </b>{tipp.text}
+                  <p role="status" className="mt-3 rounded-[10px] bg-karte px-3 py-2.5 text-[16px] leading-[22px]">
+                    <b className="font-semibold text-weg">Tipp {stand.tippJetzt} von 3: </b>{tipp.text}
                   </p>
                 )}
               </>
@@ -285,7 +285,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
           </section>
         )}
         leiste={stift.an ? <Stiftleiste stift={stift} /> : fertig ? (
-          <div className="flex shrink-0 gap-2 border-t-[0.5px] border-linie bg-[#1c1c1c] px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
+          <div className="flex shrink-0 gap-2 border-t border-linie bg-grund px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
             <Knopf aria-label="Noch einmal lösen" onClick={onNochmal}><RotateCcw aria-hidden="true" className="size-5" />Nochmal</Knopf>
             <Knopf art="haupt" className="flex-1" onClick={naechste}>{quelle.art === 'tag' ? 'Weiter üben' : quelle.art === 'verlauf' ? 'Zum Verlauf' : 'Nächste Aufgabe'}</Knopf>
           </div>
@@ -309,7 +309,7 @@ function mattText(n: number): string {
 
 function Lage({ phase, fehler, weiter: teilweise, farbe, auftrag }: { phase: Phase; fehler: boolean; weiter: boolean; farbe: 'w' | 'b'; auftrag: string | null }) {
   const seite = farbe === 'w' ? 'Weiß' : 'Schwarz'
-  let bild: ReactNode = <img src={figurBild(farbe, 'k')} alt="" className={`size-12 shrink-0 ${farbe === 'b' ? '[filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_0_1px_#ddd)]' : ''}`} />
+  let bild: ReactNode = <img src={figurBild(farbe, 'k')} alt="" className="-my-1 -ml-1 size-14 shrink-0" />
   let titel = 'Du bist am Zug'
   let text = auftrag ?? `Finde den besten Zug für ${seite}.`
   if (phase === 'zeigen') {
@@ -363,25 +363,25 @@ function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrun
         {aenderung !== null && <span aria-label={`Wertung ${aenderung >= 0 ? 'plus' : 'minus'} ${Math.abs(aenderung)}`} className={`text-[22px] font-semibold tabular-nums ${aenderung >= 0 ? 'text-gut' : 'text-schlecht'}`}>{aenderung >= 0 ? '+' : '−'}{Math.abs(aenderung)}</span>}
       </div>
       {children}
-      {ki.text?.idee && <p className="ki-text text-[15px] leading-[21px]"><b className="font-semibold">Warum es klappt: </b>{ki.text.idee}</p>}
+      {ki.text?.idee && <p className="ki-text text-[16px] leading-[22px]"><b className="font-semibold">Warum es klappt: </b>{ki.text.idee}</p>}
       {warum.length > 0 && (
         <section aria-label="Warum war das möglich?">
-          <h3 className="mb-0.5 text-[15px] leading-[21px] font-semibold">Warum war das möglich?</h3>
+          <h3 className="mb-0.5 text-[16px] leading-[22px] font-semibold">Warum war das möglich?</h3>
           <ul className="flex flex-col gap-1">
             {warum.map((u) => (
-              <li key={u.text} className="flex items-start gap-2.5 text-[15px] leading-[21px]">
+              <li key={u.text} className="flex items-start gap-2.5 text-[16px] leading-[22px]">
                 <span className="flex-1">{u.text}</span>
-                <button type="button" aria-pressed={gezeigt === u} onClick={() => onGrund(gezeigt === u ? null : u)} className="-my-2 min-h-10 shrink-0 px-1 text-[14.5px] text-orange">{gezeigt === u ? 'Ausblenden' : 'Zeigen'}</button>
+                <button type="button" aria-pressed={gezeigt === u} onClick={() => onGrund(gezeigt === u ? null : u)} className="-my-2 min-h-10 shrink-0 px-1 text-[15.5px] text-weg">{gezeigt === u ? 'Ausblenden' : 'Zeigen'}</button>
               </li>
             ))}
           </ul>
         </section>
       )}
-      {ki.text?.versuch && <p className="ki-text text-[15px] leading-[21px]"><b className="font-semibold">Dein Versuch: </b>{ki.text.versuch}</p>}
-      <p key={ki.text?.merksatz ? 'ki' : 'app'} className={`text-[15px] leading-[21px] ${ki.text?.merksatz ? 'ki-text' : ''}`}><b className="font-semibold">Beim nächsten Mal: </b>{ki.text?.merksatz ?? SIGNAL[leitmotiv(r.themen)]}</p>
+      {ki.text?.versuch && <p className="ki-text text-[16px] leading-[22px]"><b className="font-semibold">Dein Versuch: </b>{ki.text.versuch}</p>}
+      <p key={ki.text?.merksatz ? 'ki' : 'app'} className={`text-[16px] leading-[22px] ${ki.text?.merksatz ? 'ki-text' : ''}`}><b className="font-semibold">Beim nächsten Mal: </b>{ki.text?.merksatz ?? SIGNAL[leitmotiv(r.themen)]}</p>
       {ki.phase !== 'aus' && <div className="-mt-3"><KiFuss stand={ki} /></div>}
-      <p className="text-[15px] leading-[21px]"><b className="font-semibold">{THEMEN[motiv[0]].name}: </b>{THEMEN[motiv[0]].text}{motiv.length > 1 && <span className="text-leise"> Außerdem: {motiv.slice(1).map((t) => THEMEN[t].name).join(', ')}.</span>}</p>
-      <a href={`https://lichess.org/training/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex min-h-9 items-center gap-1.5 self-start text-[14px] text-orange"><ExternalLink aria-hidden="true" className="size-4" />Aufgabe auf Lichess öffnen</a>
+      <p className="text-[16px] leading-[22px]"><b className="font-semibold">{THEMEN[motiv[0]].name}: </b>{THEMEN[motiv[0]].text}{motiv.length > 1 && <span className="text-leise"> Außerdem: {motiv.slice(1).map((t) => THEMEN[t].name).join(', ')}.</span>}</p>
+      <a href={`https://lichess.org/training/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex min-h-9 items-center gap-1.5 self-start text-[14px] text-weg"><ExternalLink aria-hidden="true" className="size-4" />Aufgabe auf Lichess öffnen</a>
     </div>
   )
 }
@@ -391,14 +391,14 @@ function ThemenBlatt({ offen, onZu, aktuell }: { offen: boolean; onZu: () => voi
     onZu()
     if (t !== aktuell) gehe(`/aufgaben/t/${t}`, { ersetzen: true, art: 'gleich' })
   }
-  const zeile = (t: Thema) => <Zeile key={t} icon={THEMA_ICON[t]} titel={THEMEN[t].name} pfeil={false} wert={t === aktuell ? <CircleCheck aria-label="Ausgewählt" className="size-5 text-orange" /> : undefined} onClick={() => waehle(t)} />
+  const zeile = (t: Thema) => <Zeile key={t} icon={THEMA_ICON[t]} titel={THEMEN[t].name} pfeil={false} wert={t === aktuell ? <CircleCheck aria-label="Ausgewählt" className="size-5 text-weg" /> : undefined} onClick={() => waehle(t)} />
   return (
     <Blatt titel="Thema wählen" offen={offen} onZu={onZu}>
-      <Karte>{zeile('mix')}</Karte>
+      <Liste>{zeile('mix')}</Liste>
       {THEMEN_GRUPPEN.map((g) => (
         <section key={g.titel}>
           <Ueberschrift>{g.titel}</Ueberschrift>
-          <Karte>{g.themen.map(zeile)}</Karte>
+          <Liste>{g.themen.map(zeile)}</Liste>
         </section>
       ))}
     </Blatt>

@@ -1,6 +1,6 @@
 import type { Chess, Color } from 'chess.js'
 import { Blatt, Schalter } from '../bausteine/Bedienung'
-import { Karte } from '../bausteine/Liste'
+import { Liste } from '../bausteine/Liste'
 import { laeuferUrteile, zentrumsKontrolle } from '../lernen/felder'
 import { FELDER_ARTEN, type FelderArt } from '../lernen/felderArten'
 
@@ -26,7 +26,7 @@ export function FelderBlatt({ offen, onZu, an, onChange, spiel, ich, zahl }: {
 }) {
   return (
     <Blatt titel="Felder auf dem Brett zeigen" offen={offen} onZu={onZu}>
-      <Karte>
+      <Liste>
         {FELDER_ARTEN.map((f) => (
           <Schalter
             key={f.art}
@@ -41,7 +41,7 @@ export function FelderBlatt({ offen, onZu, an, onChange, spiel, ich, zahl }: {
             }}
           />
         ))}
-      </Karte>
+      </Liste>
     </Blatt>
   )
 }

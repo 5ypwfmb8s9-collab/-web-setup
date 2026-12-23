@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Copy, Flag, Maximize, Minimize, Plus, RotateCcw, Share } from 'lucide-react'
 import { Blatt, Schalter } from '../bausteine/Bedienung'
-import { Karte, Zeile } from '../bausteine/Liste'
+import { Liste, Zeile } from '../bausteine/Liste'
 import { stufeZu } from '../engine/stufen'
 import { erstellePgn } from '../game/pgn'
 import { haptikArt } from '../haptik/haptik'
@@ -43,31 +43,31 @@ export function PartieMenue({ z, offen, onZu }: { z: PartieZustand; offen: boole
 
   return (
     <Blatt titel="Partie" offen={offen} onZu={schliesse}>
-      <Karte>
+      <Liste>
         <Schalter an={z.lernmodus} onChange={(an) => { partie.setzeLernmodus(an); aendere('spiel', { lernmodus: an }) }} titel="Lernmodus" text="Vor jedem Zug eine Frage zur Stellung" />
         <Schalter an={ton.an} onChange={(an) => aendere('ton', { an })} titel="Ton" />
         {haptikArt() && <Schalter an={haptik.an} onChange={(an) => aendere('haptik', { an })} titel="Vibration" />}
-      </Karte>
-      <Karte className="mt-3">
+      </Liste>
+      <Liste className="mt-3">
         <Zeile icon={RotateCcw} titel={sicher === 'neustart' ? 'Noch einmal tippen: Partie verwerfen' : 'Neustart'} text="Von vorn, mit gleicher Stärke und Farbe" pfeil={false} onClick={() => frage('neustart', () => partie.neustart())} />
         <Zeile icon={Plus} titel="Neue Partie" text="Stärke und Farbe neu wählen" onClick={() => { schliesse(); gehe('/partie/neu') }} />
-        {!z.ende && <Zeile icon={Flag} iconFarbe="var(--color-schlecht)" titel={sicher === 'aufgeben' ? 'Noch einmal tippen: aufgeben' : 'Aufgeben'} pfeil={false} onClick={() => frage('aufgeben', () => partie.aufgeben())} />}
-      </Karte>
+        {!z.ende && <Zeile icon={Flag} titel={sicher === 'aufgeben' ? 'Noch einmal tippen: aufgeben' : 'Aufgeben'} pfeil={false} onClick={() => frage('aufgeben', () => partie.aufgeben())} />}
+      </Liste>
       {z.zuege.length > 0 && (
-        <Karte className="mt-3">
+        <Liste className="mt-3">
           <Zeile icon={Copy} titel="Züge kopieren" text="Im PGN-Format, z. B. für Lichess" pfeil={false} onClick={() => void kopiere(pgn()).then((ok) => setMeldung(ok ? 'Die Züge sind kopiert.' : 'Kopieren ist hier nicht erlaubt. Nimm „PGN-Datei speichern“.'))} />
           <Zeile icon={Share} titel="PGN-Datei speichern" pfeil={false} onClick={() => void teileDatei('zentrum-partie.pgn', pgn()).then((r) => setMeldung(r === 'abgebrochen' ? null : r === 'geteilt' ? 'Die Datei ist geteilt.' : 'Die Datei ist gespeichert.'))} />
-        </Karte>
+        </Liste>
       )}
       {document.fullscreenEnabled && (
-        <Karte className="mt-3">
+        <Liste className="mt-3">
           <Zeile
             icon={vollbild ? Minimize : Maximize}
             titel={vollbild ? 'Vollbild beenden' : 'Vollbild'}
             pfeil={false}
             onClick={() => void (vollbild ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => setMeldung('Der Browser erlaubt hier kein Vollbild.'))}
           />
-        </Karte>
+        </Liste>
       )}
       <p role="status" className="mt-3 min-h-5 text-center text-[14px] text-leise">{meldung}</p>
     </Blatt>

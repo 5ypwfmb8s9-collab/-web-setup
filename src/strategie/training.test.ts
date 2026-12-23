@@ -2,6 +2,7 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { besterZug, stellungFuerDrohung } from '../coach/bester'
 import { ziele } from '../coach/strategie'
+import { gewinnVon } from '../engine/gewinn'
 import type { Aktivitaet } from '../fortschritt/statistik'
 import { spieleUci } from '../game/notation'
 import { LEKTIONEN } from '../lektionen/daten'
@@ -21,6 +22,8 @@ describe('Stellungen des Strategie-Trainings', () => {
     for (const a of alle) {
       const fen = vorzugVon(a).after
       expect(a.varianten.length, a.id).toBeGreaterThanOrEqual(3)
+      expect(new Set(a.varianten.map((v) => v.pv[0])).size, `${a.id}: jeder Zug nur einmal`).toBe(a.varianten.length)
+      expect(gewinnVon(a.varianten[0]), `${a.id}: lohnt sich`).toBeGreaterThanOrEqual(a.art === 'stoppen' ? 25 : 38)
       for (const v of a.varianten) {
         const spiel = new Chess(fen)
         for (const zug of v.pv) expect(spieleUci(spiel, zug), `${a.id} ${zug}`).not.toBeNull()
@@ -61,7 +64,9 @@ describe('Stellungen des Strategie-Trainings', () => {
       const fen = vorzugVon(a).after
       const k = planfrageZu(a)!.kurs
       expect(bekannterZug(a, fen, k.ziel!.id, a.varianten[0].pv[0]), a.id).toEqual({ gut: true, bester: true, passt: true })
-      expect(besterZug(fen, a.varianten)?.wirkung, a.id).toMatch(/\.$/)
+      const b = besterZug(fen, a.varianten, vorzugVon(a), k)!
+      expect(b.wirkung, a.id).toMatch(/\.$/)
+      expect(b.dientZiel, `${a.id}: ${b.wirkung}`).toBe(true)
       const tipps = zugtipps(a, fen, k)
       expect(tipps, a.id).toHaveLength(3)
       expect(tipps[2].pfeil!.von + tipps[2].pfeil!.nach, a.id).toBe(a.varianten[0].pv[0].slice(0, 4))

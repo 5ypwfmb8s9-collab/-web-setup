@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { BookOpen, Check, Circle, Eye, Pause, Play, Swords, TriangleAlert } from 'lucide-react'
+import { BookOpen, Check, Eye, Pause, Play, Swords, TriangleAlert } from 'lucide-react'
 import type { Color, Move } from 'chess.js'
 import { LinienRaster, ZugBild } from '../bausteine/LinienRaster'
 import { besterZug, type Absicht } from '../coach/bester'
@@ -43,9 +43,12 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
 }) {
   const idee = ideen[gewaehlt]
   const beste = gewaehlt === 0
-  const warum = useMemo(() => besterZug(fen, ideen.map((i) => i.zeile), vorzug), [fen, ideen, vorzug])
+  const warum = useMemo(() => besterZug(fen, ideen.map((i) => i.zeile), vorzug, kurs), [fen, ideen, vorzug, kurs])
   const index = Math.max(0, schritt - 1)
-  const erklaerung = useMemo(() => erklaereFolgezug(idee.folge, index, vorzug, ich), [idee, index, vorzug, ich])
+  const erklaerung = useMemo(
+    () => (index === 0 && besterZug(fen, [idee.zeile], vorzug, kurs)?.wirkung) || erklaereFolgezug(idee.folge, index, vorzug, ich),
+    [fen, idee, index, vorzug, ich, kurs],
+  )
   const ausblick = useMemo(() => aussicht(fen, idee.zeile.pv, ich, vorzug), [fen, idee, ich, vorzug])
   const aktiv = idee.folge[index]
   const ziel = kurs?.ziel
@@ -63,22 +66,22 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
   const einzeln = dasselbe ? null : absicht
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {einzeln?.droht && <AbsichtZeile absicht={einzeln} an={absichtAn} onZeige={onAbsicht} />}
 
       {kurs?.zuerst && (
         <section aria-label="Zuerst" className="flex items-start gap-2.5">
-          <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-orange" />
-          <p className="flex-1 text-[15px] leading-[21px]"><b className="font-semibold">{kurs.zuerst.titel}. </b>{dasselbe && absicht?.droht ? absicht.text : kurs.zuerst.warum}</p>
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-weg" />
+          <p className="flex-1 text-[16px] leading-[22px]"><b className="font-semibold">{kurs.zuerst.titel}. </b>{dasselbe && absicht?.droht ? absicht.text : kurs.zuerst.warum}</p>
           {dasselbe && <ZeigeKnopf an={absichtAn} onZeige={onAbsicht} />}
         </section>
       )}
 
       {ziel && (
         <section aria-label="Dein Ziel">
-          <p className="text-[13.5px] leading-[18px] text-leise">{kurs?.zuerst ? 'Dein Ziel danach' : 'Dein Ziel'}</p>
-          <h2 className="text-[18px] leading-6 font-semibold">{ziel.titel}</h2>
-          <p key={kiPlan ? 'ki' : 'app'} className={`mt-1 text-[15px] leading-[21px] ${kiPlan ? 'ki-text' : ''}`}>{kiPlan ?? ziel.warum}</p>
+          <p className="text-[15px] leading-[19px] font-medium text-weg">{kurs?.zuerst ? 'Dein Ziel danach' : 'Dein Ziel'}</p>
+          <h2 className="text-[23px] leading-[28px] font-semibold">{ziel.titel}</h2>
+          <p key={kiPlan ? 'ki' : 'app'} className={`mt-1 text-[16px] leading-[22px] ${kiPlan ? 'ki-text' : ''}`}>{kiPlan ?? ziel.warum}</p>
         </section>
       )}
 
@@ -93,21 +96,22 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
                 aria-checked={i === gewaehlt}
                 aria-label={`${i === 0 ? 'Beste Idee' : `${i + 1}. Idee`}: ${zugInWorten(x.folge[0].zug)}, ${wertText(x.zeile)}`}
                 onClick={() => onIdee(i)}
-                className={`flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-1.5 text-[15px] font-medium transition-colors ${i === gewaehlt ? 'bg-karte-hoch text-white shadow-[inset_0_0_0_1.5px_var(--color-orange)]' : 'bg-karte text-[#d0d0d0] hover:bg-karte-hoch'}`}
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-[8px] px-1.5 text-[17px] font-medium transition-colors ${i === gewaehlt ? 'bg-karte-hoch shadow-[inset_0_0_0_2px_var(--color-weg)]' : 'bg-karte hover:bg-karte-hoch'}`}
               >
-                <ZugBild san={x.folge[0].san} farbe={x.folge[0].farbe} />
-                <span className="text-[12.5px] font-normal text-leise tabular-nums">{x.zeile.matt !== undefined ? `Matt ${Math.abs(x.zeile.matt)}` : wertText(x.zeile)}</span>
+                <ZugBild san={x.folge[0].san} farbe={x.folge[0].farbe} bild="size-[27px]" />
+                <span className="text-[14px] font-normal text-leise tabular-nums">{x.zeile.matt !== undefined ? `Matt ${Math.abs(x.zeile.matt)}` : wertText(x.zeile)}</span>
               </button>
             ))}
           </div>
         ) : null}
-        <p className="min-h-[42px] text-[15px] leading-[21px]" aria-live="polite">
+        <p className="min-h-[42px] text-[16px] leading-[22px]" aria-live="polite">
           <b className="font-semibold">{schritt > 0 || !beste ? '' : 'Bester Zug: '}{zugInWorten(aktiv.zug)}. </b>
           {kiZug ?? zumZug}
+          {schritt === 0 && beste && warum?.weiter && !kiZug && ` ${warum.weiter}`}
           {zusatz && !(schritt === 0 && beste && ki.text?.bester) && <span className="text-leise"> {zusatz}</span>}
         </p>
         <LinienRaster folge={idee.folge} ich={ich} schritt={schritt} onSchritt={onSchritt} />
-        <button type="button" onClick={onAbspielen} className="flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-karte px-3 text-[14.5px] text-orange hover:bg-karte-hoch">
+        <button type="button" onClick={onAbspielen} className="flex min-h-10 items-center gap-2 self-start text-[16px] font-medium text-weg">
           {laeuft ? <Pause aria-hidden="true" className="size-[17px]" fill="currentColor" /> : <Play aria-hidden="true" className="size-[17px]" fill="currentColor" />}
           {laeuft ? 'Anhalten' : 'Diese Züge abspielen'}
         </button>
@@ -115,43 +119,43 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
 
       {ziel && ziel.schritte.length > 0 && (
         <Abschnitt titel="Schritte zum Ziel">
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-1.5">
             {ziel.schritte.map((s) => (
-              <li key={s.text} className="flex items-start gap-2 text-[15px] leading-[21px]">
-                {s.erledigt ? <Check aria-hidden="true" className="mt-px size-[19px] shrink-0 text-gut" strokeWidth={2.6} /> : <Circle aria-hidden="true" className="mt-0.5 size-[17px] shrink-0 text-matt" />}
+              <li key={s.text} className="flex items-start gap-2.5 text-[16px] leading-[22px]">
+                {s.erledigt ? <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-weg text-tinte"><Check aria-hidden="true" className="size-4" strokeWidth={3.2} /></span> : <span className="mt-px size-5 shrink-0 rounded-[5px] shadow-[inset_0_0_0_1.5px_var(--color-weg)]" />}
                 <span className={s.erledigt ? 'text-leise' : ''}>{s.text}{s.erledigt && <span className="sr-only"> (geschafft)</span>}</span>
               </li>
             ))}
           </ul>
-          {kurs?.danach && <p className="mt-1.5 text-[15px] leading-[21px] text-leise">Danach: {kurs.danach}</p>}
+          {kurs?.danach && <p className="mt-1.5 text-[16px] leading-[22px] text-leise">Danach: {kurs.danach}</p>}
         </Abschnitt>
       )}
 
       {ausblick.length > 0 && (
         <Abschnitt titel={`Wohin das in ${Math.ceil(idee.folge.length / 2)} Zügen führt`}>
-          <ul className="flex flex-col gap-1">
-            {ausblick.map((a) => <li key={a} className="text-[15px] leading-[21px]">{a}</li>)}
+          <ul className="flex flex-col gap-1.5">
+            {ausblick.map((a) => <li key={a} className="text-[16px] leading-[22px]">{a}</li>)}
           </ul>
-          <button type="button" onClick={() => onSchritt(idee.folge.length)} className="mt-1 flex min-h-10 items-center gap-2 text-[14.5px] text-orange"><Eye aria-hidden="true" className="size-[18px]" />Diese Stellung ansehen</button>
+          <button type="button" onClick={() => onSchritt(idee.folge.length)} className="mt-1 flex min-h-10 items-center gap-2 text-[16px] font-medium text-weg"><Eye aria-hidden="true" className="size-[18px]" />Diese Stellung ansehen</button>
         </Abschnitt>
       )}
 
       {einzeln && !einzeln.droht && <AbsichtZeile absicht={einzeln} an={absichtAn} onZeige={onAbsicht} />}
-      {ki.text?.achtung && <p className="ki-text text-[15px] leading-[21px]"><b className="font-semibold">Achte darauf: </b>{ki.text.achtung}</p>}
+      {ki.text?.achtung && <p className="ki-text text-[16px] leading-[22px]"><b className="font-semibold">Achte darauf: </b>{ki.text.achtung}</p>}
 
       {eroeffnung && (
         <Abschnitt titel={eroeffnung} icon={<BookOpen aria-hidden="true" className="size-[18px] text-leise" />}>
           {eroeffnungsidee ? (
             <>
-              <p className="text-[15px] leading-[21px]"><b className="font-semibold">Deine Idee: </b>{eroeffnungsidee[ich]}</p>
-              <p className="mt-1 text-[15px] leading-[21px]"><b className="font-semibold">Idee des Gegners: </b>{eroeffnungsidee[ich === 'w' ? 'b' : 'w']}</p>
+              <p className="text-[16px] leading-[22px]"><b className="font-semibold">Deine Idee: </b>{eroeffnungsidee[ich]}</p>
+              <p className="mt-1 text-[16px] leading-[22px]"><b className="font-semibold">Idee des Gegners: </b>{eroeffnungsidee[ich === 'w' ? 'b' : 'w']}</p>
             </>
-          ) : <p className="text-[15px] leading-[21px] text-leise">So heißt die Eröffnung, die ihr spielt.</p>}
+          ) : <p className="text-[16px] leading-[22px] text-leise">So heißt die Eröffnung, die ihr spielt.</p>}
         </Abschnitt>
       )}
 
-      {ziel && <p className="text-[15px] leading-[21px]"><b className="font-semibold">Merke dir: </b>{ziel.merke}</p>}
-      {fachwort && <p className="text-[14.5px] leading-[20px] text-leise">{fachwort}</p>}
+      {ziel && <p className="text-[16px] leading-[22px]"><b className="font-semibold">Merke dir: </b>{ziel.merke}</p>}
+      {fachwort && <p className="text-[15.5px] leading-[21px] text-leise">{fachwort}</p>}
       {ki.phase !== 'aus' && <div className="-mt-3"><KiFuss stand={ki} knopf="Plan von Claude erklären lassen" /></div>}
     </div>
   )
@@ -160,7 +164,7 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
 function Abschnitt({ titel, icon, children }: { titel: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={titel}>
-      <h3 className="mb-1 flex items-center gap-2 text-[15px] leading-[21px] font-semibold">{icon}{titel}</h3>
+      <h3 className="mb-1.5 flex items-center gap-2 text-[18px] leading-[23px] font-semibold">{icon}{titel}</h3>
       {children}
     </section>
   )
@@ -170,7 +174,7 @@ function AbsichtZeile({ absicht, an, onZeige }: { absicht: Absicht; an: boolean;
   return (
     <section aria-label={absicht.droht ? 'Drohung' : 'Absicht des Gegners'} className="flex items-start gap-2.5">
       <Swords aria-hidden="true" className={`mt-0.5 size-5 shrink-0 ${absicht.droht ? 'text-schlecht' : 'text-leise'}`} />
-      <p className="flex-1 text-[15px] leading-[21px]">{absicht.text}</p>
+      <p className="flex-1 text-[16px] leading-[22px]">{absicht.text}</p>
       <ZeigeKnopf an={an} onZeige={onZeige} />
     </section>
   )
@@ -178,5 +182,5 @@ function AbsichtZeile({ absicht, an, onZeige }: { absicht: Absicht; an: boolean;
 
 /** Legt den Zug des Gegners als Pfeil aufs Brett. */
 function ZeigeKnopf({ an, onZeige }: { an: boolean; onZeige: () => void }) {
-  return <button type="button" aria-pressed={an} onClick={onZeige} className="-my-2 min-h-10 shrink-0 px-1 text-[14.5px] text-orange">{an ? 'Ausblenden' : 'Zeigen'}</button>
+  return <button type="button" aria-pressed={an} onClick={onZeige} className="-my-2.5 min-h-11 shrink-0 pl-2 text-[16px] font-medium text-weg">{an ? 'Ausblenden' : 'Zeigen'}</button>
 }

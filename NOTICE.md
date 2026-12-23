@@ -13,10 +13,12 @@
 - **Eröffnungsnamen** (`src/eroeffnung/buch.json`): Sammlung „chess-openings“ von Lichess,
   https://github.com/lichess-org/chess-openings. Lizenz CC0 (gemeinfrei). `scripts/eroeffnungen.mjs`
   rechnet daraus das Eröffnungsbuch der App, `scripts/eroeffnungsnamen.mjs` überträgt die Namen ins Deutsche.
-- **Schachfiguren** (`public/pieces/`): Grafiken „Chess Pieces“ von Cburnett, Wikimedia Commons.
-  Lizenz: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0). Die Dateien sind umbenannt
-  (`wk.svg` = weißer König usw.). Quelle: https://commons.wikimedia.org/wiki/File:Chess_klt45.svg
-  Hinweis: Die Grafiken stehen unter CC BY-SA 3.0 und nicht unter der GPLv3 des Projekts.
+- **Schachfiguren** (`public/pieces/`) und App-Symbol (`public/icon.svg`, `public/favicon.svg`, `public/icons/`):
+  Satz „papercut“ von Nikolay Anzarov, https://nikoichu.itch.io/
+  Lizenz: Creative Commons Attribution 4.0 (CC BY 4.0). Übernommen aus https://github.com/lichess-org/lila,
+  umbenannt und vereinfacht. Was geändert wurde, steht in `public/pieces/QUELLE.txt`.
+- **Schriften** Jost (Copyright 2020 The Jost Project Authors) und Familjen Grotesk (The Familjen Grotesk
+  Project Authors): SIL Open Font License 1.1. Der Lizenztext liegt in `public/schriften-lizenz.txt`.
 - **chess.js** (Schachregeln): BSD-2-Clause.
 - **Anthropic SDK** (`@anthropic-ai/sdk`, Verbindung zu Claude): Apache-2.0.
 - **Lucide** (`lucide-react`, Symbole der Oberfläche): ISC.

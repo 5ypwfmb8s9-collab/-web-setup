@@ -46,18 +46,18 @@ export function GewinnKurve({ kurve, gezeigt, onZeige, marken, text }: {
       onKeyDown={taste}
       className="relative h-[104px] cursor-pointer touch-none knapp:h-[78px]"
     >
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full rounded-[8px] bg-[#3a3a3a]">
-        <path d={`${linie} L100 100 L0 100 Z`} fill="#dedede" />
-        <line x1="0" x2="100" y1="50" y2="50" stroke="#8c8c8c" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        <line x1={x(gezeigt)} x2={x(gezeigt)} y1="0" y2="100" stroke="var(--color-orange)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full bg-karte-hoch">
+        <path d={`${linie} L100 100 L0 100 Z`} fill="var(--color-text)" />
+        <line x1="0" x2="100" y1="50" y2="50" stroke="var(--color-matt)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <line x1={x(gezeigt)} x2={x(gezeigt)} y1="0" y2="100" stroke="#7a52e8" strokeWidth="3" vectorEffect="non-scaling-stroke" />
       </svg>
       {marken.map((m) => (
         <span key={m.n} className="pointer-events-none absolute" style={{ left: `${Math.max(2.5, Math.min(97.5, x(m.n)))}%`, top: `${Math.max(10, Math.min(90, 100 - kurve[m.n]))}%` }}>
           <Zugsymbol art={m.art} stumm className="size-[18px] -translate-x-1/2 -translate-y-1/2" />
         </span>
       ))}
-      <span aria-hidden="true" className="absolute top-1 left-2 text-[11.5px] text-[#d5d5d5]">Schwarz</span>
-      <span aria-hidden="true" className="absolute bottom-1 left-2 text-[11.5px] text-[#333]">Weiß</span>
+      <span aria-hidden="true" className="absolute top-1 left-2 text-[13px] leading-4 text-text">Schwarz</span>
+      <span aria-hidden="true" className="absolute bottom-1 left-2 text-[13px] leading-4 text-tinte">Weiß</span>
     </div>
   )
 }

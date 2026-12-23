@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { CircleCheck, Eye, EyeOff } from 'lucide-react'
 import { Auswahl, Knopf, Schalter } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
-import { Karte, Ueberschrift } from '../bausteine/Liste'
+import { Liste, Ueberschrift } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
 import { FEHLER_TEXT, pruefeSchluessel, type KiFehler } from '../ki/claude'
 import { MODELLE } from '../ki/modelle'
@@ -32,26 +32,26 @@ export function MehrKi() {
       {ki.schluessel ? <Gespeichert /> : <Eingabe />}
 
       <Ueberschrift>Modell</Ueberschrift>
-      <Karte>
+      <Liste>
         <Auswahl
           name="Modell"
           wert={ki.modell}
           onChange={(m) => void waehle(m)}
           wahl={MODELLE.map((m) => ({ wert: m.id, titel: m.name, text: m.text, rechts: m.partie }))}
         />
-      </Karte>
+      </Liste>
       {fehler && <p role="alert" className="mt-2 text-[14.5px] leading-5 text-schlecht">{FEHLER_TEXT[fehler]}</p>}
       <p className="mt-2 text-[13.5px] leading-[18px] text-leise">Rechts steht, was eine Partie mit 40 Zügen ungefähr kostet, wenn Claude jeden Zug erklärt. Anthropic rechnet nach Textmenge ab.</p>
 
-      <Karte className="mt-6">
+      <Liste className="mt-6">
         <Schalter an={ki.automatisch} onChange={(automatisch) => aendere('ki', { automatisch })} titel="Automatisch erklären" text="Aus: Claude schreibt nur, wenn du auf „Von Claude erklären lassen“ tippst" />
-      </Karte>
+      </Liste>
 
       {verbrauch.texte > 0 && (
         <p className="mt-3 text-[14.5px] leading-5">
           Bisher {verbrauch.texte === 1 ? 'ein Text' : `${verbrauch.texte} Texte`} für {betrag(verbrauch.dollar)}.
           {' '}
-          <button type="button" className="min-h-8 text-orange" onClick={() => aendere('kiVerbrauch', { texte: 0, dollar: 0 })}>Zähler zurücksetzen</button>
+          <button type="button" className="min-h-8 text-weg" onClick={() => aendere('kiVerbrauch', { texte: 0, dollar: 0 })}>Zähler zurücksetzen</button>
         </p>
       )}
 
@@ -69,7 +69,7 @@ function betrag(dollar: number): string {
 function Gespeichert() {
   const { schluessel } = useEinstellung('ki')
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-[13px] bg-karte py-2 pr-2 pl-4">
+    <div className="mt-4 flex items-center gap-3 rounded-[10px] bg-karte py-2 pr-2 pl-4">
       <CircleCheck aria-hidden="true" className="size-6 shrink-0 text-gut" />
       <p className="flex-1 text-[15.5px] leading-[20px]">Eingerichtet
         <span className="block text-[13.5px] leading-[18px] text-leise">Schlüssel endet auf {schluessel.slice(-4)}</span>
@@ -112,7 +112,7 @@ function Eingabe() {
     <>
       <Ueberschrift>So richtest du es ein</Ueberschrift>
       <ol className="flex flex-col gap-1.5 pl-5 text-[15px] leading-[21px] [list-style:decimal] marker:text-leise">
-        <li>Öffne die <a href="https://platform.claude.com/" target="_blank" rel="noopener noreferrer" className="text-orange underline underline-offset-2">Claude Console</a> und melde dich an. Das ist ein eigenes Konto, ein Claude-Abo reicht dafür nicht.</li>
+        <li>Öffne die <a href="https://platform.claude.com/" target="_blank" rel="noopener noreferrer" className="text-weg underline underline-offset-2">Claude Console</a> und melde dich an. Das ist ein eigenes Konto, ein Claude-Abo reicht dafür nicht.</li>
         <li>Lade etwas Guthaben auf und setz ein Ausgabenlimit für den Monat.</li>
         <li>Erstell einen API-Schlüssel und füge ihn hier ein.</li>
       </ol>
@@ -131,7 +131,7 @@ function Eingabe() {
             spellCheck={false}
             aria-invalid={fehler !== null}
             aria-describedby={fehler ? 'ki-fehler' : undefined}
-            className="h-[52px] w-full rounded-[11px] border border-[#565658] bg-[#1c1c1c] pr-12 pl-4 text-[16px] placeholder:text-matt"
+            className="h-[52px] w-full rounded-[10px] border border-matt bg-grund pr-12 pl-4 text-[16px] placeholder:text-matt"
           />
           <button type="button" aria-label={sichtbar ? 'Schlüssel verbergen' : 'Schlüssel anzeigen'} onClick={() => setSichtbar(!sichtbar)} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-leise">
             {sichtbar ? <EyeOff aria-hidden="true" className="size-5" /> : <Eye aria-hidden="true" className="size-5" />}

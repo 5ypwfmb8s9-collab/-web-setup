@@ -5,7 +5,7 @@ import { ArrowLeft, CircleCheck, CircleX, Copy, Eye, Lightbulb, Pencil, RefreshC
 import { GewinnKurve } from '../analyse/GewinnKurve'
 import { istAktuell, wertePartieAus } from '../analyse/auswerten'
 import type { PartieAnalyse } from '../analyse/partie'
-import { Knopf, Segmente } from '../bausteine/Bedienung'
+import { Knopf, Reiter } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { ZugBild } from '../bausteine/LinienRaster'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
@@ -34,7 +34,7 @@ import { partieLesen, type GespeichertePartie } from '../speicher/partien'
 import { bereiteVor, beurteileVersuch, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
 
-type Reiter = 'ueberblick' | 'zug' | 'fehler'
+type Ansicht = 'ueberblick' | 'zug' | 'fehler'
 
 export function AnalyseSeite() {
   const { teile: [, id] } = useOrt()
@@ -77,7 +77,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
   const [fehlschlag, setFehlschlag] = useState(false)
   const [versuch, setVersuch] = useState(0)
   const [gezeigt, setGezeigt] = useState(zuege.length)
-  const [reiter, setReiter] = useState<Reiter>('ueberblick')
+  const [reiter, setReiter] = useState<Ansicht>('ueberblick')
   const [uebung, setUebung] = useState<number | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
   const [gedreht, setGedreht] = useState(false)
@@ -160,7 +160,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
           titel="Partie-Analyse"
           unter={v ? `Vorschau, Zug ${v.schritt} von ${v.folge.length}` : `Gegen Stockfish, ${p.stufe}, ${datum}`}
           ziel="/"
-          neben={v ? <button type="button" onClick={vorschau.schliesse} className="h-full shrink-0 px-3 text-[15px] font-medium text-orange">Zur Partie</button> : undefined}
+          neben={v ? <button type="button" onClick={vorschau.schliesse} className="h-full shrink-0 px-4 text-[16px] font-medium text-weg">Zur Partie</button> : undefined}
         />
       )}
       brett={(
@@ -178,30 +178,29 @@ function Analyse({ p }: { p: GespeichertePartie }) {
           {v
             ? <Zugleiste name="Züge der Vorschau" zuege={v.folge.map((f) => ({ zug: f.zug }))} gezeigt={v.schritt} onZeige={(n) => vorschau.zeige(v.folge, n)} />
             : <Zugleiste name="Züge der Partie" zuege={zuege.map((z, i) => ({ zug: z, bewertung: a?.zuege[i].bewertung }))} gezeigt={gezeigt} onZeige={(n) => { zeige(n); if (reiter === 'fehler') setReiter('zug') }} />}
-          {meldung && <p role="status" className="absolute inset-x-2 top-1 z-20 rounded-[10px] bg-karte-hoch px-3 py-2 text-[14.5px] leading-[19px] shadow-lg">{meldung}</p>}
+          {meldung && <p role="status" className="absolute inset-x-2 top-1 z-20 rounded-[8px] bg-text px-3.5 py-2.5 text-[16px] leading-[21px] font-medium text-tinte">{meldung}</p>}
         </div>
       )}
       seite={(
         <section aria-label="Auswertung" className="flex min-h-0 flex-1 flex-col">
           {a && (
-            <div className="px-3 pt-2.5 knapp:pt-1.5">
-              <Segmente<Reiter>
+            <div className="px-4 pt-1 knapp:pt-0">
+              <Reiter<Ansicht>
                 name="Auswertung"
-                klein
                 wert={reiter}
                 onChange={(r) => { vorschau.schliesse(); setReiter(r) }}
                 wahl={[{ wert: 'ueberblick', text: 'Überblick' }, { wert: 'zug', text: 'Zug für Zug' }, { wert: 'fehler', text: `Fehler üben` }]}
               />
             </div>
           )}
-          <div key={a ? (reiter === 'zug' ? `zug${gezeigt}` : reiter) : 'warten'} className="rollen min-h-0 flex-1 px-3.5 pt-3 pb-4 knapp:pt-2">
+          <div key={a ? (reiter === 'zug' ? `zug${gezeigt}` : reiter) : 'warten'} className="rollen min-h-0 flex-1 px-4 pt-3.5 pb-5 knapp:pt-2.5">
             {!a ? (
               <Warten anteil={anteil} fehlschlag={fehlschlag} onErneut={() => { setFehlschlag(false); setAnteil(0); setVersuch((n) => n + 1) }} />
             ) : reiter === 'ueberblick' ? (
               <Ueberblick a={a} ich={ich} gezeigt={gezeigt} onZeige={zeige} zuege={zuege} />
             ) : reiter === 'zug' ? (
               gezeigt === 0
-                ? <p className="text-[15px] leading-[21px]">Das ist die Ausgangsstellung. Tippe unter dem Brett auf den Pfeil nach rechts, um die Partie Zug für Zug durchzugehen.</p>
+                ? <p className="text-[16px] leading-[22px]">Das ist die Ausgangsstellung. Tippe unter dem Brett auf den Pfeil nach rechts, um die Partie Zug für Zug durchzugehen.</p>
                 : <CoachZug zuege={zuege.slice(0, gezeigt + 1)} urteile={a.zuege} index={gezeigt - 1} ich={ich} niveau={niveau} nachDerPartie vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
             ) : (
               <Fehlerliste a={a} ich={ich} zuege={zuege} onUeben={setUebung} />
@@ -224,7 +223,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
 function Warten({ anteil, fehlschlag, onErneut }: { anteil: number; fehlschlag: boolean; onErneut: () => void }) {
   if (fehlschlag) {
     return (
-      <div className="text-[15.5px] leading-[22px]">
+      <div className="text-[16px] leading-[22px]">
         <p>Stockfish hat nicht geantwortet, die Analyse wurde nicht fertig.</p>
         <Knopf art="haupt" className="mt-3" onClick={onErneut}>Erneut versuchen</Knopf>
       </div>
@@ -232,9 +231,9 @@ function Warten({ anteil, fehlschlag, onErneut }: { anteil: number; fehlschlag: 
   }
   return (
     <div className="pt-2">
-      <h2 className="text-[17px] font-semibold">Stockfish geht deine Partie durch</h2>
-      <div role="progressbar" aria-label="Fortschritt der Analyse" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(anteil * 100)} className="mt-3 h-[8px] overflow-hidden rounded-full bg-[#46331f]">
-        <div className="h-full rounded-full bg-orange transition-[width] duration-300" style={{ width: `${anteil * 100}%` }} />
+      <h2 className="text-[20px] leading-6 font-semibold">Stockfish geht deine Partie durch</h2>
+      <div role="progressbar" aria-label="Fortschritt der Analyse" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(anteil * 100)} className="mt-3 h-2 bg-karte-hoch">
+        <div className="h-full rounded-r-[3px] bg-weg transition-[width] duration-300" style={{ width: `${anteil * 100}%` }} />
       </div>
       <p className="mt-2 text-[14px] text-leise">{Math.round(anteil * 100)} Prozent. Du kannst dir die Züge schon ansehen.</p>
     </div>
@@ -256,7 +255,7 @@ function Ueberblick({ a, ich, gezeigt, onZeige, zuege }: { a: PartieAnalyse; ich
       />
       <table className="mt-3 w-full text-[15px]">
         <thead>
-          <tr className="text-[13.5px] text-leise">
+          <tr className="text-[14.5px] text-leise">
             <th scope="col" className="pb-1 text-left font-normal"><span className="sr-only">Art</span></th>
             <th scope="col" className="w-20 pb-1 text-right font-normal">Du</th>
             <th scope="col" className="w-24 pb-1 text-right font-normal">Stockfish</th>
@@ -268,7 +267,7 @@ function Ueberblick({ a, ich, gezeigt, onZeige, zuege }: { a: PartieAnalyse; ich
             {[ich, gegner].map((f) => <td key={f} className="py-1.5 text-right text-[19px] font-semibold tabular-nums">{a.genauigkeit[f as 'w' | 'b'].toLocaleString('de-DE', { maximumFractionDigits: 0 })} %</td>)}
           </tr>
           {BEWERTUNGEN.filter((art) => zahl(art, ich) + zahl(art, gegner) > 0).map((art) => (
-            <tr key={art} className="border-t-[0.5px] border-linie">
+            <tr key={art} className="border-t border-linie">
               <th scope="row" className="py-[7px] text-left font-normal"><span className="flex items-center gap-2.5"><Zugsymbol art={art} stumm className="size-[21px]" />{KATEGORIEN[art].name}</span></th>
               <td className="text-right tabular-nums">{zahl(art, ich)}</td>
               <td className="text-right text-leise tabular-nums">{zahl(art, gegner)}</td>
@@ -281,20 +280,20 @@ function Ueberblick({ a, ich, gezeigt, onZeige, zuege }: { a: PartieAnalyse; ich
 }
 
 function Fehlerliste({ a, ich, zuege, onUeben }: { a: PartieAnalyse; ich: Color; zuege: Move[]; onUeben: (h: number) => void }) {
-  if (a.fehler.length === 0) return <p className="text-[15.5px] leading-[22px]">In dieser Partie hast du keinen groben Fehler gemacht. Stark!</p>
+  if (a.fehler.length === 0) return <p className="text-[16px] leading-[22px]">In dieser Partie hast du keinen groben Fehler gemacht. Stark!</p>
   return (
     <>
-      <p className="mb-2 text-[15px] leading-[21px] text-leise">{a.fehler.length === 1 ? 'Dein wichtigster Fehler als Übung. Findest du den besseren Zug?' : `Deine ${a.fehler.length} wichtigsten Fehler als Übung. Findest du jeweils den besseren Zug?`}</p>
+      <p className="mb-2 text-[16px] leading-[22px] text-leise">{a.fehler.length === 1 ? 'Dein wichtigster Fehler als Übung. Findest du den besseren Zug?' : `Deine ${a.fehler.length} wichtigsten Fehler als Übung. Findest du jeweils den besseren Zug?`}</p>
       <ul>
         {a.fehler.map((h) => {
           const z = a.zuege[h]
           return (
             <li key={h}>
-              <button type="button" onClick={() => onUeben(h)} className="-mx-1.5 flex w-[calc(100%+12px)] items-center gap-3 rounded-[12px] p-1.5 text-left hover:bg-karte active:bg-karte-hoch">
+              <button type="button" onClick={() => onUeben(h)} className="-mx-1.5 flex w-[calc(100%+12px)] items-center gap-3 rounded-[10px] p-1.5 text-left hover:bg-karte active:bg-karte-hoch">
                 <MiniBrett fen={z.fen} unten={ich} letzter={zuege[h - 1] ?? null} className="w-[84px] shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-[15.5px] font-semibold">Zug {Math.floor(h / 2) + 1}: <ZugBild san={z.san} farbe={z.farbe} /><Zugsymbol art={z.bewertung} className="size-[18px]" /></span>
-                  <span className="mt-0.5 block text-[14px] leading-[19px] text-leise">Kostete dich {Math.round(z.verlust)} Prozentpunkte Gewinnchance.</span>
+                  <span className="mt-0.5 block text-[15px] leading-[20px] text-leise">Kostete dich {Math.round(z.verlust)} Prozentpunkte Gewinnchance.</span>
                 </span>
               </button>
             </li>
@@ -382,7 +381,7 @@ function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a:
         />
       )}
       seite={(
-        <section aria-label="Übung" key={gut ? 'gut' : 'offen'} className="rollen min-h-0 flex-1 px-4 pt-4 pb-4 text-[15.5px] leading-[22px]">
+        <section aria-label="Übung" key={gut ? 'gut' : 'offen'} className="rollen min-h-0 flex-1 px-4 pt-4 pb-4 text-[16px] leading-[22px]">
           <p>In der Partie kam hier <b className="font-semibold">{sanDeutsch(z.san)}</b>. Das war {{ patzer: 'ein Patzer', fehler: 'ein Fehler', verpasst: 'eine verpasste Chance', ungenau: 'ungenau' }[z.bewertung as 'patzer' | 'fehler' | 'verpasst' | 'ungenau']}. Was ist besser?</p>
           {versuch && (
             <div role="status" className="mt-3 flex gap-3">
@@ -391,20 +390,20 @@ function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a:
             </div>
           )}
           {gut && (
-            <div className="mt-3 flex flex-col gap-3 border-t-[0.5px] border-linie pt-3">
+            <div className="mt-3 flex flex-col gap-3 border-t border-linie pt-3">
               {eigenerText.besser && <p key={ki.text?.besser ? 'ki' : 'app'} className={ki.text?.besser ? 'ki-text' : ''}><b className="font-semibold">Warum {sanDeutsch(eigenerText.besser.san)} besser ist: </b>{ki.text?.besser ?? eigenerText.besser.text}</p>}
               <p key={ki.text?.urteil ? 'ki2' : 'app2'} className={ki.text?.urteil ? 'ki-text' : ''}><b className="font-semibold">Was an {sanDeutsch(z.san)} falsch war: </b>{ki.text?.urteil ?? eigenerText.warum.join(' ')}</p>
-              {ki.text?.merksatz && <p className="ki-text"><b className="font-semibold text-orange">Merke dir: </b>{ki.text.merksatz}</p>}
+              {ki.text?.merksatz && <p className="ki-text"><b className="font-semibold text-weg">Merke dir: </b>{ki.text.merksatz}</p>}
               {ki.phase !== 'aus' && <div className="-mt-3"><KiFuss stand={ki} /></div>}
             </div>
           )}
           {meldung && <p role="alert" className="mt-3 text-schlecht">{meldung}</p>}
-          {!gut && aktiv && <p role="status" className="mt-3 rounded-[11px] bg-karte px-3 py-2.5"><b className="font-semibold text-orange">Tipp {tipp} von 3: </b>{aktiv.text}</p>}
+          {!gut && aktiv && <p role="status" className="mt-3 rounded-[10px] bg-karte px-3 py-2.5"><b className="font-semibold text-weg">Tipp {tipp} von 3: </b>{aktiv.text}</p>}
           {!gut && loesung && <p role="status" className="mt-3 text-leise">Der Pfeil zeigt den besten Zug. Spiel ihn selbst nach.</p>}
         </section>
       )}
       leiste={stift.an ? <Stiftleiste stift={stift} /> : gut ? (
-        <div className="shrink-0 border-t-[0.5px] border-linie bg-[#1c1c1c] px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
+        <div className="shrink-0 border-t border-linie bg-grund px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
           <Knopf art="haupt" className="w-full" onClick={onWeiter ?? onZurueck}>{onWeiter ? 'Nächster Fehler' : 'Zur Auswertung'}</Knopf>
         </div>
       ) : (

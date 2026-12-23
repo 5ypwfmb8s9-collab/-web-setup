@@ -51,7 +51,7 @@ function Ablauf({ l }: { l: Lektion }) {
           </section>
         )}
         leiste={(
-          <div className="shrink-0 border-t-[0.5px] border-linie bg-[#1c1c1c] px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
+          <div className="shrink-0 border-t border-linie bg-grund px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
             <Knopf art="haupt" className="w-full" onClick={() => setNr(erste)}>{erste > 0 ? 'Weiter üben' : 'Jetzt üben'}</Knopf>
           </div>
         )}
@@ -151,15 +151,15 @@ function Uebung({ l, nr, kopf, onLesen, weiter }: { l: Lektion; nr: number; kopf
                   <p className="text-[16px] leading-[22px]">{bekannt?.text ?? 'Der Zug ist erlaubt, löst die Aufgabe aber nicht. Versuch es noch einmal.'}</p>
                 </div>
               )}
-              {meldung && <p role="alert" className="mt-3 text-[15.5px] leading-[21px] text-schlecht">{meldung}</p>}
-              {tipp && <p role="status" className="mt-3 rounded-[11px] bg-karte px-3 py-2.5 text-[15.5px] leading-[21px]"><b className="font-semibold text-orange">Tipp: </b>{a.hinweis}</p>}
-              {loesung && <p role="status" className="mt-3 text-[15.5px] leading-[21px] text-leise">Der Pfeil zeigt die Lösung. Spiel den Zug selbst nach.</p>}
+              {meldung && <p role="alert" className="mt-3 text-[16px] leading-[22px] text-schlecht">{meldung}</p>}
+              {tipp && <p role="status" className="mt-3 rounded-[10px] bg-karte px-3 py-2.5 text-[16px] leading-[22px]"><b className="font-semibold text-weg">Tipp: </b>{a.hinweis}</p>}
+              {loesung && <p role="status" className="mt-3 text-[16px] leading-[22px] text-leise">Der Pfeil zeigt die Lösung. Spiel den Zug selbst nach.</p>}
             </>
           )}
         </section>
       )}
       leiste={stift.an ? <Stiftleiste stift={stift} /> : zug ? (
-        <div className="shrink-0 border-t-[0.5px] border-linie bg-[#1c1c1c] px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
+        <div className="shrink-0 border-t border-linie bg-grund px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
           <Knopf art="haupt" className="w-full" onClick={weiter.tue}>{weiter.text}</Knopf>
         </div>
       ) : (

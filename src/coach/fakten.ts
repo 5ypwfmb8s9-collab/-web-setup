@@ -54,6 +54,12 @@ function strahlen(figur: PieceSymbol): number[][] {
   return []
 }
 
+/** Steht die Figur auf `feld` mit freier Sicht hinter der Figur auf `vorn`, die auf `ziel` wirkt? */
+function dahinter(spiel: Chess, feld: Square, vorn: Square, ziel: Square): boolean {
+  return strahlen(spiel.get(feld)?.type ?? 'p').some(([dl, dr]) => strahl(spiel, feld, dl, dr)[0]?.feld === vorn
+    && strahlen(spiel.get(vorn)?.type ?? 'p').some(([l, r]) => l === dl && r === dr) && strahl(spiel, vorn, dl, dr)[0]?.feld === ziel)
+}
+
 /** Wie viele Felder eine Figur erreicht. */
 function reichweite(spiel: Chess, feld: Square, farbe: Color): number {
   const brett = mitZugrecht(spiel, farbe)
@@ -182,13 +188,17 @@ function berechne(vorher: Chess, zug: Move, vorzug: { to: string; captured?: str
     const b = vomZug[0]
     dazu('angriff', (b.figur === 'p' ? 30 : 46) + b.gewinn, `greift ${sie.den[b.figur]} auf ${b.feld} an`, b.feld)
   }
+  // Beute, die nicht die gezogene Figur selbst angreift: Sie hat einen Weg geöffnet, eine Deckung
+  // geschlagen oder sich hinter den Angreifer gestellt.
   const abzug = neu.find((b) => !nachher.attackers(b.feld, farbe).includes(zug.to as Square))
   if (abzug) {
-    const helfer = nachher.attackers(abzug.feld, farbe)[0]
-    const typ = helfer ? nachher.get(helfer)?.type : undefined
-    if (helfer && typ && strahlen(typ).length > 0) {
-      dazu('abzug', 44 + abzug.gewinn * 2, `öffnet ${DEM[typ]} auf ${helfer} den Weg ${sie.zum[abzug.figur]} auf ${abzug.feld}`)
-    }
+    const vorherDa = vorher.attackers(abzug.feld, farbe)
+    const angreifer = nachher.attackers(abzug.feld, farbe).map((feld) => ({ feld, typ: nachher.get(feld)!.type }))
+    const helfer = angreifer.find((a) => !vorherDa.includes(a.feld) && strahlen(a.typ).length > 0)
+    const vorn = angreifer.find((a) => vorherDa.includes(a.feld) && dahinter(nachher, zug.to as Square, a.feld, abzug.feld))
+    if (helfer) dazu('abzug', 44 + abzug.gewinn * 2, `öffnet ${DEM[helfer.typ]} auf ${helfer.feld} den Weg ${sie.zum[abzug.figur]} auf ${abzug.feld}`)
+    else if (zug.captured && !zug.isEnPassant() && vorher.attackers(abzug.feld, gegner).includes(zug.to as Square)) dazu('druck', 20 + abzug.gewinn, `nimmt ${sie.dem[abzug.figur]} auf ${abzug.feld} die Deckung`, abzug.feld)
+    else if (vorn) dazu('druck', 38 + abzug.gewinn, `greift zusammen mit ${DEM[vorn.typ]} auf ${vorn.feld} ${sie.den[abzug.figur]} auf ${abzug.feld} an`, abzug.feld)
   }
   if (!inSchach) {
     const nochmal = mitZugrecht(nachher, farbe)
@@ -342,7 +352,7 @@ export function faktenSatz(fakten: Fakt[], anzahlMax = 2): string {
     if (gewaehlt.length >= anzahlMax) break
     // „… und gewinnt dabei Material“ ist schon ein vollständiger Satz.
     if (gewaehlt[0] && ['gewinnt', 'opfer', 'rochade'].includes(gewaehlt[0].art) && gewaehlt[0].text.includes(' und ')) break
-    if (gewaehlt.some((g) => g.art === f.art || (g.feld && g.feld === f.feld) || (g.art === 'oeffnet' && f.art === 'fianchetto'))) continue
+    if (gewaehlt.some((g) => g.art === f.art || g.text === f.text || (g.feld && g.feld === f.feld) || (g.art === 'oeffnet' && f.art === 'fianchetto'))) continue
     if (wiederholt(f, gewaehlt)) continue
     // Unwichtiges nicht an einen starken Fakt anhängen.
     if (gewaehlt[0] && gewaehlt[0].gewicht >= 70 && f.gewicht < 30) continue
@@ -353,6 +363,9 @@ export function faktenSatz(fakten: Fakt[], anzahlMax = 2): string {
   // Zwei Ziele, ein Verb: „greift den Springer auf c6 und den Bauern auf e5 an“.
   const ziele = teile.map((t) => /^greift (?!gleichzeitig)([^,]+) an(, .+)?$/.exec(t))
   if (teile.length === 2 && ziele[0] && ziele[1] && !ziele[0][2]) return `greift ${ziele[0][1]} und ${ziele[1][1]} an${ziele[1][2] ?? ''}`
+  // Dieselbe Figur, dasselbe Verb: „stellt den Turm ins Zentrum und auf die offene d-Linie“.
+  const anfang = teile.map((t) => /^stellt (?:den|die) \S+ (?=ins |auf |zum )/.exec(t)?.[0])
+  if (teile.length === 2 && anfang[0] && anfang[0] === anfang[1]) return `${teile[0]} und ${teile[1].slice(anfang[0].length)}`
   // „schlägt … und opfert … und gibt Schach“ liest sich besser als Aufzählung.
   return liste(teile.length > 1 ? teile.flatMap((t) => t.split(/ und (?=gleicht |opfert )/)) : teile)
 }

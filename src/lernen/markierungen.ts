@@ -4,11 +4,11 @@ import { aussenposten, laeuferUrteile, offeneDiagonalen, schwacheFelder, zentrum
 import type { FelderArt } from './felderArten'
 
 export const FARBEN = {
-  gut: 'rgb(52 168 83 / 0.62)',
-  schlecht: 'rgb(222 60 50 / 0.6)',
-  beide: 'rgb(238 196 40 / 0.62)',
-  neutral: 'rgb(120 120 120 / 0.5)',
-  weg: 'rgb(70 140 230 / 0.5)',
+  gut: 'rgb(74 168 62 / 0.68)',
+  schlecht: 'rgb(226 62 48 / 0.62)',
+  beide: 'rgb(240 196 40 / 0.72)',
+  neutral: 'rgb(28 36 66 / 0.4)',
+  weg: 'rgb(140 104 248 / 0.6)',
 }
 
 export function markierungen(spiel: Chess, an: ReadonlySet<FelderArt>, ich: Color): Map<string, { farbe: string; art: FelderArt }> {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { CircleCheck, Ellipsis, Share, SquarePlus } from 'lucide-react'
 import { Knopf } from '../bausteine/Bedienung'
-import { Karte, Ueberschrift } from '../bausteine/Liste'
+import { Liste, Ueberschrift } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
 import { installiere, istIos, laeuftAlsApp, useInstallierbar } from '../installieren'
 
@@ -32,8 +32,8 @@ export function MehrInstallieren() {
           ) : istIos() ? (
             <Schritte>
               <>Öffne diese Seite in Safari.</>
-              <>Tippe auf <Share aria-hidden="true" className="mx-0.5 inline size-[19px] align-[-3px] text-orange" /> „Teilen“. Falls du es nicht siehst, tippe zuerst auf <Ellipsis aria-hidden="true" className="mx-0.5 inline size-[19px] align-[-4px] text-orange" />.</>
-              <>Wähle <SquarePlus aria-hidden="true" className="mx-0.5 inline size-[19px] align-[-3px] text-orange" /> „Zum Home-Bildschirm“ und bestätige.</>
+              <>Tippe auf <Share aria-hidden="true" className="mx-0.5 inline size-[19px] align-[-3px] text-weg" /> „Teilen“. Falls du es nicht siehst, tippe zuerst auf <Ellipsis aria-hidden="true" className="mx-0.5 inline size-[19px] align-[-4px] text-weg" />.</>
+              <>Wähle <SquarePlus aria-hidden="true" className="mx-0.5 inline size-[19px] align-[-3px] text-weg" /> „Zum Home-Bildschirm“ und bestätige.</>
             </Schritte>
           ) : (
             <Schritte>
@@ -53,7 +53,8 @@ const QUELLEN: { name: string; wofuer: string; lizenz: string; adresse: string }
   { name: 'Lichess-Aufgaben', wofuer: 'Alle Taktikaufgaben stammen aus echten Partien auf Lichess.', lizenz: 'CC0, gemeinfrei', adresse: 'https://database.lichess.org/#puzzles' },
   { name: 'Lichess-Partien', wofuer: 'Daraus stammen die Stellungen im Strategie-Training.', lizenz: 'CC0, gemeinfrei', adresse: 'https://database.lichess.org/' },
   { name: 'Eröffnungsnamen', wofuer: 'Gesammelt von Lichess, für die App ins Deutsche übertragen.', lizenz: 'CC0, gemeinfrei', adresse: 'https://github.com/lichess-org/chess-openings' },
-  { name: 'Schachfiguren von Cburnett', wofuer: 'Aus Wikimedia Commons, unverändert.', lizenz: 'CC BY-SA 3.0', adresse: 'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces' },
+  { name: 'Schachfiguren „papercut“ von Nikolay Anzarov', wofuer: 'Leicht vereinfacht, auch im App-Symbol.', lizenz: 'CC BY 4.0', adresse: 'https://nikoichu.itch.io/' },
+  { name: 'Jost und Familjen Grotesk', wofuer: 'Die beiden Schriften der App.', lizenz: 'SIL OFL 1.1', adresse: 'https://fontsource.org/fonts/jost' },
   { name: 'chess.js', wofuer: 'Prüft alle Schachregeln.', lizenz: 'BSD 2-Clause', adresse: 'https://github.com/jhlywa/chess.js' },
   { name: 'Anthropic SDK', wofuer: 'Verbindung zu Claude.', lizenz: 'Apache 2.0', adresse: 'https://github.com/anthropics/anthropic-sdk-typescript' },
   { name: 'ios-haptics', wofuer: 'Verfahren, mit dem das iPhone beim Ziehen klopft.', lizenz: 'MIT', adresse: 'https://github.com/tijnjh/ios-haptics' },
@@ -70,22 +71,22 @@ export function MehrUeber() {
       <p className="text-[15px] leading-[21px]">Partien, Fortschritt und Einstellungen bleiben auf diesem Gerät. Es gibt keine Anmeldung und keine Werbung. Nur wenn du die Erklärungen von Claude einrichtest, gehen Züge und Stellungen an Anthropic. Löschst du die Daten dieser Website im Browser, ist auch dein Fortschritt weg.</p>
 
       <Ueberschrift>Quellen und Lizenzen</Ueberschrift>
-      <Karte>
+      <Liste>
         {QUELLEN.map((q) => (
           <a key={q.name} href={q.adresse} target="_blank" rel="noopener noreferrer" className="group flex hover:bg-karte-hoch/60">
-            <span className="ml-4 flex-1 border-linie py-2.5 pr-4 group-not-first:border-t-[0.5px]">
+            <span className="ml-4 flex-1 border-linie py-2.5 pr-4 group-not-first:border-t">
               <span className="flex items-baseline justify-between gap-3 text-[16px] leading-[21px]"><span>{q.name}</span><span className="shrink-0 text-[13.5px] text-leise">{q.lizenz}</span></span>
               <span className="mt-px block text-[13.5px] leading-[18px] text-leise">{q.wofuer}</span>
             </span>
           </a>
         ))}
-      </Karte>
+      </Liste>
       <p className="mt-3 text-[14.5px] leading-5 text-leise">
         Zentrum selbst steht unter der GNU GPL 3.0. Du darfst den
-        {' '}<a href="https://github.com/5ypwfmb8s9-collab/-web-setup/tree/claude/schachtrainer-zentrum" target="_blank" rel="noopener noreferrer" className="text-orange underline underline-offset-2">Quellcode</a>{' '}
+        {' '}<a href="https://github.com/5ypwfmb8s9-collab/-web-setup/tree/claude/schachtrainer-zentrum" target="_blank" rel="noopener noreferrer" className="text-weg underline underline-offset-2">Quellcode</a>{' '}
         ansehen, ändern und weitergeben. Hier stehen die vollständigen Lizenztexte{' '}
-        <a href={`${import.meta.env.BASE_URL}engine/Copying.txt`} target="_blank" rel="noopener noreferrer" className="text-orange underline underline-offset-2">von Stockfish</a> und{' '}
-        <a href={`${import.meta.env.BASE_URL}lizenzen.txt`} target="_blank" rel="noopener noreferrer" className="text-orange underline underline-offset-2">der übrigen Pakete</a>.
+        <a href={`${import.meta.env.BASE_URL}engine/Copying.txt`} target="_blank" rel="noopener noreferrer" className="text-weg underline underline-offset-2">von Stockfish</a> und{' '}
+        <a href={`${import.meta.env.BASE_URL}lizenzen.txt`} target="_blank" rel="noopener noreferrer" className="text-weg underline underline-offset-2">der übrigen Pakete</a>.
       </p>
       <p className="mt-3 text-[14.5px] leading-5 text-leise">Fassung vom {new Date(__GEBAUT__).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
     </Unterseite>

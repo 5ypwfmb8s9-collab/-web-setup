@@ -63,11 +63,11 @@ export function CoachZug({ zuege, urteile, index, ich, niveau, vorschau, onZeige
   const [grund, ...weitere] = text?.warum ?? []
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {eigener ? (
         <section aria-label="Dein Zug">
           <Kopfzeile zug={zug} urteil={urteil} rechnetNoch={rechnetNoch} onErklaerung={() => setErklaerung(true)} />
-          <div className="mt-1.5 flex flex-col gap-1 text-[15.5px] leading-[22px]">
+          <div className="mt-1.5 flex flex-col gap-1 text-[16px] leading-[22px]">
             {!urteil ? (
               <p>{rechnetNoch ? faktenZumZug(zug.before, uciVon(zug), davor) : `Stockfish hat diesen Zug nicht bewertet. ${faktenZumZug(zug.before, uciVon(zug), davor)}`}</p>
             ) : kiText?.urteil ? (
@@ -78,7 +78,7 @@ export function CoachZug({ zuege, urteile, index, ich, niveau, vorschau, onZeige
                 {weitere.map((w) => <p key={w}>{w}</p>)}
               </>
             )}
-            {nachDerPartie && urteil && <p className="text-[14px] leading-[19px] text-leise">{zahlenText(urteil, 'Deine')}</p>}
+            {nachDerPartie && urteil && <p className="text-[15px] leading-[20px] text-leise">{zahlenText(urteil, 'Deine')}</p>}
           </div>
           {text?.besser && urteil && (
             <Alternative
@@ -103,16 +103,16 @@ export function CoachZug({ zuege, urteile, index, ich, niveau, vorschau, onZeige
         nachDerPartie && <Kopfzeile zug={zug} urteil={urteil} rechnetNoch={false} vonStockfish onErklaerung={() => setErklaerung(true)} />
       )}
       {antwort && (
-        <section aria-label="Zug von Stockfish" className={eigener ? 'border-t-[0.5px] border-linie pt-2.5' : ''}>
+        <section aria-label="Zug von Stockfish" className={eigener ? 'border-t border-linie pt-3.5' : ''}>
           {(eigener || !nachDerPartie) && (
             <div className="flex items-center gap-2">
-              <h3 className="text-[15px] font-semibold">{eigener ? 'Antwort von Stockfish' : 'Zug von Stockfish'}</h3>
-              <ZugBild san={antwort.san} farbe={antwort.color} className="text-[15px]" />
+              <h3 className="text-[18px] leading-6 font-semibold">{eigener ? 'Antwort von Stockfish' : 'Zug von Stockfish'}</h3>
+              <ZugBild san={antwort.san} farbe={antwort.color} className="text-[17px]" bild="size-6" />
               {antwortUrteil && <Zugsymbol art={antwortUrteil.bewertung} className="size-[18px]" />}
             </div>
           )}
-          <p key={kiText?.gegner ? 'ki' : 'app'} className={`mt-0.5 text-[15px] leading-[21px] text-[#d0d0d0] ${kiText?.gegner ? 'ki-text' : ''}`}>{kiText?.gegner ?? antwortText}</p>
-          {!eigener && nachDerPartie && urteil && <p className="mt-1 text-[14px] leading-[19px] text-leise">{zahlenText(urteil, 'Seine')}</p>}
+          <p key={kiText?.gegner ? 'ki' : 'app'} className={`mt-0.5 text-[16px] leading-[22px] text-text ${kiText?.gegner ? 'ki-text' : ''}`}>{kiText?.gegner ?? antwortText}</p>
+          {!eigener && nachDerPartie && urteil && <p className="mt-1 text-[15px] leading-[20px] text-leise">{zahlenText(urteil, 'Seine')}</p>}
           {gegner?.chance && antwortUrteil && (
             <Alternative titel={eigener ? 'Deine Chance' : 'So nutzt du das aus'} fen={antwort.after} folge={antwortUrteil.folge} san={gegner.chance.san} text={gegner.chance.text} ich={ich} davor={antwort} vorschau={vorschau} onZeige={onZeige} onZu={onZu} />
           )}
@@ -134,17 +134,17 @@ function Kopfzeile({ zug, urteil, rechnetNoch, vonStockfish, onErklaerung }: { z
   return (
     <div className="flex items-center gap-2.5">
       <div role="status" className="flex min-w-0 items-center gap-2.5">
-        {urteil ? <Zugsymbol art={urteil.bewertung} stumm className="size-[29px] shrink-0" /> : rechnetNoch && <span className="flex w-[29px] shrink-0 justify-center text-leise"><Denkpunkte /></span>}
-        <h2 className="text-[18px] leading-6 font-semibold">{kategorie?.name ?? (rechnetNoch ? 'Stockfish prüft deinen Zug' : 'Ohne Bewertung')}</h2>
+        {urteil ? <Zugsymbol art={urteil.bewertung} stumm className="size-[31px] shrink-0" /> : rechnetNoch && <span className="flex w-[29px] shrink-0 justify-center text-leise"><Denkpunkte /></span>}
+        <h2 className="text-[23px] leading-7 font-semibold">{kategorie?.name ?? (rechnetNoch ? 'Stockfish prüft deinen Zug' : 'Ohne Bewertung')}</h2>
       </div>
       {kategorie && (
         <button type="button" onClick={onErklaerung} aria-label="Was bedeuten die Zeichen?" className="-my-2.5 -ml-3 flex size-11 shrink-0 items-center justify-center rounded-full text-matt hover:text-text">
           <CircleQuestionMark aria-hidden="true" className="size-[18px]" />
         </button>
       )}
-      <span className="ml-auto flex shrink-0 items-center gap-1 text-[16px] font-medium">
+      <span className="ml-auto flex shrink-0 items-center gap-1 text-[18px] font-medium">
         {vonStockfish && <span className="text-[14px] font-normal text-leise">Stockfish</span>}
-        <ZugBild san={zug.san} farbe={zug.color} />
+        <ZugBild san={zug.san} farbe={zug.color} bild="size-[27px]" />
         {kategorie?.zeichen}
       </span>
     </div>
@@ -153,8 +153,8 @@ function Kopfzeile({ zug, urteil, rechnetNoch, vonStockfish, onErklaerung }: { z
 
 function Lernhinweis({ children, vonKi }: { children: ReactNode; vonKi: boolean }) {
   return (
-    <p className={`mt-2.5 flex gap-2.5 text-[15px] leading-[21px] ${vonKi ? 'ki-text' : ''}`}>
-      <Lightbulb aria-hidden="true" className="mt-px size-5 shrink-0 text-orange" />
+    <p className={`mt-2.5 flex gap-2.5 text-[16px] leading-[22px] ${vonKi ? 'ki-text' : ''}`}>
+      <Lightbulb aria-hidden="true" className="mt-px size-5 shrink-0 text-weg" />
       <span><b className="font-semibold">Lernhinweis: </b>{children}</span>
     </p>
   )
@@ -185,18 +185,18 @@ function Alternative({ titel, fen, folge: uci, san, text, vonKi, ich, davor, vor
   }, [offen])
   if (!folge[0]) return null
   return (
-    <div ref={kasten} className={`mt-2.5 scroll-my-3 rounded-[11px] ${aktiv ? 'bg-[#212121] p-2' : ''}`}>
+    <div ref={kasten} className={`mt-2.5 scroll-my-3 rounded-[10px] ${aktiv ? 'bg-karte/60 p-2' : ''}`}>
       <button
         type="button"
         onClick={() => (aktiv ? onZu() : onZeige(folge, 1))}
         aria-expanded={offen}
-        className="flex w-full items-center gap-3 rounded-[11px] bg-karte px-3 py-2 text-left transition-colors hover:bg-karte-hoch"
+        className="flex w-full items-center gap-3 rounded-[10px] bg-karte px-3 py-2 text-left transition-colors hover:bg-karte-hoch"
       >
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-1.5 text-[15px] font-semibold">{titel} <ZugBild san={san} farbe={folge[0].farbe} /></span>
-          <span key={vonKi ? 'ki' : 'app'} className={`mt-px block text-[14.5px] leading-[20px] text-[#c4c4c4] ${vonKi ? 'ki-text' : ''}`}>{text}</span>
+          <span className="flex flex-wrap items-center gap-x-1.5 text-[17px] leading-6 font-semibold">{titel} <ZugBild san={san} farbe={folge[0].farbe} /></span>
+          <span key={vonKi ? 'ki' : 'app'} className={`mt-px block text-[15.5px] leading-[21px] text-text ${vonKi ? 'ki-text' : ''}`}>{text}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-1.5 text-[14px] text-orange">
+        <span className="flex shrink-0 items-center gap-1.5 text-[16px] font-medium text-weg">
           {aktiv ? <EyeOff aria-hidden="true" className="size-[18px]" /> : <Eye aria-hidden="true" className="size-[18px]" />}
           {aktiv ? 'Schließen' : 'Zeigen'}
         </span>
@@ -204,7 +204,7 @@ function Alternative({ titel, fen, folge: uci, san, text, vonKi, ich, davor, vor
       {aktiv && (
         <div className="mt-2 flex flex-col gap-2">
           <LinienRaster folge={folge} ich={ich} schritt={schritt} onSchritt={(n) => onZeige(folge, n)} />
-          <p className="text-[15px] leading-[21px] text-[#d0d0d0]" aria-live="polite">
+          <p className="text-[16px] leading-[22px] text-text" aria-live="polite">
             <b className="font-semibold text-text">{zugInWorten(folge[schritt - 1].zug)}. </b>
             {erklaereFolgezug(folge, schritt - 1, davor, ich)}
           </p>

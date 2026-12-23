@@ -1,6 +1,5 @@
 import { memo } from 'react'
 import type { Color } from 'chess.js'
-import { istHell } from '../lernen/felder'
 import { figurenAus } from './abgleich'
 import { figurBild } from './figuren'
 import { punktVon } from './geometrie'
@@ -18,7 +17,7 @@ export const MiniBrett = memo(function MiniBrett({ fen, unten = 'w', letzter, cl
     <div aria-hidden="true" data-mini={fen} className={`mini-brett ${className ?? ''}`}>
       {letzter && [letzter.from, letzter.to].filter(Boolean).map((feld) => {
         const { s, z } = punktVon(feld, unten)
-        return <span key={feld} className={istHell(feld as 'a1') ? 'mini-hell' : 'mini-dunkel'} style={{ left: `${s * 12.5}%`, top: `${z * 12.5}%` }} />
+        return <span key={feld} className="mini-letzter" style={{ left: `${s * 12.5}%`, top: `${z * 12.5}%` }} />
       })}
       {figurenAus(fen).map((f) => {
         const { s, z } = punktVon(f.feld, unten)

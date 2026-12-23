@@ -324,8 +324,8 @@ export function planAuftrag({ fen, zuege, ich, ideen: { ideen, hinweis }, tiefe,
       akte.saetze(absicht?.droht ? 'Drohung des Gegners' : 'Absicht des Gegners', absicht?.text)
       akte.schreibe('', `Beste Fortsetzung laut Stockfish (Suchtiefe ${tiefe}):`)
       akte.folge(beste.folge, davor)
-      const warum = besterZug(fen, ideen.map((i) => i.zeile), davor ?? null)
-      akte.saetze('Warum der erste Zug der beste ist', warum?.wirkung, warum?.vergleich)
+      const warum = besterZug(fen, ideen.map((i) => i.zeile), davor ?? null, kurs)
+      akte.saetze('Warum der erste Zug der beste ist', warum?.wirkung, warum?.weiter, warum?.vergleich)
       akte.saetze('Was die Fortsetzung erreicht', plan(beste.folge, beste.zeile, ich, davor), ...aussicht(fen, beste.zeile.pv, ich, davor ?? null), hinweis)
       weitere.forEach((idee, i) => {
         const weniger = wert(beste) - wert(idee)

@@ -58,22 +58,22 @@ export function Kurve({ werte, gewaehlt, onWahl, name, einheit, titel, hoehe = 1
           style={{ height: hoehe }}
         >
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
-            {stufen.map((s) => <line key={s} x1="0" x2="100" y1={y(s)} y2={y(s)} stroke="#3a3a3a" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
+            {stufen.map((s) => <line key={s} x1="0" x2="100" y1={y(s)} y2={y(s)} stroke="var(--color-linie)" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
             {werte.length > 1 && (
               <>
-                <path d={`${linie} L100 100 L0 100 Z`} fill="var(--color-orange)" opacity="0.1" />
-                <path d={linie} fill="none" stroke="var(--color-orange)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <path d={`${linie} L100 100 L0 100 Z`} fill="var(--color-weg)" opacity="0.1" />
+                <path d={linie} fill="none" stroke="var(--color-weg)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               </>
             )}
-            {gewaehlt !== null && <line x1={x(i)} x2={x(i)} y1="0" y2="100" stroke="#8a8a8a" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+            {gewaehlt !== null && <line x1={x(i)} x2={x(i)} y1="0" y2="100" stroke="var(--color-leise)" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
           </svg>
-          <span className="pointer-events-none absolute size-[14px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-karte bg-orange" style={{ left: `${x(i)}%`, top: `${y(werte[i])}%` }} />
+          <span className="pointer-events-none absolute size-[14px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-karte bg-weg" style={{ left: `${x(i)}%`, top: `${y(werte[i])}%` }} />
         </div>
-        <div aria-hidden="true" className="relative w-9 text-[12px] text-matt tabular-nums" style={{ height: hoehe }}>
+        <div aria-hidden="true" className="relative w-9 text-[13px] text-matt tabular-nums" style={{ height: hoehe }}>
           {stufen.map((s) => <span key={s} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(s)}%` }}>{s}</span>)}
         </div>
       </div>
-      {enden && <div aria-hidden="true" className="mt-2 mr-[46px] flex justify-between text-[12px] text-matt"><span>{enden[0]}</span><span>{enden[1]}</span></div>}
+      {enden && <div aria-hidden="true" className="mt-2 mr-[46px] flex justify-between text-[13px] text-matt"><span>{enden[0]}</span><span>{enden[1]}</span></div>}
     </div>
   )
 }

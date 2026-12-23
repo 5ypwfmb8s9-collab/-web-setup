@@ -3,7 +3,7 @@ import { Chess, type Move } from 'chess.js'
 import { BookOpen, ChevronDown, CircleCheck, CircleX, Eye, Lightbulb, Pencil, RotateCcw, SkipForward } from 'lucide-react'
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
-import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
+import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
 import { useStift } from '../brett/stift'
@@ -198,7 +198,7 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
   const titel = (
     <button type="button" onClick={() => setArtenOffen(true)} aria-haspopup="dialog" className="-mx-1.5 flex max-w-full items-center gap-1 rounded-[8px] px-1.5 hover:bg-karte">
       <span className="truncate">{name}</span>
-      <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-orange" strokeWidth={2.4} />
+      <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-weg" strokeWidth={2.4} />
       <span className="sr-only">Plan wechseln</span>
     </button>
   )
@@ -250,23 +250,23 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
                   ki={ki}
                 />
                 {PLAENE[a.art].lektion && (
-                  <button type="button" onClick={() => gehe(`/lernen/${PLAENE[a.art].lektion}`)} className="mt-3 flex min-h-10 items-center gap-2 text-[14.5px] text-orange"><BookOpen aria-hidden="true" className="size-[18px]" />Lektion dazu lesen</button>
+                  <button type="button" onClick={() => gehe(`/lernen/${PLAENE[a.art].lektion}`)} className="mt-3 flex min-h-10 items-center gap-2 text-[15.5px] text-weg"><BookOpen aria-hidden="true" className="size-[18px]" />Lektion dazu lesen</button>
                 )}
-                <p className="mt-2 text-[13.5px] leading-[18px] text-matt">Aus einer Partie zweier Spieler mit etwa {Math.round(a.elo / 50) * 50} Wertungspunkten auf Lichess.</p>
+                <p className="mt-2 text-[14.5px] leading-[18px] text-matt">Aus einer Partie zweier Spieler mit etwa {Math.round(a.elo / 50) * 50} Wertungspunkten auf Lichess.</p>
               </>
             ) : phase === 'gegner' || phase === 'plan' ? (
               <>
                 <h2 className="mb-2.5 text-[18px] leading-6 font-semibold">Welcher Plan passt hier?</h2>
                 <Antworten optionen={frage.optionen} richtig={frage.richtig} antwort={null} onAntwort={(i) => { setMeldung(null); setAntwort(i); setPhase('zug') }} />
-                {blick && <p role="status" className="mt-3 rounded-[11px] bg-karte px-3 py-2.5 text-[15px] leading-[21px]"><b className="font-semibold text-orange">Tipp: </b>{frage.blick}</p>}
-                {meldung && <p role="alert" className="mt-2.5 text-[15px] leading-[21px] text-leise">{meldung}</p>}
+                {blick && <p role="status" className="mt-3 rounded-[10px] bg-karte px-3 py-2.5 text-[16px] leading-[22px]"><b className="font-semibold text-weg">Tipp: </b>{frage.blick}</p>}
+                {meldung && <p role="alert" className="mt-2.5 text-[16px] leading-[22px] text-leise">{meldung}</p>}
               </>
             ) : (
               <>
                 {versuch ? (
                   <div role="status" className="flex items-start gap-3">
                     {phase === 'prueft' ? null : <CircleX aria-hidden="true" className="size-8 shrink-0 text-schlecht" strokeWidth={1.8} />}
-                    <div className="flex-1 text-[15px] leading-[21px]">
+                    <div className="flex-1 text-[16px] leading-[22px]">
                       {phase === 'prueft' || gruende === null ? <p className="flex min-h-8 items-center gap-2 text-leise">Stockfish prüft deinen Zug<Denkpunkte /></p> : (
                         <>
                           <p><b className="font-semibold">{zugInWorten(versuch)} hilft nicht. </b>{gruende.join(' ')}</p>
@@ -278,14 +278,14 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
                 ) : (
                   <PlanGefunden richtig={antwort === frage.richtig} irrtum={antwort !== null ? frage.irrtum?.[antwort] : undefined} titel={ziel.titel} warum={ziel.warum} />
                 )}
-                {meldung && <p role="alert" className="mt-2.5 text-[15px] leading-[21px] text-schlecht">{meldung}</p>}
-                {tippJetzt && <p role="status" className="mt-3 rounded-[11px] bg-karte px-3 py-2.5 text-[15px] leading-[21px]"><b className="font-semibold text-orange">Tipp {tipp} von 3: </b>{tippJetzt.text}</p>}
+                {meldung && <p role="alert" className="mt-2.5 text-[16px] leading-[22px] text-schlecht">{meldung}</p>}
+                {tippJetzt && <p role="status" className="mt-3 rounded-[10px] bg-karte px-3 py-2.5 text-[16px] leading-[22px]"><b className="font-semibold text-weg">Tipp {tipp} von 3: </b>{tippJetzt.text}</p>}
               </>
             )}
           </section>
         )}
         leiste={stift.an ? <Stiftleiste stift={stift} /> : fertig ? (
-          <div className="flex shrink-0 gap-2 border-t-[0.5px] border-linie bg-[#1c1c1c] px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
+          <div className="flex shrink-0 gap-2 border-t border-linie bg-grund px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
             <Knopf aria-label="Noch einmal versuchen" onClick={onNochmal}><RotateCcw aria-hidden="true" className="size-5" />Nochmal</Knopf>
             <Knopf art="haupt" className="flex-1" onClick={naechste}>Nächste Stellung</Knopf>
           </div>
@@ -311,7 +311,7 @@ function PlanGefunden({ richtig, irrtum, titel, warum }: { richtig: boolean; irr
   return (
     <div role="status" className="flex items-start gap-3">
       <Icon aria-hidden="true" className={`size-8 shrink-0 ${richtig ? 'text-gut' : 'text-schlecht'}`} strokeWidth={1.8} />
-      <div className="flex-1 text-[15px] leading-[21px]">
+      <div className="flex-1 text-[16px] leading-[22px]">
         <h2 className="text-[18px] leading-6 font-semibold">{titel}</h2>
         {!richtig && irrtum && <p className="mt-1">{irrtum}</p>}
         <p className="mt-1">{warum}</p>
@@ -331,7 +331,7 @@ function Ausgang({ planRichtig, fehler, mitTipp, aufgedeckt, fazit, bester }: { 
       {aufgedeckt ? <Eye aria-hidden="true" className="size-11 shrink-0 text-leise" strokeWidth={1.6} /> : <CircleCheck aria-hidden="true" className={`size-11 shrink-0 ${sauber ? 'text-gut' : 'text-leise'}`} strokeWidth={1.6} />}
       <div className="flex-1">
         <h2 className="text-[19px] leading-6 font-semibold">{titel}</h2>
-        <p className="text-[14.5px] leading-[19px] text-leise">{text}</p>
+        <p className="text-[15.5px] leading-[19px] text-leise">{text}</p>
       </div>
     </div>
   )
@@ -344,15 +344,15 @@ function ArtenBlatt({ offen, onZu, aktuell }: { offen: boolean; onZu: () => void
   }
   const zeile = (w: Wahl) => {
     const p = w === 'mix' ? MIX : PLAENE[w]
-    return <Zeile key={w} icon={p.icon} titel={p.name} pfeil={false} wert={w === aktuell ? <CircleCheck aria-label="Ausgewählt" className="size-5 text-orange" /> : undefined} onClick={() => waehle(w)} />
+    return <Zeile key={w} icon={p.icon} titel={p.name} pfeil={false} wert={w === aktuell ? <CircleCheck aria-label="Ausgewählt" className="size-5 text-weg" /> : undefined} onClick={() => waehle(w)} />
   }
   return (
     <Blatt titel="Plan wählen" offen={offen} onZu={onZu}>
-      <Karte>{zeile('mix')}</Karte>
+      <Liste>{zeile('mix')}</Liste>
       {PLAN_GRUPPEN.map((g) => (
         <section key={g.titel}>
           <Ueberschrift>{g.titel}</Ueberschrift>
-          <Karte>{g.arten.map(zeile)}</Karte>
+          <Liste>{g.arten.map(zeile)}</Liste>
         </section>
       ))}
     </Blatt>

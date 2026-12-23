@@ -163,3 +163,38 @@ describe('Absicht des Gegners', () => {
     expect(stellungFuerDrohung(new Chess(fen))).toBeNull()
   })
 })
+
+describe('Der Bezug zum Plan', () => {
+  it('nennt zuerst, was der Zug für das Ziel tut', () => {
+    const fen = '1r1q1rk1/p1p2pp1/P3p2p/1p1nN3/3PQ3/1RP5/2P2PPP/R5K1 b - - 0 20'
+    const v = [zeile(0, 'b8b6 e4d3 d5f4 d3e3 f4d5'), zeile(-5, 'd8c8 a1b1 a7a5')]
+    const k = kurs(fen, v)!
+    expect(k.ziel?.id).toBe('schwach:a6')
+    expect(besterZug(fen, v, null, k)).toMatchObject({ dientZiel: true, weiter: null })
+    expect(besterZug(fen, v, null, k)!.wirkung).toMatch(/^Greift den schwachen Bauern auf a6 an/)
+  })
+
+  it('sagt, womit der Plan weitergeht, wenn der Zug erst etwas anderes erledigt', () => {
+    const fen = 'r1bqk2r/pp1n1ppp/3bpn2/3p4/3P4/2PB1N2/PP1N1PPP/R1BQK2R w KQkq - 0 9'
+    const v = [zeile(40, 'd1e2 d8c7 e1g1 e8g8 f1e1'), zeile(35, 'e1g1 e8g8 f1e1')]
+    const b = besterZug(fen, v, null, kurs(fen, v))!
+    expect(b.dientZiel).toBe(false)
+    expect(b.weiter).toBe('Dein Plan geht danach weiter: Kurze Rochade.')
+  })
+
+  it('sagt nichts doppelt', () => {
+    const b = besterZug('r1bqkb1r/p3pp1p/2pp1np1/8/4P3/3B4/PPP2PPP/RNBQ1RK1 w kq - 0 9', [zeile(0, 'b2b3 f8g7 c1b2 e8g8')])!
+    expect(b.wirkung).toBe('Macht dem Läufer das Feld b2 frei.')
+  })
+
+  it('öffnet nur einen Weg, der vorher versperrt war', () => {
+    const b = besterZug('3r2k1/5p1p/6p1/1p2b1q1/2p1R3/2P2P1P/1P3PB1/1Q4K1 w - - 0 30', [zeile(-60, 'b1e1 e5f4 e4e8')])!
+    expect(b.wirkung).not.toContain('öffnet')
+    expect(b.wirkung).toContain('greift zusammen mit dem Turm auf e4 den Läufer auf e5 an')
+  })
+
+  it('nennt einen Springer im Zentrum nicht untätig', () => {
+    const v = [zeile(34, 'e4c5 c7d6 c5b3 h8e8 a2a4 g7g6 h2h3 f6f5 e6c4 e8e1'), zeile(26, 'e6d7 c7b6 f2f4 b8c7 d7e6'), zeile(20, 'e4d2 h8e8 e6h3')]
+    expect(kurs('1k1r3r/ppb3pp/2p1Bp1n/8/4N3/2P3P1/PPK2P1P/3RR3 w - - 1 23', v)?.ziel?.warum).not.toContain('untätig')
+  })
+})

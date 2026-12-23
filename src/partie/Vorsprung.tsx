@@ -19,9 +19,9 @@ export function Vorsprung({ fen, ich, gegner = 'Stockfish' }: { fen: string; ich
   return (
     <span role="img" aria-label={`${vorn ? 'Du hast' : `${gegner} hat`} ${was} mehr`} className="flex shrink-0 items-center">
       {figuren.slice(0, 7).map((f, i) => (
-        <img key={i} src={figurBild(gewonnen, f)} alt="" className={`-mr-[5px] size-[19px] ${gewonnen === 'b' ? '[filter:drop-shadow(0_0_0.7px_#fff)_drop-shadow(0_0_0.7px_#ddd)]' : ''}`} />
+        <img key={i} src={figurBild(gewonnen, f)} alt="" className="-mr-[7px] size-[23px]" />
       ))}
-      <span className={`ml-[9px] text-[14px] font-medium tabular-nums ${vorn ? 'text-gut' : 'text-schlecht'}`}>{vorn ? '+' : '−'}{wert}</span>
+      <span className={`ml-[9px] text-[15px] font-medium tabular-nums ${vorn ? 'text-gut' : 'text-schlecht'}`}>{vorn ? '+' : '−'}{wert}</span>
     </span>
   )
 }

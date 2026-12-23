@@ -186,12 +186,21 @@ async function ladeCoach() {
     import { antworten } from ${src('lernen/planfrage.ts')}
     import { Chess } from 'chess.js'
     export { Variantensammler } from ${src('engine/uci.ts')}
+    import { besterZug } from ${src('coach/bester.ts')}
     export { stellungFuerDrohung } from ${src('coach/bester.ts')}
     export { planfrageZu, ausRoh } from ${src('strategie/training.ts')}
     export { istPlanArt } from ${src('strategie/plaene.ts')}
 
     export function ruhig(spiel) {
       return !spiel.isCheck() && !beute(spiel, 'w')[0] && !beute(spiel, 'b')[0] && profil(spiel.fen())[spiel.turn()].bauern.length > 1
+    }
+
+    // Als Beispiel taugt ein Zug, dem man den Plan ansieht und dessen Figur nicht gleich wieder zurückgeht.
+    function beispielhaft(fen, varianten, k) {
+      const b = besterZug(fen, varianten, null, k)
+      if (!b?.dientZiel || (k.ziel.art === 'angriff' && b.wirkung.includes(' nahe dem '))) return false
+      const eigene = varianten[0].pv.filter((_, i) => i % 2 === 0).slice(0, 3)
+      return !eigene.some((x, i) => i > 0 && x.slice(0, 2) === eigene[i - 1].slice(2, 4) && x.slice(2, 4) === eigene[i - 1].slice(0, 2))
     }
 
     // Das Ziel der Stellung, wenn es klar vorn liegt und schon der beste Zug ihm dient.
@@ -203,6 +212,7 @@ async function ladeCoach() {
       const [a, b] = ziele(fen, varianten)
       if (!a || a.ziel.id !== k.ziel.id || !a.gleich || a.stuetze < 0.95 || (b && a.punkte - b.punkte < 0.35)) return null
       if (!antworten(fen, varianten, k.ziel)) return null
+      if (!beispielhaft(fen, varianten, k)) return null
       // Ein Plan soll sich lohnen. Nur beim Aufhalten darf die eigene Stellung schlechter sein.
       if (gewinnVon(varianten[0]) < (k.ziel.art === 'stoppen' ? 25 : 38)) return null
       return { ziel: k.ziel.id, art: k.ziel.art, vorsprung: b ? a.punkte - b.punkte : 9, abstand: gewinnVon(varianten[0]) - gewinnVon(varianten[1]) }

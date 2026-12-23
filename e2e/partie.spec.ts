@@ -5,7 +5,7 @@ const ANFANG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
 test('Partie öffnet im Vollbild auf eigener Seite, mit dem Coach im selben Bild', async ({ page, isMobile }) => {
   await oeffne(page, '/')
-  await knopf(page, 'Neue Partie').click()
+  await page.getByRole('link', { name: /^Spielen/ }).click()
   await page.getByRole('radio', { name: /^Stufe 1,/ }).click()
   await knopf(page, 'Partie starten').click()
 
@@ -259,7 +259,7 @@ test('Nach dem Neuladen geht die Partie weiter', async ({ page }) => {
   await anDerReihe(page)
   const stand = await fen(page)
   await page.goto('/')
-  await page.getByRole('link', { name: /Partie fortsetzen/ }).click()
+  await page.getByRole('link', { name: /Fortsetzen/ }).click()
   await expect(brett(page)).toHaveAttribute('data-fen', stand)
   await anDerReihe(page)
 })

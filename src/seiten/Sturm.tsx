@@ -8,14 +8,14 @@ import { figurBild } from '../brett/figuren'
 import { warumUnerlaubt } from '../partie/regeln'
 import { merkeAktivitaet } from '../speicher/aktivitaeten'
 import { setzeEinstellung, useEinstellung } from '../speicher/einstellungen'
-import { aufgabenStellung, loeserFarbe, type Raetsel } from '../taktik/aufgaben'
+import { loeserFarbe, type Raetsel } from '../taktik/aufgaben'
 import { useAufgaben } from '../taktik/nutzung'
 import { bonusZiel, sturmFolge } from '../taktik/sturm'
 import { eigenerZug, fenJetzt, gegnerzug, punkte, raetselJetzt, spielerDran, starteSturm, vorbei, type Sturmlauf } from '../taktik/sturmlauf'
 import { THEMA_ICON } from '../taktik/symbole'
 import { THEMEN, motive } from '../taktik/themen'
 import { spiele, spieleZug } from '../ton/ton'
-import { BrettZeile } from './BrettZeile'
+import { BrettKachel, KACHELN } from './BrettKachel'
 
 const GEGNER_MS = 280
 /** Ab hier tickt die Uhr hörbar. */
@@ -58,7 +58,7 @@ export function Sturm() {
     <Unterseite titel="Aufgaben-Sturm" ziel="/aufgaben">
       {abschluss ? <Bilanz a={abschluss} /> : (
         <div className="flex flex-col items-center gap-1 pt-6 pb-2 text-center">
-          <Timer aria-hidden="true" className="size-16 text-orange" strokeWidth={1.5} />
+          <Timer aria-hidden="true" className="size-16 text-weg" strokeWidth={1.5} />
           <p className="mt-2 text-[17px] leading-6">Löse in 3 Minuten so viele Aufgaben, wie du schaffst. Sie werden immer schwerer.</p>
         </div>
       )}
@@ -69,8 +69,8 @@ export function Sturm() {
         </div>
       ) : <Knopf art="haupt" className="mt-5 min-h-[54px] w-full text-[17px]" onClick={los} disabled={!alle}>{alle ? (abschluss ? 'Noch einmal' : 'Los geht’s') : 'Aufgaben werden geladen'}</Knopf>}
       {!abschluss && (
-        <ul className="mt-6 flex flex-col gap-3 text-[15.5px] leading-[21px]">
-          <li className="flex gap-3"><Flame aria-hidden="true" className="size-6 shrink-0 text-orange" strokeWidth={1.8} />Richtige Züge in Folge bringen dir zusätzliche Sekunden.</li>
+        <ul className="mt-6 flex flex-col gap-3 text-[16px] leading-[22px]">
+          <li className="flex gap-3"><Flame aria-hidden="true" className="size-6 shrink-0 text-weg" strokeWidth={1.8} />Richtige Züge in Folge bringen dir zusätzliche Sekunden.</li>
           <li className="flex gap-3"><CircleX aria-hidden="true" className="size-6 shrink-0 text-schlecht" strokeWidth={1.8} />Ein Fehler kostet 10 Sekunden, und die Serie beginnt von vorn.</li>
           {rekord > 0 && <li className="flex gap-3"><CircleCheck aria-hidden="true" className="size-6 shrink-0 text-gut" strokeWidth={1.8} />Dein Rekord liegt bei {rekord}.</li>}
         </ul>
@@ -78,13 +78,12 @@ export function Sturm() {
       {abschluss && abschluss.fehler.length > 0 && (
         <>
           <Ueberschrift>Das ging daneben</Ueberschrift>
-          <div className="flex flex-col">
+          <ul className={KACHELN}>
             {abschluss.fehler.map((r) => {
-              const s = aufgabenStellung(r)
               const thema = motive(r.themen)[0]
-              return <BrettZeile key={r.id} zu={`/aufgaben/id/${r.id}`} fen={s.fen} unten={loeserFarbe(r)} letzter={s.letzter} titel={THEMEN[thema].name} text={`Aufgabe mit Wertung ${r.wertung}`} grosserText icon={THEMA_ICON[thema]} fuss="In Ruhe lösen" />
+              return <BrettKachel key={r.id} r={r} name={THEMEN[thema].name} label={`${THEMEN[thema].name}, Wertung ${r.wertung}. In Ruhe lösen`} icon={THEMA_ICON[thema]} farbe="text-leise" />
             })}
-          </div>
+          </ul>
         </>
       )}
     </Unterseite>
@@ -94,8 +93,8 @@ export function Sturm() {
 function Bilanz({ a }: { a: Abschluss }) {
   return (
     <section aria-label="Ergebnis" className="pt-3 text-center" role="status">
-      <p className="text-[64px] leading-[68px] font-bold">{a.punkte}</p>
-      <p className="text-[17px]">{a.punkte === 1 ? 'Aufgabe gelöst' : 'Aufgaben gelöst'}{a.rekord && <b className="font-semibold text-orange">, neuer Rekord</b>}</p>
+      <p className="font-titel text-[84px] leading-[84px] font-semibold tabular-nums">{a.punkte}</p>
+      <p className="text-[17px]">{a.punkte === 1 ? 'Aufgabe gelöst' : 'Aufgaben gelöst'}{a.rekord && <b className="font-semibold text-weg">, neuer Rekord</b>}</p>
       <p className="mt-1.5 text-[15px] text-leise">Längste Serie: {a.serie} {a.serie === 1 ? 'Zug' : 'Züge'}. {a.fehler.length === 0 ? 'Kein Fehler.' : `${a.fehler.length} Fehler bei ${a.versuche} Aufgaben.`}</p>
     </section>
   )
@@ -185,10 +184,10 @@ function Lauf({ lauf, setLauf, onEnde }: { lauf: Sturmlauf; setLauf: (s: Sturmla
         />
       )}
       unter={(
-        <div className="flex h-10 items-center gap-3 bg-[#1c1c1c] px-4 text-[14px] text-leise">
-          <Flame aria-hidden="true" className={`size-[19px] shrink-0 ${lauf.serie > 0 ? 'text-orange' : 'text-[#6a6a6a]'}`} fill={lauf.serie > 0 ? 'currentColor' : 'none'} strokeWidth={1.8} />
-          <span className="h-[6px] flex-1 overflow-hidden rounded-full bg-[#46331f]" role="img" aria-label={`Serie ${lauf.serie}. Bei ${ziel.bis} gibt es ${ziel.sekunden} Sekunden dazu.`}>
-            <span className="block h-full rounded-full bg-orange transition-[width] duration-200" style={{ width: `${((lauf.serie - ziel.von) / (ziel.bis - ziel.von)) * 100}%` }} />
+        <div className="flex h-10 items-center gap-3 bg-grund px-4 text-[14px] text-leise">
+          <Flame aria-hidden="true" className={`size-[19px] shrink-0 ${lauf.serie > 0 ? 'text-weg' : 'text-matt'}`} fill={lauf.serie > 0 ? 'currentColor' : 'none'} strokeWidth={1.8} />
+          <span className="h-2 flex-1 bg-karte-hoch" role="img" aria-label={`Serie ${lauf.serie}. Bei ${ziel.bis} gibt es ${ziel.sekunden} Sekunden dazu.`}>
+            <span className="block h-full rounded-r-[3px] bg-weg transition-[width] duration-200" style={{ width: `${((lauf.serie - ziel.von) / (ziel.bis - ziel.von)) * 100}%` }} />
           </span>
           <span className="tabular-nums">noch {ziel.bis - lauf.serie} bis +{ziel.sekunden} s</span>
         </div>
@@ -196,7 +195,7 @@ function Lauf({ lauf, setLauf, onEnde }: { lauf: Sturmlauf; setLauf: (s: Sturmla
       seite={(
         <section aria-label="Aufgabe" className="flex min-h-0 flex-1 flex-col px-4 pt-4 pb-[max(16px,var(--unten))]">
           <div className="flex items-center gap-3.5" role="status">
-            <img src={figurBild(farbe, 'k')} alt="" className={`size-12 shrink-0 ${farbe === 'b' ? '[filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_0_1px_#ddd)]' : ''}`} />
+            <img src={figurBild(farbe, 'k')} alt="" className="size-14 shrink-0" />
             <div>
               <h2 className="text-[19px] leading-6 font-semibold">Du spielst {farbe === 'w' ? 'Weiß' : 'Schwarz'}</h2>
               <p className="text-[15px] leading-5 text-leise">{meldung ?? 'Finde den besten Zug.'}</p>

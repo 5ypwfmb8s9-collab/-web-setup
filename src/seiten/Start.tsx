@@ -1,128 +1,121 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Cpu, Flame, GraduationCap, Sparkles, Swords, Timer } from 'lucide-react'
-import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
+import type { Color, PieceSymbol } from 'chess.js'
+import { CalendarDays, Cpu, Flag, Sparkles, Swords, Timer } from 'lucide-react'
+import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
-import { stufeZu } from '../engine/stufen'
+import { figurBild } from '../brett/figuren'
 import { naechsteUebung, tagesSerie, themenStand } from '../fortschritt/statistik'
 import { LEKTIONEN } from '../lektionen/daten'
 import { gehe } from '../navigation'
-import { stellungAus } from '../partie/steuerung'
 import { usePartie } from '../partie/laufend'
 import { useAktivitaeten, useGesehen } from '../speicher/aktivitaeten'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
 import { partienLesen, type GespeichertePartie } from '../speicher/partien'
 import { PLAENE } from '../strategie/plaene'
 import { naechsterPlan } from '../strategie/training'
-import { amZugText, aufgabeDesTages, aufgabenStellung, loeserFarbe } from '../taktik/aufgaben'
+import { amZugText, aufgabeDesTages, loeserFarbe } from '../taktik/aufgaben'
 import { useAufgaben } from '../taktik/nutzung'
-import { TAGES_ICON, THEMA_ICON } from '../taktik/symbole'
 import { THEMEN, THEMEN_GRUPPEN, type Thema } from '../taktik/themen'
-import { BrettZeile } from './BrettZeile'
-import { PartieZeile } from './PartieZeile'
 
 export function Start() {
   const laufend = usePartie()
   const aktivitaeten = useAktivitaeten()
   const gesehen = useGesehen()
   const geloest = useEinstellung('lektionen')
+  const { rekord } = useEinstellung('sturm')
   const { alle } = useAufgaben()
   const [heute] = useState(() => new Date())
-  const [partien, setPartien] = useState<GespeichertePartie[]>([])
+  const [letzte, setLetzte] = useState<GespeichertePartie | null>(null)
   useEffect(() => {
     let da = true
-    void partienLesen().then((p) => da && setPartien(p.slice(0, 3)))
+    void partienLesen().then((p) => da && setLetzte(p[0] ?? null))
     return () => { da = false }
   }, [])
 
   const serie = useMemo(() => tagesSerie(aktivitaeten, heute), [aktivitaeten, heute])
   const tag = useMemo(() => (alle ? aufgabeDesTages(alle, heute) : null), [alle, heute])
-  const tagesStellung = tag && aufgabenStellung(tag)
   const uebung = useMemo(() => naechsteUebung(themenStand(aktivitaeten), THEMEN_GRUPPEN.flatMap((g) => g.themen)), [aktivitaeten])
   const thema = uebung.thema as Thema
   const plan = useMemo(() => naechsterPlan(aktivitaeten), [aktivitaeten])
   const lektion = LEKTIONEN.find((l) => l.aufgaben.some((_, i) => !geloest.includes(`${l.id}:${i}`)))
   const offen = laufend && !laufend.ende ? laufend : null
-  const letzterZug = offen?.zuege.at(-1)
 
   return (
-    <TabSeite
-      titel="Zentrum"
-      neben={serie > 0 && (
-        <span className="flex items-center gap-1.5 text-[15px] text-leise">
-          <Flame aria-hidden="true" className="size-5 text-orange" fill="currentColor" strokeWidth={1.5} />
-          {serie} {serie === 1 ? 'Tag' : 'Tage'} in Folge
-        </span>
-      )}
-    >
-      {offen && (
-        <div className="mb-3">
-          <BrettZeile
-            zu="/partie"
-            fen={stellungAus(offen.zuege).fen()}
-            unten={offen.farbe}
-            letzter={letzterZug ?? null}
-            titel="Partie fortsetzen"
-            grosserText
-            text={`Gegen Stockfish, Stufe ${offen.stufe} (${stufeZu(offen.stufe).name})`}
-            icon={Swords}
-            iconFarbe="var(--color-orange)"
-            fuss={(offen.zuege.length % 2 === 0 ? 'w' : 'b') === offen.farbe ? 'Du bist am Zug' : 'Stockfish ist am Zug'}
-          />
+    <TabSeite titel="Zentrum" weit neben={serie > 0 && <span className="text-[16px] text-leise">{serie} {serie === 1 ? 'Tag' : 'Tage'} in Folge</span>}>
+      <div className="breit:grid breit:grid-cols-[minmax(0,500px)_minmax(0,1fr)] breit:items-start breit:gap-11">
+        {/* Die vier Felder in der Mitte des Bretts, hell und dunkel wie d5, e5, d4 und e4. */}
+        <div className="-mx-4 grid grid-cols-2 breit:mx-0">
+          <Mittelfeld zu="/partie/neu" titel="Spielen" text="Neue Partie gegen Stockfish" farbe="b" figur="k" hell />
+          <Mittelfeld zu={`/aufgaben/t/${thema}`} titel="Taktik" text={uebung.stand ? `${THEMEN[thema].name}, ${uebung.stand.richtig} von ${uebung.stand.gesamt} gelöst` : THEMEN[thema].name} farbe="w" figur="n" />
+          <Mittelfeld zu={`/aufgaben/plan/${plan}`} titel="Strategie" text={PLAENE[plan].name} farbe="w" figur="b" />
+          <Mittelfeld zu={lektion ? `/lernen/${lektion.id}` : '/lernen'} titel="Lernen" text={lektion ? `Lektion ${lektion.id}: ${lektion.titel}` : 'Alle Lektionen geschafft'} farbe="b" figur="p" hell />
         </div>
-      )}
-      <button
-        type="button"
-        onClick={() => gehe('/partie/neu')}
-        className="flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-[13px] bg-orange text-[17px] font-semibold text-auf-orange transition hover:brightness-108 active:brightness-90"
-      >
-        <Swords aria-hidden="true" className="size-[22px]" strokeWidth={2.2} />
-        Neue Partie
-      </button>
 
-      <CoachEinrichten />
-
-      <Ueberschrift>Heute üben</Ueberschrift>
-      {tag && tagesStellung && (
-        <BrettZeile zu="/aufgaben/tag" fen={tagesStellung.fen} unten={loeserFarbe(tag)} letzter={tagesStellung.letzter} titel="Aufgabe des Tages" grosserText text={gesehen.has(tag.id) ? 'Heute schon erledigt. Morgen gibt es eine neue.' : 'Jeden Tag eine neue Stellung aus einer echten Partie.'} icon={TAGES_ICON} iconFarbe="#a86d22" fuss={gesehen.has(tag.id) ? 'Schon gelöst' : amZugText(loeserFarbe(tag))} />
-      )}
-      <Karte className="mt-3">
-        {lektion ? (
-          <Zeile icon={GraduationCap} titel={lektion.titel} text={`Lektion ${lektion.id} von ${LEKTIONEN.length}, ${lektion.kapitel}`} zu={`/lernen/${lektion.id}`} />
-        ) : (
-          <Zeile icon={GraduationCap} titel="Alle Lektionen geschafft" text="Wiederhole, was du auffrischen willst." zu="/lernen" />
-        )}
-        <Zeile
-          icon={THEMA_ICON[thema]}
-          titel={THEMEN[thema].name}
-          text={uebung.grund === 'schwach' && uebung.stand ? `Dein schwächstes Thema: ${uebung.stand.richtig} von ${uebung.stand.gesamt} gelöst` : uebung.grund === 'neu' ? 'Dieses Thema hast du noch nicht geübt.' : THEMEN.mix.text}
-          zu={`/aufgaben/t/${thema}`}
-        />
-        <Zeile icon={PLAENE[plan].icon} titel={PLAENE[plan].name} text={`Strategie: ${PLAENE[plan].text}`} zu={`/aufgaben/plan/${plan}`} />
-        <Zeile icon={Timer} titel="Aufgaben-Sturm" text="3 Minuten, so viele Aufgaben wie möglich" zu="/aufgaben/sturm" />
-      </Karte>
-
-      {partien.length > 0 && (
-        <>
-          <Ueberschrift neben={<a href="#/fortschritt/partien" className="text-[15px] text-orange">Alle</a>}>Letzte Partien</Ueberschrift>
-          <Karte>{partien.map((p) => <PartieZeile key={p.id} p={p} />)}</Karte>
-        </>
-      )}
+        <div className="breit:-mt-8">
+          <Ueberschrift>{offen || letzte ? 'Weitermachen' : 'Für zwischendurch'}</Ueberschrift>
+          <Liste>
+            {offen && (
+              <Zeile
+                icon={Swords}
+                titel={`Partie gegen Stufe ${offen.stufe}`}
+                text={`Zug ${Math.floor(offen.zuege.length / 2) + 1}, ${(offen.zuege.length % 2 === 0 ? 'w' : 'b') === offen.farbe ? 'du bist am Zug' : 'Stockfish ist am Zug'}`}
+                aktion="Fortsetzen"
+                zu="/partie"
+              />
+            )}
+            {tag && <Zeile icon={CalendarDays} titel="Aufgabe des Tages" text={gesehen.has(tag.id) ? 'Schon gelöst, morgen kommt eine neue' : amZugText(loeserFarbe(tag))} aktion={gesehen.has(tag.id) ? 'Ansehen' : 'Lösen'} zu="/aufgaben/tag" />}
+            {letzte && <LetztePartie p={letzte} />}
+            <Zeile icon={Timer} titel="Aufgaben-Sturm" text={rekord > 0 ? `3 Minuten, dein Rekord liegt bei ${rekord}` : '3 Minuten, so viele Aufgaben wie möglich'} aktion="Starten" zu="/aufgaben/sturm" />
+          </Liste>
+          <CoachEinrichten />
+        </div>
+      </div>
     </TabSeite>
   )
 }
 
-/** Zwei Dinge machen den Coach deutlich besser, brauchen aber eine Entscheidung. Danach verschwindet die Karte. */
+/** Eines der vier großen Felder auf der Startseite. */
+function Mittelfeld({ zu, titel, text, farbe, figur, hell }: { zu: string; titel: string; text: string; farbe: Color; figur: PieceSymbol; hell?: boolean }) {
+  return (
+    <a
+      href={`#${zu}`}
+      onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); gehe(zu) } }}
+      className={`group relative flex aspect-square flex-col justify-end overflow-hidden p-4 text-tinte transition-[filter] hover:brightness-105 active:brightness-93 focus-visible:z-1 ${hell ? 'bg-hell' : 'bg-dunkel'}`}
+    >
+      <img src={figurBild(farbe, figur)} alt="" className="absolute top-[6%] right-[5%] w-[60%] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:transform-none" />
+      <span className="font-titel text-[26px] leading-[30px] font-semibold">{titel}</span>
+      <span className="mt-0.5 line-clamp-2 min-h-[38px] text-[15px] leading-[19px]">{text}</span>
+    </a>
+  )
+}
+
+/** Die jüngste beendete Partie, mit dem, was sich daraus lernen lässt. */
+function LetztePartie({ p }: { p: GespeichertePartie }) {
+  const ergebnis = p.ergebnis ? { sieg: 'Gewonnen', niederlage: 'Verloren', remis: 'Remis' }[p.ergebnis] : 'Beendet'
+  const fehler = p.auswertung?.fehler.length
+  return (
+    <Zeile
+      icon={Flag}
+      titel="Letzte Partie"
+      text={fehler === undefined ? `${ergebnis}, noch nicht ausgewertet` : fehler === 0 ? `${ergebnis}, ohne groben Fehler` : `${ergebnis}, ${fehler} Fehler zum Üben`}
+      aktion={fehler === undefined ? 'Auswerten' : 'Ansehen'}
+      zu={`/analyse/${p.id}`}
+    />
+  )
+}
+
+/** Zwei Dinge machen den Coach deutlich besser, brauchen aber eine Entscheidung. Danach verschwindet der Abschnitt. */
 function CoachEinrichten() {
   const ki = useEinstellung('ki')
   const { netz } = useEinstellung('engine')
   if (ki.hinweisWeg || (ki.schluessel && netz === 'voll')) return null
   return (
     <>
-      <Ueberschrift neben={<button type="button" className="-my-2 min-h-10 text-[15px] text-leise" onClick={() => aendere('ki', { hinweisWeg: true })}>Ausblenden</button>}>Coach verbessern</Ueberschrift>
-      <Karte>
-        {!ki.schluessel && <Zeile icon={Sparkles} titel="Erklärungen von Claude" text="Ausführlicher und passend zu deinem Zug. Du brauchst einen API-Schlüssel." zu="/mehr/ki" />}
-        {netz === 'lite' && <Zeile icon={Cpu} titel="Stockfish mit großem Netz" text="Beurteilt schwierige Stellungen genauer. Einmal 95 MB laden." zu="/mehr/stockfish" />}
-      </Karte>
+      <Ueberschrift neben={<button type="button" className="-my-2 min-h-10 text-[15.5px] text-leise hover:text-text" onClick={() => aendere('ki', { hinweisWeg: true })}>Ausblenden</button>}>Den Coach verbessern</Ueberschrift>
+      <Liste>
+        {netz === 'lite' && <Zeile icon={Cpu} titel="Großes Netz für Stockfish" text="Beurteilt schwierige Stellungen genauer, 95 MB" zu="/mehr/stockfish" />}
+        {!ki.schluessel && <Zeile icon={Sparkles} titel="Erklärungen von Claude" text="Ausführlicher, mit eigenem API-Schlüssel" zu="/mehr/ki" />}
+      </Liste>
     </>
   )
 }

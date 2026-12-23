@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import { CircleCheck, CircleEqual, CircleX, Ellipsis, Grid2x2, Lightbulb, Pencil, Undo2, type LucideIcon } from 'lucide-react'
-import { Knopf, Segmente } from '../bausteine/Bedienung'
+import { Knopf, Reiter } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
@@ -38,7 +38,7 @@ import { setzeEinstellung, useEinstellung } from '../speicher/einstellungen'
 import { useNiveau } from '../speicher/niveau'
 import { spiele, spieleZug } from '../ton/ton'
 
-type Reiter = 'frage' | 'zug' | 'naechste'
+type Ansicht = 'frage' | 'zug' | 'naechste'
 const MELDUNG_MS = 4200
 const TIPP_TIEFE = 16
 /** Ab dieser Suchtiefe ändert sich der beste Zug nur noch selten. Dann lohnt es sich, ihn erklären zu lassen. */
@@ -143,7 +143,7 @@ function Partie({ z }: { z: PartieZustand }) {
   const besprochen = live ? (eigene.at(-1) ?? (anzahl > 0 ? anzahl - 1 : null)) : gezeigt > 0 ? gezeigt - 1 : null
   // Im Lernmodus kommt erst der Rückblick auf den letzten Zug, dann die neue Frage.
   const zeigeFrage = offeneFrage !== null && (frageOffen === anzahl || eigene.length === 0)
-  const reiter: Reiter = zeigeFrage ? 'frage' : wunschReiter
+  const reiter: Ansicht = zeigeFrage ? 'frage' : wunschReiter
 
   // ---------- Erklärungen von Claude ----------
   const mitKi = useEinstellung('ki').schluessel !== ''
@@ -170,7 +170,7 @@ function Partie({ z }: { z: PartieZustand }) {
   }, [mitKi, besprochen, z.urteile, z.ende, z.zuege, ich, niveau])
   const kiZug = useKiText(zugFrage, live && reiter === 'zug' && tipp === null)
 
-  function waehle(r: Reiter) {
+  function waehle(r: Ansicht) {
     vorschau.schliesse()
     setTipp(null)
     if (r === 'frage') setFrageOffen(anzahl)
@@ -270,7 +270,7 @@ function Partie({ z }: { z: PartieZustand }) {
   const gewinn = gewinnJetzt ?? bekannterGewinn
 
   let status: ReactNode
-  if (z.stoerung) status = <button type="button" className="text-orange underline underline-offset-2" onClick={() => partie.erneut()}>Stockfish antwortet nicht. Erneut versuchen</button>
+  if (z.stoerung) status = <button type="button" className="text-weg underline underline-offset-2" onClick={() => partie.erneut()}>Stockfish antwortet nicht. Erneut versuchen</button>
   else if (v) status = `Vorschau, Zug ${v.schritt} von ${v.folge.length}`
   else if (!live) status = gezeigt === 0 ? 'Ausgangsstellung' : `Stellung nach Zug ${Math.ceil(gezeigt / 2)}`
   else if (z.ende) status = 'Partie beendet'
@@ -290,7 +290,7 @@ function Partie({ z }: { z: PartieZustand }) {
             unter={<span role="status" className="flex items-center">{status}{live && !v && !z.ende && amZug && anzahl > 1 && <span className="hidden min-[400px]:inline">{`, ${lageKurz(gewinn)}`}</span>}</span>}
             ziel="/"
             neben={inDerZeit
-              ? <button type="button" onClick={zurPartie} className="h-full shrink-0 px-3 text-[15px] font-medium text-orange">Zur Partie</button>
+              ? <button type="button" onClick={zurPartie} className="h-full shrink-0 px-4 text-[16px] font-medium text-weg">Zur Partie</button>
               : <span className="pr-3"><Vorsprung fen={fen} ich={ich} /></span>}
           />
         )}
@@ -318,11 +318,11 @@ function Partie({ z }: { z: PartieZustand }) {
         )}
         unter={(
           <div className="relative">
-            <div role="img" aria-label={`${lageText(gewinn)}. Deine Gewinnchance liegt bei ${Math.round(gewinn)} Prozent.`} className="h-[5px] overflow-hidden" style={{ backgroundColor: ich === 'w' ? '#4a4a4a' : '#ececec' }}>
-              <div className="h-full transition-[width] duration-500" style={{ width: `${gewinn}%`, backgroundColor: ich === 'w' ? '#ececec' : '#4a4a4a' }} />
+            <div role="img" aria-label={`${lageText(gewinn)}. Deine Gewinnchance liegt bei ${Math.round(gewinn)} Prozent.`} className={`h-1.5 overflow-hidden ${ich === 'w' ? 'bg-karte-hoch' : 'bg-text'}`}>
+              <div className={`h-full transition-[width] duration-500 ${ich === 'w' ? 'bg-text' : 'bg-karte-hoch'}`} style={{ width: `${gewinn}%` }} />
             </div>
             {meldung && (
-              <p role="alert" className="absolute inset-x-2 top-2 z-20 rounded-[10px] bg-[#5b231d] px-3 py-2 text-[14.5px] leading-[19px] text-white shadow-lg">{meldung.text}</p>
+              <p role="alert" className="absolute inset-x-2 top-2 z-20 rounded-[8px] bg-text px-3.5 py-2.5 text-[16px] leading-[21px] font-medium text-tinte">{meldung.text}</p>
             )}
             {v ? (
               <Zugleiste name="Züge der Vorschau" zuege={v.folge.map((f) => ({ zug: f.zug }))} gezeigt={v.schritt} onZeige={(n) => vorschau.zeige(v.folge, n)} />
@@ -334,10 +334,9 @@ function Partie({ z }: { z: PartieZustand }) {
         seite={(
           <section aria-label="Coach" className="flex min-h-0 flex-1 flex-col">
             {!z.ende && (
-              <div className="px-3 pt-2.5 knapp:pt-1.5">
-                <Segmente<Reiter>
+              <div className="px-4 pt-1 knapp:pt-0">
+                <Reiter<Ansicht>
                   name="Coach"
-                  klein
                   wert={reiter}
                   onChange={waehle}
                   wahl={[
@@ -349,7 +348,7 @@ function Partie({ z }: { z: PartieZustand }) {
               </div>
             )}
             {/* Neuer Inhalt beginnt immer oben. */}
-            <div key={tippStufe > 0 ? `tipp${tippStufe}` : reiter === 'zug' ? `zug${besprochen}` : reiter} className="rollen min-h-0 flex-1 px-3.5 pt-3 pb-4 knapp:pt-2">
+            <div key={tippStufe > 0 ? `tipp${tippStufe}` : reiter === 'zug' ? `zug${besprochen}` : reiter} className="rollen min-h-0 flex-1 px-4 pt-3.5 pb-5 knapp:pt-2.5">
               {z.ende && live && !v && <Ergebnis ende={z.ende} id={z.id} zuege={anzahl} />}
               {tippStufe > 0 ? (
                 <TippKarte
@@ -385,7 +384,7 @@ function Partie({ z }: { z: PartieZustand }) {
                     }}
                   />
                 ) : (
-                  <p className="flex items-center gap-2.5 text-[15px] leading-[21px] text-leise">
+                  <p className="flex items-center gap-2.5 text-[16px] leading-[22px] text-leise">
                     {live ? (amZug ? 'Stockfish sucht die besten Züge für dich' : 'Gleich siehst du hier deine besten Ideen. Stockfish ist noch am Zug') : 'In dieser Stellung war Stockfish am Zug.'}
                     {live && <Denkpunkte />}
                   </p>
@@ -396,8 +395,8 @@ function Partie({ z }: { z: PartieZustand }) {
                   {offeneFrage && live && <Knopf art="haupt" className="mt-3 w-full" onClick={() => waehle('frage')}>Frage zur neuen Stellung</Knopf>}
                 </>
               ) : (
-                <div className="text-[15px] leading-[21px]">
-                  <h2 className="text-[17px] leading-6 font-semibold">{amZug ? 'Eröffne die Partie' : 'Stockfish eröffnet die Partie'}</h2>
+                <div className="text-[16px] leading-[22px]">
+                  <h2 className="text-[20px] leading-6 font-semibold">{amZug ? 'Eröffne die Partie' : 'Stockfish eröffnet die Partie'}</h2>
                   <p className="mt-1.5">Nach jedem deiner Züge steht hier, wie gut er war, warum das so ist und was besser gewesen wäre.</p>
                   <p className="mt-1.5 text-leise">Unter „Dein Plan“ steht, wohin du gerade gehst und welche Züge dorthin führen.</p>
                 </div>
@@ -424,8 +423,8 @@ function Partie({ z }: { z: PartieZustand }) {
 export function TippKarte({ stufe, text, onWeiter, onZu }: { stufe: number; text: string | null; onWeiter: () => void; onZu: () => void }) {
   return (
     <section aria-label="Tipp">
-      <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold"><Lightbulb aria-hidden="true" className="size-5 text-orange" />Tipp {stufe} von 3</h2>
-      <p role="status" className="mt-1.5 flex min-h-[42px] items-center gap-2 text-[15.5px] leading-[21px]">{text ?? <>Stockfish rechnet noch<Denkpunkte /></>}</p>
+      <h2 className="flex items-center gap-2 text-[20px] leading-6 font-semibold"><Lightbulb aria-hidden="true" className="size-5 text-weg" />Tipp {stufe} von 3</h2>
+      <p role="status" className="mt-1.5 flex min-h-[42px] items-center gap-2 text-[16px] leading-[22px]">{text ?? <>Stockfish rechnet noch<Denkpunkte /></>}</p>
       <div className="mt-2.5 flex gap-2">
         {stufe < 3 && <Knopf className="flex-1" onClick={onWeiter} disabled={text === null}>Mehr verraten</Knopf>}
         <Knopf className="flex-1" onClick={onZu}>Schließen</Knopf>
@@ -437,7 +436,7 @@ export function TippKarte({ stufe, text, onWeiter, onZu }: { stufe: number; text
 const ENDE: Record<PartieEnde['ergebnis'], { icon: LucideIcon; titel: string; farbe: string }> = {
   sieg: { icon: CircleCheck, titel: 'Du hast gewonnen', farbe: 'var(--color-gut)' },
   niederlage: { icon: CircleX, titel: 'Stockfish hat gewonnen', farbe: 'var(--color-schlecht)' },
-  remis: { icon: CircleEqual, titel: 'Remis', farbe: '#b5b5b5' },
+  remis: { icon: CircleEqual, titel: 'Remis', farbe: 'var(--color-leise)' },
 }
 
 function Ergebnis({ ende, id, zuege }: { ende: PartieEnde; id: string; zuege: number }) {
@@ -445,9 +444,9 @@ function Ergebnis({ ende, id, zuege }: { ende: PartieEnde; id: string; zuege: nu
   return (
     <section aria-label="Ergebnis" className="mb-4">
       <div className="flex items-center gap-3">
-        <Icon aria-hidden="true" className="size-9 shrink-0" strokeWidth={1.8} style={{ color: farbe }} />
+        <Icon aria-hidden="true" className="size-11 shrink-0" strokeWidth={1.7} style={{ color: farbe }} />
         <div>
-          <h2 className="text-[20px] leading-6 font-bold">{titel}</h2>
+          <h2 className="text-[24px] leading-7 font-semibold">{titel}</h2>
           <p className="text-[15px] leading-5 text-leise">{ende.text}</p>
         </div>
       </div>
