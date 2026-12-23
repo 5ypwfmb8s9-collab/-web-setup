@@ -23,6 +23,7 @@ import { Lernen } from './seiten/Lernen'
 import { Mehr } from './seiten/Mehr'
 import { MehrInstallieren, MehrUeber } from './seiten/MehrApp'
 import { MehrKi } from './seiten/MehrKi'
+import { MehrSicherung } from './seiten/MehrSicherung'
 import { MehrStockfish } from './seiten/MehrStockfish'
 import { Sturm } from './seiten/Sturm'
 import { VerzeichnisSeite } from './seiten/Verzeichnis'
@@ -57,6 +58,7 @@ function Seite({ ort }: { ort: Ort }): ReactNode {
     if (b === undefined) return <Mehr />
     if (b === 'ki') return <MehrKi />
     if (b === 'stockfish') return <MehrStockfish />
+    if (b === 'sicherung') return <MehrSicherung />
     if (b === 'installieren') return <MehrInstallieren />
     if (b === 'ueber') return <MehrUeber />
   }

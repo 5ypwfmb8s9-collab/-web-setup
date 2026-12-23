@@ -30,10 +30,11 @@ interface Saat {
   partien?: GespeichertePartie[]
 }
 
-/** Schreibt vor dem Start der App in ihre Datenbank und öffnet dann die Seite. */
+/** Schreibt vor dem Start der App in ihre Datenbank und öffnet dann die Seite. Die zweite Kopie der App wird geleert, sonst gälte sie als der neuere Stand. */
 export async function oeffne(page: Page, pfad: string, { einstellungen = {}, aktivitaeten = [], partien = [] }: Saat = {}): Promise<void> {
   await page.goto('./favicon.svg')
   await page.evaluate(async (d) => {
+    localStorage.clear()
     const db = await new Promise<IDBDatabase>((ok, schade) => {
       const a = indexedDB.open('zentrum', 1)
       a.onupgradeneeded = () => {

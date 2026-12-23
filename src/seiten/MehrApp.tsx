@@ -41,7 +41,7 @@ export function MehrInstallieren() {
               <>Wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.</>
             </Schritte>
           )}
-          {istIos() && <p className="mt-4 text-[14px] leading-5 text-leise">Die installierte App hat einen eigenen Speicher. Dein Fortschritt aus Safari und dein Claude-Schlüssel sind dort nicht dabei.</p>}
+          {istIos() && <p className="mt-4 text-[14px] leading-5 text-leise">Die installierte App hat einen eigenen Speicher. Dein Fortschritt aus Safari und dein Claude-Schlüssel sind dort nicht dabei. Den Fortschritt nimmst du mit: Speichere hier unter „Mehr“, „Fortschritt sichern“ eine Datei und spiel sie in der App wieder ein.</p>}
         </>
       )}
     </Unterseite>
@@ -69,7 +69,7 @@ export function MehrUeber() {
       <p className="text-[15.5px] leading-[22px]">Zentrum zeigt dir, wie starke Spieler denken: welche Idee hinter einem Zug steckt, was der Gegner plant und worauf es in einer Stellung ankommt.</p>
 
       <Ueberschrift>Datenschutz</Ueberschrift>
-      <p className="text-[15px] leading-[21px]">Partien, Fortschritt und Einstellungen bleiben auf diesem Gerät. Es gibt keine Anmeldung und keine Werbung. Nur wenn du die Erklärungen von Claude einrichtest, gehen Züge und Stellungen an Anthropic. Löschst du die Daten dieser Website im Browser, ist auch dein Fortschritt weg.</p>
+      <p className="text-[15px] leading-[21px]">Partien, Fortschritt und Einstellungen bleiben auf diesem Gerät. Es gibt keine Anmeldung und keine Werbung. Nur wenn du die Erklärungen von Claude einrichtest, gehen Züge und Stellungen an Anthropic. Löschst du die Daten dieser Website im Browser, ist auch dein Fortschritt weg. Unter „Fortschritt sichern“ kannst du vorher eine Datei davon speichern.</p>
 
       <Ueberschrift>Quellen und Lizenzen</Ueberschrift>
       <Liste>

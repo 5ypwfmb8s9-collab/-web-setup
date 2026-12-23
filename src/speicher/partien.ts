@@ -1,6 +1,7 @@
 // Gespielte Partien lesen und speichern.
 import type { PartieAnalyse } from '../analyse/partie'
-import { alle, lese, speichere } from './db'
+import { lese } from './db'
+import { alleMitOffenen, offene, sichere } from './kopie'
 
 export interface GespeichertePartie {
   id: string
@@ -19,16 +20,20 @@ export interface GespeichertePartie {
 }
 
 export function partieMerken(p: GespeichertePartie): Promise<unknown> {
-  return speichere('partien', p).catch(() => undefined)
+  return sichere('partien', p)
 }
 
 export function partieLesen(id: string): Promise<GespeichertePartie | undefined> {
-  return lese<GespeichertePartie>('partien', id).catch(() => undefined)
+  const offen = offene<GespeichertePartie>('partien').find((p) => p.id === id)
+  return offen ? Promise.resolve(offen) : lese<GespeichertePartie>('partien', id).catch(() => undefined)
 }
 
-/** Alle Partien, die neueste zuerst. */
+/** Alle Partien. Scheitert, wenn die Datenbank nicht antwortet. */
+export const allePartien = () => alleMitOffenen<GespeichertePartie>('partien')
+
+/** Alle Partien, die neueste zuerst. Streikt die Datenbank, wenigstens die noch nicht bestätigten. */
 export function partienLesen(): Promise<GespeichertePartie[]> {
-  return alle<GespeichertePartie>('partien')
+  return allePartien()
+    .catch(() => offene<GespeichertePartie>('partien'))
     .then((p) => p.sort((a, b) => b.datum.localeCompare(a.datum)))
-    .catch(() => [])
 }

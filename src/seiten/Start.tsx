@@ -4,6 +4,7 @@ import { BookOpen, CalendarDays, Cpu, Flag, Flame, Repeat, Swords, Timer } from 
 import { useHeute } from '../fortschritt/heute'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
+import { SpeicherWarnung } from '../bausteine/SpeicherWarnung'
 import { Tagesbauer } from '../bausteine/Tagesbauer'
 import { figurBild } from '../brett/figuren'
 import { KURSE, LINIEN } from '../eroeffnung/kurse'
@@ -61,6 +62,7 @@ export function Start() {
         {serie} {serie === 1 ? 'Tag' : 'Tage'} in Folge
       </span>
     )}>
+      <SpeicherWarnung />
       <div className="breit:grid breit:grid-cols-[min(44%,500px)_minmax(0,1fr)] breit:items-start breit:gap-7 lg:gap-11">
         <div>
           <Tagesbauer uebungen={uebungen} />

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleQuestionMark, Cpu, Info, MessageSquareText, Smartphone, Sparkles, Volume2 } from 'lucide-react'
+import { CircleQuestionMark, Cpu, HardDriveDownload, Info, MessageSquareText, Smartphone, Sparkles, Volume2 } from 'lucide-react'
 import { Auswahl, Blatt, Schalter } from '../bausteine/Bedienung'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
@@ -103,6 +103,7 @@ export function Mehr() {
       <Ueberschrift>App</Ueberschrift>
       <Liste>
         {!laeuftAlsApp() && <Zeile icon={Smartphone} titel="Als App installieren" text="Eigenes Symbol, ganzer Bildschirm, läuft ohne Internet" zu="/mehr/installieren" />}
+        <Zeile icon={HardDriveDownload} titel="Fortschritt sichern" text="Als Datei speichern oder auf ein anderes Gerät mitnehmen" zu="/mehr/sicherung" />
         <Zeile icon={Info} titel="Über Zentrum" text="Quellen, Lizenzen und Datenschutz" zu="/mehr/ueber" />
       </Liste>
       <Blatt titel="Sprache des Coachs" offen={blatt === 'sprache'} onZu={() => setBlatt(null)}>

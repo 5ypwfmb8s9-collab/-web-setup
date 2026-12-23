@@ -97,7 +97,10 @@ npm run test:e2e   # Browsertests mit Playwright: Desktop, Handy und fertiger Bu
 | `e2e` | Browsertests |
 
 Technik: React, TypeScript, Vite, Tailwind CSS, chess.js für alle Regeln. Es gibt keinen Server: Partien und
-Fortschritt liegen in IndexedDB auf dem Gerät. Die Projektregeln stehen in [CLAUDE.md](CLAUDE.md).
+Fortschritt liegen in IndexedDB auf dem Gerät. Reißt die Verbindung dorthin ab, wie es auf dem iPhone im Hintergrund
+vorkommt, öffnet die App eine neue. Bis die Datenbank bestätigt hat, liegt alles zusätzlich im localStorage, nur der
+Claude-Schlüssel nie. Unter „Mehr“, „Fortschritt sichern“ gibt es den ganzen Stand als Datei, auch zum Umziehen.
+Die Projektregeln stehen in [CLAUDE.md](CLAUDE.md).
 
 Die Tests zu Claude benutzen eine nachgestellte Schnittstelle. Sie prüfen, was die App sendet und wie sie
 Antworten behandelt, nicht die Güte der Texte.

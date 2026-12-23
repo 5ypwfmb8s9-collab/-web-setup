@@ -5,6 +5,7 @@ import { Kurve } from '../bausteine/Kurve'
 import { Leer } from '../bausteine/Leer'
 import { Karte, Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite, Unterseite } from '../bausteine/Rahmen'
+import { SpeicherWarnung } from '../bausteine/SpeicherWarnung'
 import { figurBild } from '../brett/figuren'
 import { faellige } from '../fehler/gedaechtnis'
 import { tagName } from '../fortschritt/datum'
@@ -51,6 +52,7 @@ export function Fortschritt() {
 
   return (
     <TabSeite titel="Fortschritt">
+      <SpeicherWarnung />
       <h2 className="text-[25px] leading-[30px] font-semibold">{serie === 0 ? 'Noch keine Serie' : `${serie} ${serie === 1 ? 'Tag' : 'Tage'} in Folge`}</h2>
       <p className="mt-0.5 text-[16px] leading-[22px] text-leise">{heuteGeuebt ? 'Für heute ist die Serie sicher.' : serie > 0 ? 'Übe heute, damit die Serie weitergeht.' : 'Löse eine Aufgabe, dann beginnt deine Serie.'}</p>
       <Woche tage={tage} heute={heute} />

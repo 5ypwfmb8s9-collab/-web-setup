@@ -4,11 +4,12 @@ import './index.css'
 import App from './App.tsx'
 import { figurenVorladen } from './brett/figuren'
 import { netzStarten } from './engine/netzLader'
-import { installierenVorbereiten } from './installieren'
+import { installierenVorbereiten, laeuftAlsApp } from './installieren'
 import { navigationStarten } from './navigation'
 import { partie } from './partie/laufend'
-import { ladeAktivitaeten } from './speicher/aktivitaeten'
-import { einstellung, ladeEinstellungen } from './speicher/einstellungen'
+import { speicherStarten, wennGeladen } from './speicher/dauerhaft'
+import { bitteUmDauer } from './speicher/db'
+import { einstellung } from './speicher/einstellungen'
 import { tonFreischalten } from './ton/ton'
 
 // Nach einer neuen Fassung gibt es die Dateien der alten auf dem Server nicht mehr. Fehlt eine beim
@@ -35,12 +36,19 @@ tonFreischalten()
 navigationStarten()
 figurenVorladen()
 
-// Erst die gespeicherten Daten, dann die Anzeige: So springt beim Start nichts um.
-void Promise.all([ladeEinstellungen(), ladeAktivitaeten()]).then(() => {
-  netzStarten()
+/** Setzt die Partie vom letzten Mal aufs Brett. Gerechnet wird erst, wenn sie zu sehen ist. */
+function ladeOffenePartie() {
   const offen = einstellung('laufendePartie')
-  // Gerechnet wird erst, wenn die Partie zu sehen ist.
-  if (offen) partie.lade(offen, false)
+  if (offen && partie.zustand() === null) partie.lade(offen, false)
+}
+
+// Erst die gespeicherten Daten, dann die Anzeige: So springt beim Start nichts um. Nur wenn die Datenbank
+// hängt, geht es ohne sie los, und der Rest kommt nach.
+void speicherStarten().then(() => {
+  if (laeuftAlsApp()) void bitteUmDauer()
+  netzStarten()
+  ladeOffenePartie()
+  wennGeladen(ladeOffenePartie)
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

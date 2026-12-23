@@ -1,4 +1,4 @@
-// PGN weitergeben: kopieren, auf dem Handy teilen oder als Datei speichern.
+// Partien und Sicherungen weitergeben: kopieren, auf dem Handy teilen oder als Datei speichern.
 
 export async function kopiere(text: string): Promise<boolean> {
   try {
@@ -10,8 +10,8 @@ export async function kopiere(text: string): Promise<boolean> {
 }
 
 /** Öffnet das Teilen-Menü des Handys, sonst lädt es die Datei herunter. */
-export async function teileDatei(name: string, inhalt: string): Promise<'geteilt' | 'gespeichert' | 'abgebrochen'> {
-  const datei = new File([inhalt], name, { type: 'text/plain' })
+export async function teileDatei(name: string, inhalt: string, art = 'text/plain'): Promise<'geteilt' | 'gespeichert' | 'abgebrochen'> {
+  const datei = new File([inhalt], name, { type: art })
   if (navigator.canShare?.({ files: [datei] })) {
     try {
       await navigator.share({ files: [datei], title: name })

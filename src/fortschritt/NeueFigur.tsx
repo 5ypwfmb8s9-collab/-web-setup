@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { figurBild } from '../brett/figuren'
+import { useGeladen } from '../speicher/dauerhaft'
 import type { ZielStand } from './aufstellung'
 import { useAufstellung } from './leistung'
 
@@ -8,7 +9,9 @@ const DAUER_MS = 4600
 
 /** Kurze Meldung am oberen Rand, wenn ein Ziel erreicht ist und eine Figur aufs Brett kommt. Sie nimmt keine Berührung an. */
 export function NeueFigur() {
-  const ziele = useAufstellung()
+  const alle = useAufstellung()
+  // Kommt der gespeicherte Fortschritt verspätet, ist er keine Neuigkeit.
+  const ziele = useGeladen() ? alle : null
   const [bekannt, setBekannt] = useState<ReadonlySet<string> | null>(null)
   /** Mehrere Ziele auf einmal kommen nacheinander dran. */
   const [offen, setOffen] = useState<ZielStand[]>([])
