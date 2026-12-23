@@ -33,8 +33,9 @@ function alsApp(): Plugin {
       const alle = readdirSync(ziel, { recursive: true, withFileTypes: true })
         .filter((d) => d.isFile())
         .map((d) => relative(ziel, join(d.parentPath, d.name)).split(sep).join('/'))
-        // Das große Netz kommt nur auf Wunsch. Texte zur Herkunft braucht die App nicht.
-        .filter((d) => d !== 'sw.js' && d !== 'engine/stockfish-voll.wasm' && !d.endsWith('.txt') && !d.endsWith('.map'))
+        // Das große Netz kommt nur auf Wunsch. Texte zur Herkunft braucht die App nicht, und die
+        // Startbilder holt sich das iPhone selbst, wenn die App auf den Startbildschirm kommt.
+        .filter((d) => d !== 'sw.js' && d !== 'engine/stockfish-voll.wasm' && !d.startsWith('startbild/') && !d.endsWith('.txt') && !d.endsWith('.map'))
         .sort()
       const pruefsumme = createHash('sha256')
       for (const d of alle) pruefsumme.update(d).update(readFileSync(join(ziel, d)))
