@@ -1,0 +1,72 @@
+import { useState, useSyncExternalStore } from 'react'
+import { Copy, Flag, Maximize, Minimize, Plus, RotateCcw, Share } from 'lucide-react'
+import { Blatt, Schalter } from '../bausteine/Bedienung'
+import { Karte, Zeile } from '../bausteine/Liste'
+import { stufeZu } from '../engine/stufen'
+import { erstellePgn } from '../game/pgn'
+import { gehe } from '../navigation'
+import { aendere, useEinstellung } from '../speicher/einstellungen'
+import { partie } from './laufend'
+import type { PartieZustand } from './steuerung'
+import { kopiere, teileDatei } from './teilen'
+
+function beobachteVollbild(f: () => void) {
+  document.addEventListener('fullscreenchange', f)
+  return () => document.removeEventListener('fullscreenchange', f)
+}
+
+export function PartieMenue({ z, offen, onZu }: { z: PartieZustand; offen: boolean; onZu: () => void }) {
+  const ton = useEinstellung('ton')
+  const vollbild = useSyncExternalStore(beobachteVollbild, () => document.fullscreenElement !== null)
+  /** Was die Partie beendet, braucht ein zweites Tippen. */
+  const [sicher, setSicher] = useState<'neustart' | 'aufgeben' | null>(null)
+  const [meldung, setMeldung] = useState<string | null>(null)
+  const gespielt = z.zuege.length > 0 && !z.ende
+  const stufe = stufeZu(z.stufe)
+
+  function schliesse() {
+    setSicher(null)
+    setMeldung(null)
+    onZu()
+  }
+  function frage(was: 'neustart' | 'aufgeben', tue: () => void) {
+    if (gespielt && sicher !== was) {
+      setSicher(was)
+      return
+    }
+    schliesse()
+    tue()
+  }
+  const pgn = () => erstellePgn(z.zuege, { stufe: stufe.name, datum: new Date(z.beginn), farbe: z.farbe, aufgegeben: z.ende?.text.includes('aufgegeben') ?? false })
+
+  return (
+    <Blatt titel="Partie" offen={offen} onZu={schliesse}>
+      <Karte>
+        <Schalter an={z.lernmodus} onChange={(an) => { partie.setzeLernmodus(an); aendere('spiel', { lernmodus: an }) }} titel="Lernmodus" text="Vor jedem Zug eine Frage zur Stellung" />
+        <Schalter an={ton.an} onChange={(an) => aendere('ton', { an })} titel="Ton" />
+      </Karte>
+      <Karte className="mt-3">
+        <Zeile icon={RotateCcw} titel={sicher === 'neustart' ? 'Noch einmal tippen: Partie verwerfen' : 'Neustart'} text="Von vorn, mit gleicher Stärke und Farbe" pfeil={false} onClick={() => frage('neustart', () => partie.neustart())} />
+        <Zeile icon={Plus} titel="Neue Partie" text="Stärke und Farbe neu wählen" onClick={() => { schliesse(); gehe('/partie/neu') }} />
+        {!z.ende && <Zeile icon={Flag} iconFarbe="var(--color-schlecht)" titel={sicher === 'aufgeben' ? 'Noch einmal tippen: aufgeben' : 'Aufgeben'} pfeil={false} onClick={() => frage('aufgeben', () => partie.aufgeben())} />}
+      </Karte>
+      {z.zuege.length > 0 && (
+        <Karte className="mt-3">
+          <Zeile icon={Copy} titel="Züge kopieren" text="Im PGN-Format, z. B. für Lichess" pfeil={false} onClick={() => void kopiere(pgn()).then((ok) => setMeldung(ok ? 'Die Züge sind kopiert.' : 'Kopieren ist hier nicht erlaubt. Nimm „PGN-Datei speichern“.'))} />
+          <Zeile icon={Share} titel="PGN-Datei speichern" pfeil={false} onClick={() => void teileDatei('zentrum-partie.pgn', pgn()).then((r) => setMeldung(r === 'abgebrochen' ? null : r === 'geteilt' ? 'Die Datei ist geteilt.' : 'Die Datei ist gespeichert.'))} />
+        </Karte>
+      )}
+      {document.fullscreenEnabled && (
+        <Karte className="mt-3">
+          <Zeile
+            icon={vollbild ? Minimize : Maximize}
+            titel={vollbild ? 'Vollbild beenden' : 'Vollbild'}
+            pfeil={false}
+            onClick={() => void (vollbild ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => setMeldung('Der Browser erlaubt hier kein Vollbild.'))}
+          />
+        </Karte>
+      )}
+      <p role="status" className="mt-3 min-h-5 text-center text-[14px] text-leise">{meldung}</p>
+    </Blatt>
+  )
+}

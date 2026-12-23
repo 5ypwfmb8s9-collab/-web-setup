@@ -1,41 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { analysierePartie, genauigkeitAusVerlust, type Auswerter } from './partie'
+import { analyse } from '../coach/testhilfe'
+import { analysierePartie } from './partie'
 
-const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-const NACH_H4 = 'rnbqkbnr/pppppppp/8/8/7P/8/PPPPPPP1/RNBQKBNR b'
+/** Schäfermatt: Schwarz stellt mit 3…Sf6 ein Matt ein. */
+const SCHAEFER = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']
+const WERTE = [
+  analyse([30, 'e2e4']), analyse([-30, 'e7e5']), analyse([30, 'g1f3'], [10, 'f1c4']), analyse([-10, 'g8f6'], [-12, 'b8c6']),
+  analyse([10, 'g1f3'], [-20, 'd1h5']), analyse([20, 'g7g6']), analyse(['#1', 'h5f7']),
+]
 
 describe('Partie-Analyse', () => {
-  it('erkennt einen Patzer, wenn Weiß nach h4 eine Figur verliert', async () => {
-    // Stellung vor h4: Weiß kann e4 spielen (0). Nach h4 steht Schwarz am Zug +3 Bauern.
-    const auswerter: Auswerter = async (fen) => {
-      if (fen.split(' ')[0] === START.split(' ')[0]) return { bestzug: 'e2e4', info: { tiefe: 10, cp: 0, pv: [] } }
-      if (fen.startsWith(NACH_H4)) return { bestzug: 'd7d5', info: { tiefe: 10, cp: 300, pv: [] } }
-      return { bestzug: null, info: { tiefe: 10, cp: 0, pv: [] } }
-    }
-    const analyse = await analysierePartie(['h2h4', 'a7a6'], auswerter)
-    expect(analyse.zuege[0].bewertung).toBe('patzer')
-    expect(analyse.zuege[0].verlustCp).toBe(300)
-    expect(analyse.fehler[0]).toMatchObject({ gespielt: 'h2h4', farbe: 'w' })
+  it('liefert Kurve, Einstufungen und Genauigkeit', async () => {
+    const schritte: number[] = []
+    const a = await analysierePartie(SCHAEFER, (i) => Promise.resolve(WERTE[i]), { fortschritt: (n) => schritte.push(n) })
+    expect(a?.kurve).toHaveLength(8)
+    expect(a?.kurve[0]).toBeCloseTo(52.8, 0)
+    expect(a?.kurve.at(-1)).toBe(100)
+    expect(a?.zuege[5]).toMatchObject({ san: 'Nf6', bewertung: 'patzer', bestzug: 'g7g6' })
+    expect(a?.zuege[6].bewertung).toBe('bester')
+    expect(a!.genauigkeit.w).toBeGreaterThan(90)
+    expect(a!.genauigkeit.b).toBeLessThan(a!.genauigkeit.w)
+    expect(schritte.at(-1)).toBe(8)
   })
 
-  it('liefert eine Kurve mit einem Wert je Halbzug plus Startstellung', async () => {
-    const auswerter: Auswerter = async () => ({ bestzug: null, info: { tiefe: 5, cp: 0, pv: [] } })
-    const analyse = await analysierePartie(['e2e4', 'e7e5'], auswerter)
-    expect(analyse.kurve).toHaveLength(3)
+  it('zählt nur Fehler der eigenen Seite', async () => {
+    const auswerter = (i: number) => Promise.resolve(WERTE[i])
+    expect((await analysierePartie(SCHAEFER, auswerter, { farbe: 'b' }))?.fehler).toEqual([5])
+    expect((await analysierePartie(SCHAEFER, auswerter, { farbe: 'w' }))?.fehler).toEqual([])
   })
 
-  it('gibt bei besten Zügen die volle Genauigkeit', async () => {
-    const auswerter: Auswerter = async (fen) => ({
-      bestzug: fen === START ? 'e2e4' : null,
-      info: { tiefe: 5, cp: 0, pv: [] },
-    })
-    const analyse = await analysierePartie(['e2e4'], auswerter)
-    expect(analyse.zuege[0].bewertung).toBe('bester')
-    expect(analyse.genauigkeit.w).toBe(100)
-  })
-
-  it('rechnet die Genauigkeit vereinfacht aus dem Verlust', () => {
-    expect(genauigkeitAusVerlust(0)).toBe(100)
-    expect(genauigkeitAusVerlust(200)).toBeLessThan(genauigkeitAusVerlust(50))
+  it('lässt sich abbrechen und meldet eine ausgefallene Engine', async () => {
+    let n = 0
+    expect(await analysierePartie(SCHAEFER, (i) => Promise.resolve(WERTE[i]), { abbruch: () => ++n > 3 })).toBeNull()
+    await expect(analysierePartie(SCHAEFER, () => Promise.resolve(null))).rejects.toThrow('Engine')
   })
 })

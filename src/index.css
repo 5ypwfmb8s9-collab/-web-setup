@@ -1,1 +1,336 @@
 @import "tailwindcss";
+
+/* Farben aus der Vorlage (Lichess-App): fast schwarzer Grund, graue Karten, ein oranger Akzent. */
+@theme {
+  --color-grund: #131313;
+  --color-karte: #2a2a2a;
+  --color-karte-hoch: #383838;
+  --color-linie: #3d3d3f;
+  --color-text: #e4e4e4;
+  --color-leise: #ababab;
+  --color-matt: #8f8f8f;
+  --color-orange: #dc8736;
+  --color-auf-orange: #1a1108;
+  --color-gut: #81b64c;
+  --color-schlecht: #f0705f;
+  --color-hell: #f0d9b6;
+  --color-dunkel: #b58863;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Zweispaltig auf breiten Bildschirmen und auf dem quer gehaltenen Handy. */
+@custom-variant breit {
+  @media (width >= 900px), (orientation: landscape) and (width >= 700px) {
+    @slot;
+  }
+}
+
+/* Niedrige Handys: Alles außer Brett und Text wird schmaler, damit der Coach lesbar bleibt. */
+@custom-variant knapp {
+  @media (height < 760px) and (width < 700px) {
+    @slot;
+  }
+}
+
+:root {
+  color-scheme: dark;
+  --oben: env(safe-area-inset-top, 0px);
+  --unten: env(safe-area-inset-bottom, 0px);
+  --links: env(safe-area-inset-left, 0px);
+  --rechts: env(safe-area-inset-right, 0px);
+}
+
+@layer base {
+  html {
+    background: var(--color-grund);
+    color: var(--color-text);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-color: #4a4a4a transparent;
+  }
+  body {
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-orange);
+    outline-offset: 2px;
+  }
+}
+
+/* ---------- Brett ---------- */
+.brett {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  width: 100%;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  contain: layout style;
+}
+.brett[data-aktiv] {
+  touch-action: none;
+}
+.feld {
+  position: relative;
+  outline-offset: -3px;
+}
+.feld:focus-visible {
+  z-index: 3;
+}
+.feld-hell {
+  background-color: var(--color-hell);
+  --gegenfarbe: #946b48;
+}
+.feld-dunkel {
+  background-color: var(--color-dunkel);
+  --gegenfarbe: #f0d9b6;
+}
+/* Eine gemeinsame Ebene für alle Hervorhebungen, damit sie sich nicht gegenseitig verdecken. */
+.feld::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.feld[data-letzter]::before {
+  background: rgb(155 199 0 / 0.48);
+}
+.feld[data-auswahl]::before {
+  background: rgb(20 85 30 / 0.5);
+}
+.feld[data-schach]::before {
+  background: radial-gradient(ellipse at center, #ff1a1a 0%, #e70000 25%, rgb(169 0 0 / 0) 89%);
+}
+.feld[data-ziel]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.feld[data-ziel="frei"]::after {
+  background: radial-gradient(circle, rgb(20 85 30 / 0.55) 0 17%, transparent 18%);
+}
+.feld[data-ziel="schlagen"]::after {
+  background: radial-gradient(circle, transparent 0 64%, rgb(20 85 30 / 0.55) 65%);
+}
+.feld-markierung {
+  position: absolute;
+  inset: 0;
+}
+.koordinate {
+  position: absolute;
+  z-index: 1;
+  font-size: max(9px, 2.5cqw);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--gegenfarbe);
+}
+.koordinate-reihe {
+  left: 0.35cqw;
+  top: 0.35cqw;
+}
+.koordinate-linie {
+  right: 0.45cqw;
+  bottom: 0.35cqw;
+}
+.figuren,
+.pfeile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.figur {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+  will-change: transform;
+  transition: transform 210ms cubic-bezier(0.3, 0.1, 0.25, 1);
+}
+.figur[data-zieht] {
+  z-index: 5;
+  filter: drop-shadow(0 6px 7px rgb(0 0 0 / 0.45));
+}
+.figur.geschlagen {
+  animation: geschlagen 210ms linear forwards;
+}
+@keyframes geschlagen {
+  0%, 62% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.ziehziel {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  opacity: 0;
+}
+.ziehziel[data-sichtbar="maus"] {
+  opacity: 1;
+  box-shadow: inset 0 0 0 0.6cqw rgb(255 255 255 / 0.75);
+}
+.ziehziel[data-sichtbar="finger"] {
+  opacity: 1;
+}
+.ziehziel[data-sichtbar="finger"]::before {
+  content: "";
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.2);
+}
+.brett-symbol {
+  position: absolute;
+  pointer-events: none;
+  animation: aufpoppen 200ms 90ms cubic-bezier(0.2, 1.5, 0.45, 1) backwards;
+}
+@keyframes aufpoppen {
+  from { transform: scale(0); }
+}
+.umwandlung {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+.umwandlung-grund {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+}
+.umwandlung-wahl {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  border-radius: 50%;
+  background: #d6d6d6;
+  box-shadow: 0 0 10px rgb(0 0 0 / 0.6);
+}
+.umwandlung-wahl:hover,
+.umwandlung-wahl:focus-visible {
+  background: var(--color-orange);
+}
+.umwandlung-wahl img {
+  width: 100%;
+  height: 100%;
+}
+
+.mini-brett {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 5px;
+  background: conic-gradient(var(--color-dunkel) 25%, var(--color-hell) 0 50%, var(--color-dunkel) 0 75%, var(--color-hell) 0) 0 0 / 25% 25%;
+}
+.mini-brett > * {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+}
+.mini-hell {
+  background: #c6d05a;
+}
+.mini-dunkel {
+  background: #a8a731;
+}
+
+/* ---------- Oberfläche ---------- */
+.glas {
+  background: rgb(52 52 52 / 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.22), 0 8px 28px rgb(0 0 0 / 0.45);
+}
+.rollen {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Seitenwechsel wie in einer Handy-App: Unterseiten schieben sich von rechts herein. */
+@view-transition {
+  navigation: none;
+}
+::view-transition-group(root) {
+  animation-duration: 280ms;
+}
+html[data-wechsel="vor"]::view-transition-new(root) {
+  animation: von-rechts 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  z-index: 2;
+}
+html[data-wechsel="vor"]::view-transition-old(root) {
+  animation: weich-raus 280ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+html[data-wechsel="zurueck"]::view-transition-new(root) {
+  animation: weich-rein 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-wechsel="zurueck"]::view-transition-old(root) {
+  animation: nach-rechts 260ms cubic-bezier(0.4, 0, 0.7, 0.4) forwards;
+  z-index: 2;
+}
+html[data-wechsel="gleich"]::view-transition-new(root),
+html[data-wechsel="gleich"]::view-transition-old(root) {
+  animation-duration: 130ms;
+}
+@keyframes von-rechts { from { transform: translateX(100%); } }
+@keyframes nach-rechts { to { transform: translateX(100%); } }
+@keyframes weich-raus { to { transform: translateX(-24%); filter: brightness(0.6); } }
+@keyframes weich-rein { from { transform: translateX(-24%); filter: brightness(0.6); } }
+
+@keyframes blatt-rein { from { transform: translateY(100%); } }
+@keyframes grund-rein { from { opacity: 0; } }
+.blatt {
+  animation: blatt-rein 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.blatt-grund {
+  animation: grund-rein 200ms ease-out;
+}
+@keyframes denken {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+.denkpunkt {
+  animation: denken 1.2s infinite both;
+}
+
+/* Gutschrift oder Abzug auf der Uhr: kurz sichtbar, dann weg. */
+@keyframes gutschrift {
+  0% { opacity: 0; transform: translateY(6px); }
+  15%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+.zeitgutschrift {
+  animation: gutschrift 1.6s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figur { transition: none; }
+  .figur.geschlagen { animation: none; display: none; }
+  .brett-symbol, .blatt, .blatt-grund { animation: none; }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Text von Claude ersetzt den ersten kurzen Text und blendet dabei weich ein. */
+.ki-text {
+  animation: grund-rein 320ms ease-out;
+}

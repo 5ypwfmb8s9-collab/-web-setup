@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import manifestText from '../public/manifest.webmanifest?raw'
 import swText from '../public/sw.js?raw'
+import { NETZ_SPEICHER } from './engine/netz'
 
 const vorhandeneDateien = Object.keys(import.meta.glob('../public/**/*', { eager: false }))
 
@@ -24,9 +25,15 @@ describe('PWA: Manifest und Symbole', () => {
     expect(groessen).toContain('512x512')
   })
 
-  it('hat einen Service Worker mit Vorladeliste für den Offline-Betrieb', () => {
-    expect(swText).toContain("addEventListener('install'")
-    expect(swText).toContain('engine/stockfish.wasm')
-    expect(swText).toContain('index.html')
+  it('hat im Service Worker die Stellen, die der Build ausfüllt', () => {
+    // Fehlt eine davon, bricht der Build ab. Was er einträgt, prüft e2e/fertig.spec.ts am fertigen Ergebnis.
+    expect(swText).toContain("const FASSUNG = 'entwicklung'")
+    expect(swText).toContain('const DATEIEN = []')
+  })
+
+  it('behält das große Netz unter dem Namen, unter dem die App es ablegt', () => {
+    const muster = /const NETZ_SPEICHER = \/(.+)\/\n/.exec(swText)![1]
+    expect(NETZ_SPEICHER).toMatch(new RegExp(muster))
+    expect('zentrum-app-abc').not.toMatch(new RegExp(muster))
   })
 })

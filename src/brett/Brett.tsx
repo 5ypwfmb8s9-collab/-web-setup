@@ -1,0 +1,372 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { Chess, type Color, type Square } from 'chess.js'
+import type { SymbolArt } from '../coach/symbole'
+import { NAME } from '../coach/sprache'
+import { zielfelder, zugPruefen, type Umwandlung } from '../game/rules'
+import { istHell } from '../lernen/felder'
+import { useEinstellung } from '../speicher/einstellungen'
+import { ersterAbgleich, gleicheAb } from './abgleich'
+import { figurBild } from './figuren'
+import { feldBei, pfeilPfad, punktVon } from './geometrie'
+import { Zugsymbol } from './Zugsymbol'
+
+export interface Pfeil {
+  von: string
+  nach: string
+  farbe?: 'gruen' | 'blau' | 'rot'
+}
+export interface Markierung {
+  farbe: string
+  art: string
+}
+
+interface Props {
+  fen: string
+  /** Farbe am unteren Rand. */
+  unten?: Color
+  letzter?: { from: string; to: string } | null
+  /** Wer darf ziehen? Ohne Angabe zeigt das Brett nur an. */
+  amZug?: Color | null
+  /** Führt den Zug aus. false: Der Zug wird nicht angenommen, die Figur gleitet zurück. */
+  onZug?: (von: Square, nach: Square, umwandlung?: Umwandlung) => boolean
+  onUnerlaubt?: (von: Square, nach: Square) => void
+  pfeile?: Pfeil[]
+  markierungen?: Map<string, Markierung>
+  /** Zugsymbole oben rechts an den Figuren. */
+  symbole?: { feld: string; art: SymbolArt }[]
+}
+
+const PFEILFARBE = { gruen: '#1d8a3a', blau: '#2d6cc0', rot: '#b8281d' }
+const WAHL: { art: Umwandlung; name: string }[] = [
+  { art: 'q', name: 'Dame' }, { art: 'n', name: 'Springer' }, { art: 'r', name: 'Turm' }, { art: 'b', name: 'Läufer' },
+]
+/** Ab dieser Strecke in Pixeln wird aus einem Antippen ein Ziehen. */
+const ZIEHSCHWELLE = 5
+const SYMBOL_GROESSE = 5.4
+
+interface Griff {
+  feld: Square
+  el: HTMLElement
+  rect: DOMRect
+  startX: number
+  startY: number
+  zieht: boolean
+  warGewaehlt: boolean
+  finger: boolean
+}
+
+function lage(feld: string, unten: Color): string {
+  const { s, z } = punktVon(feld, unten)
+  return `translate(${s * 100}%, ${z * 100}%)`
+}
+
+function feldName(spiel: Chess, feld: Square): string {
+  const f = spiel.get(feld)
+  if (!f) return `${feld}, leer`
+  const endung = f.type === 'q' ? '' : 'r'
+  return `${feld}, ${f.color === 'w' ? 'weiße' : 'schwarze'}${endung} ${NAME[f.type]}`
+}
+
+export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerlaubt, pfeile, markierungen, symbole }: Props) {
+  const optionen = useEinstellung('brett')
+  const spiel = useMemo(() => new Chess(fen), [fen])
+  const brettRef = useRef<HTMLDivElement>(null)
+  const zielRef = useRef<HTMLDivElement>(null)
+  const griff = useRef<Griff | null>(null)
+  const getippt = useRef<Square | null>(null)
+
+  // Die Auswahl gilt nur für die Stellung, in der sie getroffen wurde.
+  const [wahl, setWahl] = useState<{ fen: string; feld: Square } | null>(null)
+  const [umwandlung, setUmwandlung] = useState<{ fen: string; von: Square; nach: Square } | null>(null)
+  const [fokus, setFokus] = useState<Square>(unten === 'w' ? 'e2' : 'e7')
+  const auswahl = wahl?.fen === fen ? wahl.feld : null
+  const offeneWahl = umwandlung?.fen === fen ? umwandlung : null
+  // Nicht isGameOver(): In den Lektionen steht auch mal nur ein Springer neben den Königen. Das wäre
+  // in einer Partie remis, ziehen soll man hier trotzdem. Ob eine Partie vorbei ist, weiß die Partie-Seite.
+  const hatZuege = useMemo(() => spiel.moves().length > 0, [spiel])
+  const kannZiehen = amZug !== null && spiel.turn() === amZug && hatZuege
+
+  const [abgleich, setAbgleich] = useState(() => ersterAbgleich(fen))
+  let bild = abgleich
+  if (abgleich.fen !== fen) {
+    bild = gleicheAb(abgleich, fen)
+    setAbgleich(bild)
+  }
+
+  const ziele = useMemo(() => new Set<string>(auswahl && kannZiehen ? zielfelder(spiel, auswahl) : []), [spiel, auswahl, kannZiehen])
+  const schachFeld = useMemo(() => {
+    if (!spiel.isCheck()) return null
+    return spiel.board().flat().find((f) => f?.type === 'k' && f.color === spiel.turn())?.square ?? null
+  }, [spiel])
+
+  // Ein laufender Griff ist nach einem Stellungswechsel hinfällig.
+  useEffect(() => {
+    const g = griff.current
+    if (g && g.el.isConnected) {
+      g.el.style.transition = ''
+      g.el.removeAttribute('data-zieht')
+    }
+    griff.current = null
+    zielRef.current?.removeAttribute('data-sichtbar')
+  }, [fen])
+
+  // iOS deutet eine Berührung am linken Rand sonst als „zurück“. Auf dem Brett heißt sie „ziehen“.
+  useEffect(() => {
+    const el = brettRef.current
+    if (!el || amZug === null) return
+    const halt = (e: TouchEvent) => {
+      if (e.cancelable && !(e.target as Element).closest('button')) e.preventDefault()
+    }
+    el.addEventListener('touchstart', halt, { passive: false })
+    return () => el.removeEventListener('touchstart', halt)
+  }, [amZug])
+
+  function feldAn(e: PointerEvent, rect: DOMRect): Square | null {
+    return feldBei(
+      Math.floor(((e.clientX - rect.left) / rect.width) * 8),
+      Math.floor(((e.clientY - rect.top) / rect.height) * 8),
+      unten,
+    )
+  }
+
+  /** Versucht einen Zug. Gibt zurück, ob die Figur am Ziel bleibt. */
+  function versuche(von: Square, nach: Square): boolean {
+    const { legal, umwandlungNoetig } = zugPruefen(spiel, von, nach)
+    setWahl(null)
+    if (!legal) {
+      onUnerlaubt?.(von, nach)
+      return false
+    }
+    if (umwandlungNoetig) {
+      setUmwandlung({ fen, von, nach })
+      return false
+    }
+    return onZug?.(von, nach) ?? false
+  }
+
+  function druecken(e: PointerEvent<HTMLDivElement>) {
+    if (!kannZiehen || e.button !== 0 || griff.current || offeneWahl) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const feld = feldAn(e, rect)
+    if (!feld) return
+    const figur = bild.figuren.find((f) => f.feld === feld)
+    if (figur?.farbe === amZug) {
+      const el = e.currentTarget.querySelector<HTMLElement>(`[data-figur="${figur.id}"]`)
+      if (!el) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      griff.current = {
+        feld, el, rect, startX: e.clientX, startY: e.clientY, zieht: false,
+        warGewaehlt: auswahl === feld, finger: e.pointerType === 'touch',
+      }
+      setWahl({ fen, feld })
+      return
+    }
+    getippt.current = auswahl ? feld : null
+  }
+
+  function bewegen(e: PointerEvent<HTMLDivElement>) {
+    const g = griff.current
+    if (!g) return
+    if (!g.zieht) {
+      if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < ZIEHSCHWELLE) return
+      g.zieht = true
+      g.el.style.transition = 'none'
+      g.el.setAttribute('data-zieht', '')
+    }
+    const q = g.rect.width / 8
+    const x = e.clientX - g.rect.left - q / 2
+    // Unter dem Finger sieht man nichts. Deshalb schwebt die Figur größer darüber.
+    const y = e.clientY - g.rect.top - q / 2 - (g.finger ? q * 0.85 : 0)
+    g.el.style.transform = `translate(${x}px, ${y}px) scale(${g.finger ? 1.75 : 1.08})`
+    const ziel = feldAn(e, g.rect)
+    const anzeige = zielRef.current
+    if (!anzeige) return
+    if (ziel) {
+      anzeige.style.transform = lage(ziel, unten)
+      anzeige.setAttribute('data-sichtbar', g.finger ? 'finger' : 'maus')
+    } else anzeige.removeAttribute('data-sichtbar')
+  }
+
+  function loslassen(e: PointerEvent<HTMLDivElement>) {
+    const g = griff.current
+    griff.current = null
+    zielRef.current?.removeAttribute('data-sichtbar')
+    if (!g) {
+      const feld = getippt.current
+      getippt.current = null
+      if (!feld || !auswahl) return
+      if (feldAn(e, e.currentTarget.getBoundingClientRect()) === feld && ziele.has(feld)) versuche(auswahl, feld)
+      else setWahl(null)
+      return
+    }
+    if (!g.zieht) {
+      if (g.warGewaehlt) setWahl(null)
+      return
+    }
+    g.el.removeAttribute('data-zieht')
+    const ziel = feldAn(e, g.rect)
+    const bleibt = ziel !== null && ziel !== g.feld && versuche(g.feld, ziel)
+    if (bleibt) {
+      // Losgelassen heißt angekommen: kein Nachgleiten vom Finger zum Feld.
+      g.el.style.transform = lage(ziel, unten)
+      requestAnimationFrame(() => requestAnimationFrame(() => (g.el.style.transition = '')))
+    } else {
+      g.el.style.transition = ''
+      g.el.style.transform = lage(g.feld, unten)
+      if (ziel === null) setWahl(null)
+    }
+  }
+
+  function abbrechen() {
+    const g = griff.current
+    griff.current = null
+    zielRef.current?.removeAttribute('data-sichtbar')
+    if (!g) return
+    g.el.removeAttribute('data-zieht')
+    g.el.style.transition = ''
+    g.el.style.transform = lage(g.feld, unten)
+    setWahl(null)
+  }
+
+  function taste(e: KeyboardEvent<HTMLDivElement>) {
+    const richtung = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    if (richtung) {
+      e.preventDefault()
+      const p = punktVon(fokus, unten)
+      const neu = feldBei(p.s + richtung[0], p.z + richtung[1], unten)
+      if (!neu) return
+      setFokus(neu)
+      brettRef.current?.querySelector<HTMLElement>(`[data-square="${neu}"]`)?.focus()
+      return
+    }
+    if (e.key === 'Escape') setWahl(null)
+    if ((e.key !== 'Enter' && e.key !== ' ') || !kannZiehen || offeneWahl) return
+    e.preventDefault()
+    if (auswahl && ziele.has(fokus)) versuche(auswahl, fokus)
+    else if (auswahl !== fokus && spiel.get(fokus)?.color === amZug) setWahl({ fen, feld: fokus })
+    else setWahl(null)
+  }
+
+  const wahlOrt = offeneWahl && punktVon(offeneWahl.nach, unten)
+
+  return (
+    <div
+      ref={brettRef}
+      role="grid"
+      aria-label={unten === 'w' ? 'Schachbrett, Weiß unten' : 'Schachbrett, Schwarz unten'}
+      className="brett"
+      data-fen={fen}
+      data-aktiv={kannZiehen || undefined}
+      onPointerDown={druecken}
+      onPointerMove={bewegen}
+      onPointerUp={loslassen}
+      onPointerCancel={abbrechen}
+      onKeyDown={taste}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((z) => (
+        <div key={z} role="row" className="contents">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((s) => {
+            const feld = feldBei(s, z, unten) as Square
+            const ziel = optionen.zielfelder && ziele.has(feld)
+            const m = markierungen?.get(feld)
+            return (
+              <div
+                key={feld}
+                role="gridcell"
+                data-square={feld}
+                data-letzter={letzter && (letzter.from === feld || letzter.to === feld) ? '' : undefined}
+                data-auswahl={auswahl === feld ? '' : undefined}
+                data-schach={schachFeld === feld ? '' : undefined}
+                data-ziel={ziel ? (bild.figuren.some((f) => f.feld === feld) ? 'schlagen' : 'frei') : undefined}
+                aria-label={feldName(spiel, feld)}
+                aria-selected={auswahl === feld}
+                tabIndex={amZug !== null && fokus === feld ? 0 : -1}
+                onFocus={() => setFokus(feld)}
+                className={`feld ${istHell(feld) ? 'feld-hell' : 'feld-dunkel'}`}
+              >
+                {m && <span data-markierung={m.art} className="feld-markierung" style={{ backgroundColor: m.farbe }} />}
+                {optionen.koordinaten && s === 0 && <span aria-hidden="true" className="koordinate koordinate-reihe">{feld[1]}</span>}
+                {optionen.koordinaten && z === 7 && <span aria-hidden="true" className="koordinate koordinate-linie">{feld[0]}</span>}
+              </div>
+            )
+          })}
+        </div>
+      ))}
+
+      {/* Neue Drehung, neue Ebene: Beim Umdrehen sollen nicht alle Figuren quer übers Brett fliegen. */}
+      <div key={unten} aria-hidden="true" className="figuren">
+        {bild.geschlagen.map((f) => (
+          <img key={`x${f.id}`} src={figurBild(f.farbe, f.art)} alt="" draggable={false} className="figur geschlagen" style={{ transform: lage(f.feld, unten) }} />
+        ))}
+        {bild.figuren.map((f) => (
+          <img
+            key={f.id}
+            data-figur={f.id}
+            data-art={f.farbe + f.art}
+            data-feld={f.feld}
+            src={figurBild(f.farbe, f.art)}
+            alt=""
+            draggable={false}
+            className="figur"
+            style={{ transform: lage(f.feld, unten) }}
+          />
+        ))}
+        <div ref={zielRef} className="ziehziel" />
+      </div>
+
+      {pfeile && pfeile.length > 0 && (
+        <svg className="pfeile" viewBox="0 0 8 8" aria-hidden="true">
+          {pfeile.map((p) => (
+            <path
+              key={p.von + p.nach}
+              data-pfeil={p.von + p.nach}
+              d={pfeilPfad(punktVon(p.von, unten), punktVon(p.nach, unten))}
+              fill={PFEILFARBE[p.farbe ?? 'gruen']}
+              opacity="0.82"
+            />
+          ))}
+        </svg>
+      )}
+
+      {symbole?.map((sym) => {
+        const ort = punktVon(sym.feld, unten)
+        return (
+          <span
+            key={sym.feld + sym.art}
+            className="brett-symbol"
+            data-symbol-feld={sym.feld}
+            style={{
+              width: `${SYMBOL_GROESSE}%`,
+              left: `${Math.min(100 - SYMBOL_GROESSE, (ort.s + 1) * 12.5 - SYMBOL_GROESSE * 0.66)}%`,
+              top: `${Math.max(0, ort.z * 12.5 - SYMBOL_GROESSE * 0.34)}%`,
+            }}
+          >
+            <Zugsymbol art={sym.art} className="block w-full" />
+          </span>
+        )
+      })}
+
+      {offeneWahl && wahlOrt && (
+        <div className="umwandlung" role="dialog" aria-label="Umwandlung" onPointerDown={(e) => e.stopPropagation()}>
+          <button type="button" aria-label="Umwandlung abbrechen" className="umwandlung-grund" onClick={() => setUmwandlung(null)} />
+          {WAHL.map((w, i) => (
+            <button
+              key={w.art}
+              type="button"
+              aria-label={w.name}
+              className="umwandlung-wahl"
+              style={{ left: `${wahlOrt.s * 12.5}%`, top: `${(wahlOrt.z === 0 ? i : 7 - i) * 12.5}%` }}
+              onClick={() => {
+                setUmwandlung(null)
+                onZug?.(offeneWahl.von, offeneWahl.nach, w.art)
+              }}
+            >
+              <img src={figurBild(spiel.turn(), w.art)} alt="" draggable={false} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

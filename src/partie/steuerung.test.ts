@@ -1,0 +1,182 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { Chess } from 'chess.js'
+import type { Ergebnis, SuchAuftrag } from '../engine/EngineClient'
+import { uciVon } from '../game/notation'
+import { PartieSteuerung, type Dienste, type PartieSicherung, type PartieZustand } from './steuerung'
+
+/** Engine-Ersatz: Der Test entscheidet, wann welche Antwort kommt. */
+function aufbau(antworten: string[] = []) {
+  const suchen: { zuege: string[]; stand?: SuchAuftrag['beiStand']; fertig: (e: Ergebnis | null) => void; gestoppt: boolean; verworfen: boolean }[] = []
+  const gesichert: (PartieSicherung | null)[] = []
+  const beendet: PartieZustand[] = []
+  let gegnerAufrufe = 0
+  const dienste: Dienste = {
+    analyse: (a: SuchAuftrag) => {
+      let fertig!: (e: Ergebnis | null) => void
+      const ergebnis = new Promise<Ergebnis | null>((r) => (fertig = r))
+      const s = { zuege: a.zuege ?? [], stand: a.beiStand, fertig, gestoppt: false, verworfen: false }
+      suchen.push(s)
+      return { ergebnis, stoppen: () => { s.gestoppt = true }, verwerfen: () => { s.verworfen = true; fertig(null) } }
+    },
+    gegnerZug: () => {
+      gegnerAufrufe++
+      return Promise.resolve(antworten.shift() ?? null)
+    },
+    grenzen: () => ({ ms: 1000, tiefe: 16 }),
+    warte: () => Promise.resolve(),
+    sichere: (p) => gesichert.push(p),
+    beendet: (p) => beendet.push(p),
+  }
+  const p = new PartieSteuerung(dienste)
+  /** Beantwortet die offene Suche zu einer Zugfolge mit einem legalen besten Zug. */
+  const antworte = (zuege: string[], cp = 20, best?: string) => {
+    const spiel = new Chess()
+    for (const z of zuege) spiel.move({ from: z.slice(0, 2), to: z.slice(2, 4), promotion: z[4] })
+    const zug = best ?? uciVon(spiel.moves({ verbose: true })[0])
+    suchen.findLast((s) => s.zuege.join() === zuege.join())!.fertig({ bestzug: zug, tiefe: 16, varianten: [{ tiefe: 16, cp, pv: [zug] }] })
+  }
+  return { p, suchen, gesichert, beendet, antworte, aufrufe: () => gegnerAufrufe }
+}
+const ruhe = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
+
+describe('Partie gegen Stockfish', () => {
+  let a: ReturnType<typeof aufbau>
+  beforeEach(() => { a = aufbau(['e7e5', 'b8c6', 'g8f6']) })
+
+  it('beantwortet den eigenen Zug und beurteilt jeden Zug beider Seiten', async () => {
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    a.antworte([], 30, 'e2e4')
+    await ruhe()
+    expect(a.p.zustand()?.analyse?.bestzug).toBe('e2e4')
+    expect(a.p.ziehe('e2', 'e4')?.san).toBe('e4')
+    expect(a.p.zustand()).toMatchObject({ gegnerDenkt: true, analyse: null })
+    await ruhe()
+    expect(a.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4', 'e5'])
+    a.antworte(['e2e4'], -30, 'e7e5')
+    a.antworte(['e2e4', 'e7e5'], 30, 'g1f3')
+    await ruhe()
+    expect(a.p.zustand()?.urteile.map((u) => u?.bewertung)).toEqual(['bester', 'bester'])
+  })
+
+  it('zeigt Vorschläge schon während der Suche, aber erst ab brauchbarer Tiefe', async () => {
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    const melde = a.suchen[0].stand!
+    melde({ bestzug: 'a2a3', tiefe: 6, varianten: [{ tiefe: 6, cp: 0, pv: ['a2a3'] }] })
+    expect(a.p.zustand()?.analyse).toBeNull()
+    melde({ bestzug: 'e2e4', tiefe: 13, varianten: [{ tiefe: 13, cp: 30, pv: ['e2e4'] }] })
+    expect(a.p.zustand()).toMatchObject({ rechnet: true, analyse: { bestzug: 'e2e4' } })
+    a.antworte([], 30, 'd2d4')
+    await ruhe()
+    expect(a.p.zustand()).toMatchObject({ rechnet: false, analyse: { bestzug: 'd2d4' } })
+  })
+
+  it('beurteilt den Gegnerzug, sobald die laufende Suche tief genug ist', async () => {
+    a = aufbau(['e2e4'])
+    a.p.neu({ farbe: 'b', stufe: 3, lernmodus: false })
+    a.antworte([], 30, 'e2e4')
+    await ruhe()
+    const melde = a.suchen.at(-1)!.stand!
+    melde({ bestzug: 'e7e5', tiefe: 16, varianten: [{ tiefe: 16, cp: -30, pv: ['e7e5'] }] })
+    expect(a.p.zustand()?.urteile[0]?.bewertung).toBe('bester')
+    expect(a.p.zustand()?.rechnet).toBe(true)
+  })
+
+  it('nimmt keine illegalen Züge an und nur, wenn man am Zug ist', () => {
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    expect(a.p.ziehe('e2', 'e5')).toBeNull()
+    expect(a.p.ziehe('e7', 'e5')).toBeNull()
+    a.p.ziehe('e2', 'e4')
+    expect(a.p.ziehe('d2', 'd4')).toBeNull()
+  })
+
+  it('Zurücknehmen verwirft alte Antworten des Gegners', async () => {
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    a.p.ziehe('e2', 'e4')
+    a.p.zurueck()
+    await ruhe()
+    expect(a.p.zustand()?.zuege).toHaveLength(0)
+    expect(a.p.zustand()?.gegnerDenkt).toBe(false)
+    expect(a.suchen.filter((s) => s.verworfen).length).toBeGreaterThan(0)
+  })
+
+  it('Zurücknehmen entfernt Zug und Antwort zusammen und nutzt die bekannte Analyse wieder', async () => {
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    a.antworte([], 30, 'e2e4')
+    await ruhe()
+    a.p.ziehe('d2', 'd4')
+    await ruhe()
+    expect(a.p.zustand()?.zuege).toHaveLength(2)
+    const vorher = a.suchen.length
+    a.p.zurueck()
+    expect(a.p.zustand()?.zuege).toHaveLength(0)
+    expect(a.p.zustand()?.analyse?.bestzug).toBe('e2e4')
+    expect(a.suchen).toHaveLength(vorher)
+  })
+
+  it('als Schwarz zieht zuerst der Gegner, und sein erster Zug bleibt stehen', async () => {
+    a = aufbau(['e2e4', 'g1f3'])
+    a.p.neu({ farbe: 'b', stufe: 1, lernmodus: false })
+    expect(a.p.zustand()?.gegnerDenkt).toBe(true)
+    await ruhe()
+    expect(a.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4'])
+    expect(a.p.kannZurueck).toBe(false)
+    a.p.ziehe('e7', 'e5')
+    await ruhe()
+    a.p.zurueck()
+    expect(a.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4'])
+  })
+
+  it('meldet das Ende aus Sicht des Spielers und räumt die Sicherung weg', async () => {
+    a = aufbau(['e7e5', 'd8h4'])
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    a.p.ziehe('f2', 'f3')
+    await ruhe()
+    a.p.ziehe('g2', 'g4')
+    await ruhe()
+    expect(a.p.zustand()?.ende).toEqual({ ergebnis: 'niederlage', text: 'Schachmatt – Schwarz gewinnt.' })
+    expect(a.beendet).toHaveLength(1)
+    expect(a.gesichert.at(-1)).toBeNull()
+    expect(a.p.zustand()?.gegnerDenkt).toBe(false)
+  })
+
+  it('fällt die Engine zweimal aus, gibt es eine Störung und einen neuen Versuch', async () => {
+    a = aufbau([])
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    a.p.ziehe('e2', 'e4')
+    await ruhe()
+    expect(a.aufrufe()).toBe(2)
+    expect(a.p.zustand()).toMatchObject({ stoerung: true, gegnerDenkt: false })
+    a.p.erneut()
+    expect(a.p.zustand()).toMatchObject({ stoerung: false, gegnerDenkt: true })
+  })
+
+  it('pausiert, wenn man die Seite verlässt, und rechnet danach weiter', async () => {
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    a.p.ziehe('e2', 'e4')
+    a.p.pausiere()
+    await ruhe()
+    expect(a.p.zustand()?.zuege).toHaveLength(1)
+    expect(a.suchen.every((s) => s.verworfen)).toBe(true)
+    a.p.setzeFort()
+    await ruhe()
+    // Die erste Antwort (e5) gehörte zum angehaltenen Lauf und zählt nicht mehr.
+    expect(a.p.zustand()?.zuege).toHaveLength(2)
+  })
+
+  it('setzt eine gesicherte Partie mit allen Urteilen fort', async () => {
+    a.p.neu({ farbe: 'w', stufe: 5, lernmodus: true })
+    a.antworte([], 30, 'e2e4')
+    await ruhe()
+    a.p.ziehe('e2', 'e4')
+    await ruhe()
+    a.antworte(['e2e4'], -30, 'e7e5')
+    a.antworte(['e2e4', 'e7e5'], 30, 'g1f3')
+    await ruhe()
+    const stand = a.gesichert.at(-1)!
+    const b = aufbau()
+    b.p.lade(JSON.parse(JSON.stringify(stand)))
+    expect(b.p.zustand()).toMatchObject({ stufe: 5, lernmodus: true, farbe: 'w' })
+    expect(b.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4', 'e5'])
+    expect(b.p.zustand()?.urteile[0]?.bewertung).toBe('bester')
+  })
+})

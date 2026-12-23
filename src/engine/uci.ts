@@ -24,6 +24,8 @@ export function leseInfo(zeile: string): Analysezeile | null {
   const art = teile[scoreIdx + 1]
   const wert = Number(teile[scoreIdx + 2])
   if (!Number.isFinite(tiefe) || !Number.isFinite(wert)) return null
+  // Zwischenwerte einer noch laufenden Suche sind keine echte Bewertung.
+  if (teile.includes('lowerbound') || teile.includes('upperbound')) return null
   const pv = teile.slice(pvIdx + 1).filter((z) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(z))
   const mpIdx = teile.indexOf('multipv')
   const nr = mpIdx >= 0 ? Number(teile[mpIdx + 1]) : undefined

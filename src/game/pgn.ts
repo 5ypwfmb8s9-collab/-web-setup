@@ -9,8 +9,17 @@ function datumPgn(datum: Date): string {
   return `${j}.${m}.${t}`
 }
 
+export interface PgnAngaben {
+  stufe: string
+  datum?: Date
+  /** Farbe des Spielers. */
+  farbe?: 'w' | 'b'
+  /** Der Spieler hat aufgegeben. */
+  aufgegeben?: boolean
+}
+
 /** Erstellt das PGN einer Partie aus der Zugliste. */
-export function erstellePgn(verlauf: Move[], stufeName: string, datum: Date = new Date()): string {
+export function erstellePgn(verlauf: Move[], { stufe, datum = new Date(), farbe = 'w', aufgegeben }: PgnAngaben): string {
   const spiel = baueSpiel(verlauf)
   const ende = spielende(spiel)
   let ergebnis = '*'
@@ -18,12 +27,15 @@ export function erstellePgn(verlauf: Move[], stufeName: string, datum: Date = ne
     ergebnis = spiel.turn() === 'w' ? '0-1' : '1-0'
   } else if (ende.ende) {
     ergebnis = '1/2-1/2'
+  } else if (aufgegeben) {
+    ergebnis = farbe === 'w' ? '0-1' : '1-0'
   }
+  const gegner = `Stockfish (${stufe})`
   spiel.setHeader('Event', 'Zentrum-Training')
   spiel.setHeader('Site', 'Zentrum')
   spiel.setHeader('Date', datumPgn(datum))
-  spiel.setHeader('White', 'Du')
-  spiel.setHeader('Black', `Stockfish (${stufeName})`)
+  spiel.setHeader('White', farbe === 'w' ? 'Du' : gegner)
+  spiel.setHeader('Black', farbe === 'w' ? gegner : 'Du')
   spiel.setHeader('Result', ergebnis)
   return spiel.pgn()
 }

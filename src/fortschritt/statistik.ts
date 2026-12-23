@@ -4,17 +4,26 @@ export interface Aktivitaet {
   id?: number
   /** ISO-Zeitstempel. */
   zeit: string
-  typ: 'taktik' | 'lektion' | 'analyse'
+  typ: 'taktik' | 'lektion' | 'analyse' | 'sturm'
+  /** Bei Aufgaben das wichtigste Motiv, bei Lektionen das Kapitel. */
   thema: string
   richtig: boolean
+  /** Nur Aufgaben: alle Motive, Kennung, Wertung der Aufgabe und eigene Wertung danach. */
+  themen?: string[]
+  raetselId?: string
+  aufgabenWertung?: number
+  wertung?: number
+  /** Mit Tipp gelöst oder schon früher versucht: zählt als Übung, sagt aber nichts über Stärken und Schwächen. */
+  hilfe?: boolean
+  wiederholt?: boolean
+  /** Nur Sturm: gelöste Aufgaben. */
+  punkte?: number
 }
 
-function tagVon(zeit: string): string {
-  return zeit.slice(0, 10)
-}
-
-function tagesText(d: Date): string {
-  return d.toISOString().slice(0, 10)
+/** Kalendertag nach Ortszeit, z. B. „2026-12-22“. */
+export function tagVon(zeit: string | Date): string {
+  const d = new Date(zeit)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 /**
@@ -23,14 +32,27 @@ function tagesText(d: Date): string {
  */
 export function tagesSerie(aktivitaeten: Aktivitaet[], heute: Date): number {
   const tage = new Set(aktivitaeten.map((a) => tagVon(a.zeit)))
-  const tag = new Date(heute)
-  if (!tage.has(tagesText(tag))) tag.setUTCDate(tag.getUTCDate() - 1)
+  const tag = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate(), 12)
+  if (!tage.has(tagVon(tag))) tag.setDate(tag.getDate() - 1)
   let serie = 0
-  while (tage.has(tagesText(tag))) {
+  while (tage.has(tagVon(tag))) {
     serie++
-    tag.setUTCDate(tag.getUTCDate() - 1)
+    tag.setDate(tag.getDate() - 1)
   }
   return serie
+}
+
+/** Übungen je Tag für die letzten `tage` Tage, der älteste zuerst. */
+export function uebungenProTag(aktivitaeten: Aktivitaet[], heute: Date, tage = 7): { tag: string; datum: Date; anzahl: number }[] {
+  const zaehler = new Map<string, number>()
+  for (const a of aktivitaeten) {
+    const t = tagVon(a.zeit)
+    zaehler.set(t, (zaehler.get(t) ?? 0) + (a.punkte ?? 1))
+  }
+  return Array.from({ length: tage }, (_, i) => {
+    const datum = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - (tage - 1 - i), 12)
+    return { tag: tagVon(datum), datum, anzahl: zaehler.get(tagVon(datum)) ?? 0 }
+  })
 }
 
 export interface ThemaStand {
@@ -40,36 +62,50 @@ export interface ThemaStand {
   quote: number
 }
 
-/** Ergebnisse je Thema, sortiert nach Quote (schwächste zuerst). */
+/** Ergebnisse je Thema der Aufgaben, das schwächste zuerst. */
 export function themenStand(aktivitaeten: Aktivitaet[]): ThemaStand[] {
   const karte = new Map<string, { richtig: number; gesamt: number }>()
   for (const a of aktivitaeten) {
-    const e = karte.get(a.thema) ?? { richtig: 0, gesamt: 0 }
-    e.gesamt++
-    if (a.richtig) e.richtig++
-    karte.set(a.thema, e)
+    if (a.typ !== 'taktik' || a.hilfe || a.wiederholt) continue
+    for (const thema of a.themen ?? [a.thema]) {
+      const e = karte.get(thema) ?? { richtig: 0, gesamt: 0 }
+      e.gesamt++
+      if (a.richtig) e.richtig++
+      karte.set(thema, e)
+    }
   }
   return [...karte.entries()]
-    .map(([thema, e]) => ({ thema, ...e, quote: e.gesamt ? e.richtig / e.gesamt : 0 }))
+    .map(([thema, e]) => ({ thema, ...e, quote: e.richtig / e.gesamt }))
     .sort((a, b) => a.quote - b.quote || b.gesamt - a.gesamt)
 }
 
-/** Stärken (hohe Quote, mindestens zwei Versuche) und Schwächen (niedrige Quote). */
+/** Kennungen der Aufgaben, die zuletzt danebengingen, die älteste zuerst. Einmal gelöst, fallen sie heraus. */
+export function offeneFehler(aktivitaeten: Aktivitaet[]): string[] {
+  const offen = new Set<string>()
+  for (const a of aktivitaeten) {
+    if (a.typ !== 'taktik' || !a.raetselId) continue
+    if (!a.richtig) offen.add(a.raetselId)
+    else if (!a.hilfe) offen.delete(a.raetselId)
+  }
+  return [...offen]
+}
+
+/** Unter dieser Zahl von Versuchen sagt eine Quote noch nichts aus. */
+export const MINDEST_VERSUCHE = 3
+
+/** Stärken (hohe Quote) und Schwächen (niedrige Quote), jeweils die deutlichsten zuerst. */
 export function staerkenUndSchwaechen(stand: ThemaStand[]): { staerken: ThemaStand[]; schwaechen: ThemaStand[] } {
-  const erfasst = stand.filter((s) => s.gesamt >= 2)
+  const erfasst = stand.filter((s) => s.gesamt >= MINDEST_VERSUCHE)
   return {
-    schwaechen: erfasst.filter((s) => s.quote < 0.7),
-    staerken: erfasst.filter((s) => s.quote >= 0.8),
+    schwaechen: erfasst.filter((s) => s.quote < 0.6),
+    staerken: erfasst.filter((s) => s.quote >= 0.75).reverse(),
   }
 }
 
-/** Vorschlag für die nächste Übung: das schwächste Thema, sonst ein neues Thema. */
-export function naechsteUebung(stand: ThemaStand[], alleThemen: string[]): string {
-  const schwach = stand.find((s) => s.gesamt >= 2 && s.quote < 0.7)
-  if (schwach) {
-    return `Übe als Nächstes ${schwach.thema}: bisher ${schwach.richtig} von ${schwach.gesamt} richtig.`
-  }
-  const ungeuebt = alleThemen.find((t) => !stand.some((s) => s.thema === t))
-  if (ungeuebt) return `Probiere ein neues Thema: ${ungeuebt}.`
-  return 'Gut gemacht. Löse weiter Aufgaben, um deine Stärken zu festigen.'
+/** Vorschlag für die nächste Übung: das schwächste Thema, sonst eines, das noch fehlt. */
+export function naechsteUebung(stand: ThemaStand[], alleThemen: string[]): { thema: string; grund: 'schwach' | 'neu' | 'mix'; stand?: ThemaStand } {
+  const schwach = staerkenUndSchwaechen(stand).schwaechen[0]
+  if (schwach) return { thema: schwach.thema, grund: 'schwach', stand: schwach }
+  const neu = alleThemen.find((t) => !stand.some((s) => s.thema === t))
+  return neu ? { thema: neu, grund: 'neu' } : { thema: 'mix', grund: 'mix' }
 }

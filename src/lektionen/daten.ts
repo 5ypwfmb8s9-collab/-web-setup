@@ -52,7 +52,7 @@ export const LEKTIONEN: Lektion[] = [
     titel: 'Der Bauer',
     text: [
       'Bauern ziehen ein Feld geradeaus nach vorn. Im Startzug dürfen sie auch zwei Felder ziehen.',
-      'Schlagen tun sie nur schräg nach vorn. Bauern ziehen niemals rückwärts.',
+      'Sie schlagen nur schräg nach vorn. Rückwärts ziehen Bauern nie.',
     ],
     aufgaben: [
       {

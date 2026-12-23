@@ -1,0 +1,353 @@
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
+import { ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, Lightbulb, RotateCcw, SkipForward } from 'lucide-react'
+import { Blatt, Knopf } from '../bausteine/Bedienung'
+import { Denkpunkte } from '../bausteine/Denkpunkte'
+import { LinienRaster } from '../bausteine/LinienRaster'
+import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
+import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
+import { Brett, type Pfeil } from '../brett/Brett'
+import { figurBild } from '../brett/figuren'
+import { erklaereFolgezug, folgezuege } from '../coach/texte'
+import { tipps } from '../coach/tipp'
+import { offeneFehler } from '../fortschritt/statistik'
+import { uciVon, zugInWorten } from '../game/notation'
+import { aufgabenAuftrag, type AufgabenText } from '../ki/auftrag'
+import { KiFuss } from '../ki/KiFuss'
+import { useKiText, type KiStand } from '../ki/useKiText'
+import { gehe, useOrt, zurueck } from '../navigation'
+import { useVorschau } from '../partie/vorschau'
+import { warumUnerlaubt } from '../partie/regeln'
+import { geseheneAufgaben, merkeAktivitaet, useAktivitaeten } from '../speicher/aktivitaeten'
+import { einstellung, setzeEinstellung, useEinstellung } from '../speicher/einstellungen'
+import { aufgabeDesTages, loeserFarbe, naechsteAufgabe, neueWertung, type Raetsel } from '../taktik/aufgaben'
+import { ANFANG, neuesErgebnis, restZuege, stellung, weiter, werIstDran, type Ereignis, type Ergebnis, type Phase } from '../taktik/loesen'
+import { useAufgaben } from '../taktik/nutzung'
+import { THEMA_ICON } from '../taktik/symbole'
+import { THEMEN, THEMEN_GRUPPEN, istThema, motive, type Thema } from '../taktik/themen'
+import { bereiteVor, erklaereFehler, verwerfeVorbereitung } from '../taktik/widerlegung'
+import { spiele, spieleZug } from '../ton/ton'
+
+/** Wartezeiten, damit jeder Zug zu sehen ist. */
+const TAKT: Partial<Record<Phase, { ms: number; ereignis: Ereignis }>> = {
+  anfang: { ms: 650, ereignis: { art: 'naechster' } },
+  gegner: { ms: 480, ereignis: { art: 'naechster' } },
+  zeigen: { ms: 850, ereignis: { art: 'naechster' } },
+  falsch: { ms: 900, ereignis: { art: 'zuruecknehmen' } },
+}
+const TIPP_FARBE = 'rgb(220 135 54 / 0.75)'
+/** Übersprungene Aufgaben kommen erst nach einem Neustart der App wieder dran. */
+const uebersprungen = new Set<string>()
+
+type Quelle = { art: 'thema'; thema: Thema } | { art: 'tag' } | { art: 'verlauf' } | { art: 'fehler' }
+
+function naechsteZu(alle: Raetsel[], thema: Thema, ausser?: string): Raetsel | null {
+  const { wertung } = einstellung('taktikWertung')
+  return naechsteAufgabe(alle, thema, wertung, new Set([...geseheneAufgaben(), ...uebersprungen]), ausser)
+}
+
+/** Findet zur Adresse die Aufgabe. */
+export function AufgabeSeite() {
+  const { teile: [, art, a, b] } = useOrt()
+  const { alle, fehler, erneut } = useAufgaben()
+  const aktivitaeten = useAktivitaeten()
+  const [heute] = useState(() => new Date())
+  /** „Nochmal“ beginnt dieselbe Aufgabe von vorn. */
+  const [runde, setRunde] = useState(0)
+  const quelle: Quelle = art === 'tag' ? { art: 'tag' } : art === 't' && a && istThema(a) ? { art: 'thema', thema: a } : art === 'fehler' ? { art: 'fehler' } : { art: 'verlauf' }
+  const id = art === 't' ? b : art === 'tag' ? undefined : a
+  const raetsel = !alle ? null : quelle.art === 'tag' ? aufgabeDesTages(alle, heute) : (alle.find((r) => r.id === id) ?? null)
+
+  // Ohne Kennung in der Adresse wird die passende Aufgabe gesucht.
+  const ziel = !alle || raetsel ? null
+    : quelle.art === 'thema' ? `/aufgaben/t/${quelle.thema}/${naechsteZu(alle, quelle.thema)?.id ?? ''}`
+      : quelle.art === 'fehler' && !id && offeneFehler(aktivitaeten).length > 0 ? `/aufgaben/fehler/${offeneFehler(aktivitaeten)[0]}`
+        : '/aufgaben'
+  useEffect(() => {
+    if (ziel) gehe(ziel, { ersetzen: true, art: 'gleich' })
+  }, [ziel])
+
+  if (raetsel && alle) return <Aufgabe key={`${quelle.art}:${raetsel.id}:${runde}`} r={raetsel} alle={alle} quelle={quelle} onNochmal={() => setRunde((n) => n + 1)} />
+  return (
+    <main className="fixed inset-0 bg-grund pt-[var(--oben)]">
+      <Kopf titel="Aufgabe" ziel="/aufgaben" />
+      <div className="p-4 text-[15.5px]">
+        {fehler ? (
+          <>
+            <p>Die Aufgaben konnten nicht geladen werden. Prüf deine Verbindung und versuch es noch einmal.</p>
+            <Knopf art="haupt" className="mt-3" onClick={erneut}>Erneut laden</Knopf>
+          </>
+        ) : <p className="flex items-center gap-2 text-leise">Aufgabe wird geladen<Denkpunkte /></p>}
+      </div>
+    </main>
+  )
+}
+
+function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; quelle: Quelle; onNochmal: () => void }) {
+  const farbe = loeserFarbe(r)
+  const aktivitaeten = useAktivitaeten()
+  const eigene = useEinstellung('taktikWertung')
+  const [stand, setStand] = useState(ANFANG)
+  const [wiederholt] = useState(() => geseheneAufgaben().has(r.id))
+  const [gewertet, setGewertet] = useState<{ ergebnis: Ergebnis; aenderung: number | null } | null>(null)
+  const [gruende, setGruende] = useState<{ nach: string; texte: string[] } | null>(null)
+  const [meldung, setMeldung] = useState<string | null>(null)
+  const [themenOffen, setThemenOffen] = useState(false)
+  const vorschau = useVorschau(stand.phase)
+  const v = vorschau.aktiv
+  const fertig = stand.phase === 'fertig'
+
+  function werte(ergebnis: Ergebnis) {
+    let aenderung: number | null = null
+    let wertung = eigene.wertung
+    // Mit Tipp gelöst oder schon einmal gesehen: Das ist Übung und ändert die Wertung nicht.
+    if (!wiederholt && ergebnis !== 'hilfe') {
+      const neu = neueWertung(eigene, r.wertung, ergebnis === 'geloest')
+      aenderung = neu.wertung - eigene.wertung
+      wertung = neu.wertung
+      setzeEinstellung('taktikWertung', neu)
+    }
+    merkeAktivitaet({
+      typ: 'taktik', thema: motive(r.themen)[0], themen: r.themen, richtig: ergebnis !== 'falsch', raetselId: r.id,
+      aufgabenWertung: r.wertung, wertung,
+      ...(ergebnis === 'hilfe' ? { hilfe: true } : {}), ...(wiederholt ? { wiederholt: true } : {}),
+    })
+    setGewertet({ ergebnis, aenderung })
+  }
+
+  function tue(e: Ereignis): boolean {
+    const neu = weiter(r, stand, e)
+    if (neu === stand) return false
+    if (neu.falsch && neu.falsch !== stand.falsch) {
+      spieleZug(neu.falsch)
+      spiele('falsch', 130)
+      const nach = neu.falsch.after
+      void erklaereFehler(stellung(r, stand), neu.falsch).then((texte) => setGruende({ nach, texte }))
+    } else if (neu.zuege.length > stand.zuege.length) {
+      spieleZug(neu.zuege[neu.zuege.length - 1])
+      if (neu.phase === 'fertig' && !neu.aufgedeckt) spiele('geschafft', 170)
+    }
+    const ergebnis = neuesErgebnis(stand, neu)
+    if (ergebnis) werte(ergebnis)
+    setMeldung(null)
+    setStand(neu)
+    return neu.falsch === null
+  }
+
+  const takten = useEffectEvent((e: Ereignis) => tue(e))
+  useEffect(() => {
+    const takt = TAKT[stand.phase]
+    if (!takt) return
+    const t = setTimeout(() => takten(takt.ereignis), takt.ms)
+    return () => clearTimeout(t)
+  }, [stand])
+
+  // Stockfish rechnet still mit, damit er einen falschen Zug sofort erklären kann.
+  const fenJetzt = stellung(r, stand)
+  useEffect(() => {
+    if (stand.phase === 'du') void bereiteVor(fenJetzt)
+  }, [stand.phase, fenJetzt])
+  useEffect(() => verwerfeVorbereitung, [])
+
+  const tippListe = useMemo(() => {
+    if (stand.phase !== 'du') return []
+    const pv = r.zuege.slice(stand.zuege.length)
+    const matt = r.themen.some((t) => t.startsWith('mateIn')) ? restZuege(r, stand) : undefined
+    return tipps(fenJetzt, { bestzug: pv[0], tiefe: 0, varianten: [{ tiefe: 0, pv, ...(matt ? { matt } : { cp: 300 }) }] }, stand.zuege.at(-1))
+  }, [r, stand, fenJetzt])
+  const tipp = stand.tippJetzt > 0 ? tippListe[stand.tippJetzt - 1] : undefined
+
+  const loesung = useMemo(() => (fertig && stand.zuege[0] ? folgezuege(stand.zuege[0].after, stand.zuege.slice(1).map(uciVon)) : []), [fertig, stand.zuege])
+  const ki = useKiText(
+    useMemo(
+      () => (fertig ? aufgabenAuftrag({ r, zuege: stand.zuege, versuch: stand.letzterFehler, gruende: gruende?.texte ?? [], aufgedeckt: stand.aufgedeckt }) : null),
+      [fertig, r, stand.zuege, stand.letzterFehler, stand.aufgedeckt, gruende],
+    ),
+    true,
+  )
+  const folgezug = v && v.schritt > 0 ? v.folge[v.schritt - 1] : null
+  const fen = v ? (folgezug?.nachher ?? v.folge[0].vorher) : (stand.falsch?.after ?? fenJetzt)
+  const letzter = v ? (folgezug?.zug ?? stand.zuege[0]) : (stand.falsch ?? stand.zuege.at(-1) ?? null)
+  const letzterRichtiger = stand.zuege.at(-1)
+  /** Zu diesem Zug der Lösung steht die Erklärung da: der in der Vorschau, sonst der letzte. */
+  const gezeigterZug = (v ? Math.max(1, v.schritt) : loesung.length) - 1
+  const symbole = v ? [] : stand.falsch ? [{ feld: stand.falsch.to, art: 'falsch' as const }]
+    : letzterRichtiger?.color === farbe && !stand.aufgedeckt ? [{ feld: letzterRichtiger.to, art: 'richtig' as const }] : []
+  const pfeile: Pfeil[] = tipp?.pfeil ? [tipp.pfeil] : []
+  const markierungen = new Map(tipp?.feld ? [[tipp.feld, { farbe: TIPP_FARBE, art: 'tipp' }]] : [])
+
+  function naechste() {
+    if (quelle.art === 'fehler') {
+      const rest = offeneFehler(aktivitaeten).filter((x) => x !== r.id)
+      gehe(rest[0] ? `/aufgaben/fehler/${rest[0]}` : '/aufgaben/verlauf', { ersetzen: true, art: rest[0] ? 'gleich' : 'zurueck' })
+      return
+    }
+    if (quelle.art === 'verlauf') return zurueck('/aufgaben/verlauf')
+    const thema = quelle.art === 'thema' ? quelle.thema : 'mix'
+    if (!fertig && stand.fehler === 0) uebersprungen.add(r.id)
+    const n = naechsteZu(alle, thema, r.id)
+    if (n) gehe(`/aufgaben/t/${thema}/${n.id}`, { ersetzen: true, art: 'gleich' })
+  }
+
+  const titel = quelle.art === 'tag' ? 'Aufgabe des Tages' : quelle.art === 'fehler' ? 'Fehler wiederholen' : quelle.art === 'verlauf' ? 'Aufgabe wiederholen' : (
+    <button type="button" onClick={() => setThemenOffen(true)} aria-haspopup="dialog" className="-mx-1.5 flex max-w-full items-center gap-1 rounded-[8px] px-1.5 hover:bg-karte">
+      <span className="truncate">{THEMEN[quelle.thema].name}</span>
+      <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-orange" strokeWidth={2.4} />
+      <span className="sr-only">Thema wechseln</span>
+    </button>
+  )
+
+  return (
+    <>
+      <BrettSeite
+        kopf={<Kopf titel={titel} unter={wiederholt ? 'Wiederholung, ohne Wertung' : `Deine Wertung: ${eigene.wertung}`} ziel="/aufgaben" />}
+        brett={(
+          <Brett
+            fen={fen}
+            unten={farbe}
+            letzter={letzter}
+            amZug={v ? null : werIstDran(r, stand)}
+            onZug={(von, nach, um) => tue({ art: 'zug', uci: von + nach + (um ?? '') })}
+            onUnerlaubt={(von, nach) => {
+              spiele('unerlaubt')
+              setMeldung(warumUnerlaubt(fen, von, nach))
+            }}
+            symbole={symbole}
+            pfeile={pfeile}
+            markierungen={markierungen}
+          />
+        )}
+        seite={(
+          <section aria-label="Aufgabe" key={fertig ? 'fertig' : 'laeuft'} className="rollen min-h-0 flex-1 px-4 pt-4 pb-4 knapp:pt-2.5">
+            {fertig ? (
+              <Geschafft r={r} aufgedeckt={stand.aufgedeckt} fehler={stand.fehler} gewertet={gewertet} ki={ki}>
+                {loesung.length > 0 && (
+                  <>
+                    {loesung.length > 1 && <LinienRaster folge={loesung} ich={farbe} spalten={Math.ceil(loesung.length / 2)} schritt={v?.schritt ?? loesung.length} onSchritt={(n) => vorschau.zeige(loesung, n)} />}
+                    <p className="text-[15px] leading-[21px] text-[#d0d0d0]" aria-live="polite">
+                      <b className="font-semibold text-text">{zugInWorten(loesung[gezeigterZug].zug)}. </b>
+                      {ki.text?.zuege[gezeigterZug] ?? erklaereFolgezug(loesung, gezeigterZug, stand.zuege[0])}
+                    </p>
+                  </>
+                )}
+              </Geschafft>
+            ) : (
+              <>
+                <Lage
+                  phase={stand.phase}
+                  fehler={stand.letzterFehler !== null}
+                  weiter={stand.zuege.length > 1}
+                  farbe={farbe}
+                  auftrag={quelle.art === 'thema' && quelle.thema.startsWith('mateIn') ? mattText(restZuege(r, stand)) : null}
+                />
+                {stand.letzterFehler && (
+                  <div className="mt-2.5 flex flex-col gap-1 text-[15px] leading-[21px]" aria-live="polite">
+                    {gruende?.nach === stand.letzterFehler.after
+                      ? gruende.texte.map((t) => <p key={t}>{t}</p>)
+                      : <p className="flex items-center gap-2 text-leise">Stockfish prüft, warum<Denkpunkte /></p>}
+                  </div>
+                )}
+                {meldung && <p role="alert" className="mt-2.5 text-[15px] leading-[21px] text-schlecht">{meldung}</p>}
+                {tipp && (
+                  <p role="status" className="mt-3 rounded-[11px] bg-karte px-3 py-2.5 text-[15px] leading-[21px]">
+                    <b className="font-semibold text-orange">Tipp {stand.tippJetzt} von 3: </b>{tipp.text}
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+        )}
+        leiste={fertig ? (
+          <div className="flex shrink-0 gap-2 border-t-[0.5px] border-linie bg-[#1c1c1c] px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
+            <Knopf aria-label="Noch einmal lösen" onClick={onNochmal}><RotateCcw aria-hidden="true" className="size-5" />Nochmal</Knopf>
+            <Knopf art="haupt" className="flex-1" onClick={naechste}>{quelle.art === 'tag' ? 'Weiter üben' : quelle.art === 'verlauf' ? 'Zum Verlauf' : 'Nächste Aufgabe'}</Knopf>
+          </div>
+        ) : (
+          <Werkzeugleiste name="Aufgabe">
+            <Werkzeug icon={Lightbulb} text={stand.tippJetzt > 0 && stand.tippJetzt < 3 ? 'Mehr Tipp' : 'Tipp'} aktiv={stand.tippJetzt > 0} disabled={stand.phase !== 'du' || stand.tippJetzt >= 3} onClick={() => tue({ art: 'tipp' })} />
+            <Werkzeug icon={Eye} text="Lösung" disabled={stand.phase !== 'du' && stand.phase !== 'falsch'} onClick={() => tue({ art: 'loesung' })} />
+            {quelle.art !== 'tag' && quelle.art !== 'verlauf' && <Werkzeug icon={SkipForward} text="Andere" onClick={naechste} />}
+          </Werkzeugleiste>
+        )}
+      />
+      {quelle.art === 'thema' && <ThemenBlatt offen={themenOffen} onZu={() => setThemenOffen(false)} aktuell={quelle.thema} />}
+    </>
+  )
+}
+
+function mattText(n: number): string {
+  return n === 1 ? 'Setz mit diesem Zug matt.' : `Setz in ${n} Zügen matt.`
+}
+
+function Lage({ phase, fehler, weiter: teilweise, farbe, auftrag }: { phase: Phase; fehler: boolean; weiter: boolean; farbe: 'w' | 'b'; auftrag: string | null }) {
+  const seite = farbe === 'w' ? 'Weiß' : 'Schwarz'
+  let bild: ReactNode = <img src={figurBild(farbe, 'k')} alt="" className={`size-12 shrink-0 ${farbe === 'b' ? '[filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_0_1px_#ddd)]' : ''}`} />
+  let titel = 'Du bist am Zug'
+  let text = auftrag ?? `Finde den besten Zug für ${seite}.`
+  if (phase === 'zeigen') {
+    titel = 'So geht es'
+    text = 'Sieh dir die Lösung Zug für Zug an.'
+  } else if (fehler) {
+    bild = <CircleX aria-hidden="true" className="size-12 shrink-0 text-schlecht" strokeWidth={1.6} />
+    titel = 'Das ist nicht der Zug'
+    text = 'Versuch etwas anderes.'
+  } else if (teilweise) {
+    bild = <CircleCheck aria-hidden="true" className="size-12 shrink-0 text-gut" strokeWidth={1.6} />
+    titel = 'Richtig'
+    text = auftrag ?? 'Weiter so. Such den nächsten Zug.'
+  }
+  return (
+    <div role="status" className="flex items-center gap-3.5">
+      {bild}
+      <div>
+        <h2 className="text-[19px] leading-6 font-semibold">{titel}</h2>
+        <p className="text-[15px] leading-5 text-leise">{text}</p>
+      </div>
+    </div>
+  )
+}
+
+function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, children }: { r: Raetsel; aufgedeckt: boolean; fehler: number; gewertet: { ergebnis: Ergebnis; aenderung: number | null } | null; ki: KiStand<AufgabenText>; children: ReactNode }) {
+  const motiv = motive(r.themen)
+  const sauber = !aufgedeckt && fehler === 0
+  const aenderung = gewertet?.aenderung ?? null
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="status" className="flex items-center gap-3.5">
+        {aufgedeckt ? <Eye aria-hidden="true" className="size-11 shrink-0 text-leise" strokeWidth={1.6} /> : <CircleCheck aria-hidden="true" className={`size-11 shrink-0 ${sauber ? 'text-gut' : 'text-leise'}`} strokeWidth={1.6} />}
+        <div className="flex-1">
+          <h2 className="text-[19px] leading-6 font-semibold">{aufgedeckt ? 'Das war die Lösung' : sauber ? 'Gelöst' : 'Am Ende gefunden'}</h2>
+          <p className="text-[14px] leading-[18px] text-leise">
+            {gewertet?.ergebnis === 'hilfe' ? 'Mit Tipp gelöst, deine Wertung bleibt gleich.' : `Aufgabe mit Wertung ${r.wertung}, ${r.gespielt.toLocaleString('de-DE')} mal gespielt`}
+          </p>
+        </div>
+        {aenderung !== null && <span aria-label={`Wertung ${aenderung >= 0 ? 'plus' : 'minus'} ${Math.abs(aenderung)}`} className={`text-[22px] font-semibold tabular-nums ${aenderung >= 0 ? 'text-gut' : 'text-schlecht'}`}>{aenderung >= 0 ? '+' : '−'}{Math.abs(aenderung)}</span>}
+      </div>
+      {children}
+      {ki.text?.idee && <p className="ki-text text-[15px] leading-[21px]"><b className="font-semibold">Warum es klappt: </b>{ki.text.idee}</p>}
+      {ki.text?.versuch && <p className="ki-text text-[15px] leading-[21px]"><b className="font-semibold">Dein Versuch: </b>{ki.text.versuch}</p>}
+      {ki.text?.merksatz && <p className="ki-text text-[15px] leading-[21px]"><b className="font-semibold text-orange">Merke dir: </b>{ki.text.merksatz}</p>}
+      {ki.phase !== 'aus' && <div className="-mt-3"><KiFuss stand={ki} /></div>}
+      <p className="text-[15px] leading-[21px]"><b className="font-semibold">{THEMEN[motiv[0]].name}: </b>{THEMEN[motiv[0]].text}{motiv.length > 1 && <span className="text-leise"> Außerdem: {motiv.slice(1).map((t) => THEMEN[t].name).join(', ')}.</span>}</p>
+      <a href={`https://lichess.org/training/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex min-h-9 items-center gap-1.5 self-start text-[14px] text-orange"><ExternalLink aria-hidden="true" className="size-4" />Aufgabe auf Lichess öffnen</a>
+    </div>
+  )
+}
+
+function ThemenBlatt({ offen, onZu, aktuell }: { offen: boolean; onZu: () => void; aktuell: Thema }) {
+  const waehle = (t: Thema) => {
+    onZu()
+    if (t !== aktuell) gehe(`/aufgaben/t/${t}`, { ersetzen: true, art: 'gleich' })
+  }
+  const zeile = (t: Thema) => <Zeile key={t} icon={THEMA_ICON[t]} titel={THEMEN[t].name} pfeil={false} wert={t === aktuell ? <CircleCheck aria-label="Ausgewählt" className="size-5 text-orange" /> : undefined} onClick={() => waehle(t)} />
+  return (
+    <Blatt titel="Thema wählen" offen={offen} onZu={onZu}>
+      <Karte>{zeile('mix')}</Karte>
+      {THEMEN_GRUPPEN.map((g) => (
+        <section key={g.titel}>
+          <Ueberschrift>{g.titel}</Ueberschrift>
+          <Karte>{g.themen.map(zeile)}</Karte>
+        </section>
+      ))}
+    </Blatt>
+  )
+}

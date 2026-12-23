@@ -22,3 +22,6 @@ export const STANDARD_STUFE = 3
 export function stufeZu(nummer: number): Spielstaerke {
   return STUFEN.find((s) => s.nummer === nummer) ?? STUFEN[STANDARD_STUFE - 1]
 }
+
+/** Wie lange der Coach an einer Stellung rechnet, siehe Einstellungen. */
+export const GRUENDLICH_TEXT = { schnell: 'Schnell', normal: 'Normal', gruendlich: 'Gründlich' }

@@ -122,7 +122,7 @@ export interface Laeuferurteil {
  * Läufer: Stehen viele eigene Bauern auf der gleichen Farbe wie der Läufer, ist er eingeschränkt.
  * Faustregel mit fester Grenze, die im Text genannt wird.
  */
-export function laeuferUrteile(spiel: Chess): Laeuferurteil[] {
+export function laeuferUrteile(spiel: Chess, ich: Color = 'w'): Laeuferurteil[] {
   const liste = figuren(spiel)
   return liste
     .filter((f) => f.typ === 'b')
@@ -131,7 +131,7 @@ export function laeuferUrteile(spiel: Chess): Laeuferurteil[] {
         (b) => b.typ === 'p' && b.farbe === l.farbe && istHell(b.feld) === istHell(l.feld),
       ).length
       const farbeName = istHell(l.feld) ? 'hellen' : 'dunklen'
-      const name = l.farbe === 'w' ? 'Dein' : 'Der gegnerische'
+      const name = l.farbe === ich ? 'Dein' : 'Der gegnerische'
       if (gleicheFarbe >= 5) {
         return {
           feld: l.feld,
