@@ -8,7 +8,7 @@ export type Thema =
   | 'promotion' | 'advancedPawn' | 'enPassant'
 
 export const THEMEN: Record<Thema, { name: string; text: string }> = {
-  mix: { name: 'Gesunder Mix', text: 'Von allem etwas. Du weißt vorher nicht, welches Motiv kommt – wie in einer echten Partie.' },
+  mix: { name: 'Gesunder Mix', text: 'Von allem etwas. Du weißt vorher nicht, welches Motiv kommt, wie in einer echten Partie.' },
   opening: { name: 'Eröffnung', text: 'Taktik in den ersten Zügen, wenn noch nicht alle Figuren entwickelt sind.' },
   middlegame: { name: 'Mittelspiel', text: 'Alle Figuren sind im Spiel. Hier fallen die meisten Entscheidungen.' },
   endgame: { name: 'Endspiel', text: 'Wenige Figuren, aber jeder Zug zählt.' },
@@ -23,7 +23,7 @@ export const THEMEN: Record<Thema, { name: string; text: string }> = {
   attraction: { name: 'Hinlenkung', text: 'Zwing eine Figur auf ein Feld, auf dem sie dem Gegner schadet.' },
   capturingDefender: { name: 'Verteidiger beseitigen', text: 'Schlag die Figur, die alles zusammenhält.' },
   sacrifice: { name: 'Opfer', text: 'Gib Material her und bekomm mehr zurück.' },
-  quietMove: { name: 'Stiller Zug', text: 'Kein Schach, kein Schlagen – und trotzdem nicht zu parieren.' },
+  quietMove: { name: 'Stiller Zug', text: 'Kein Schach, kein Schlagen und trotzdem nicht zu parieren.' },
   intermezzo: { name: 'Zwischenzug', text: 'Statt sofort zurückzuschlagen kommt erst eine Drohung.' },
   defensiveMove: { name: 'Verteidigung', text: 'Finde den einen Zug, der deine Stellung zusammenhält.' },
   mateIn1: { name: 'Matt in 1', text: 'Ein Zug, und die Partie ist vorbei.' },

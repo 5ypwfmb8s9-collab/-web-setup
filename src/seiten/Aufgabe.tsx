@@ -203,7 +203,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   }
 
   const titel = quelle.art === 'tag' ? 'Aufgabe des Tages' : quelle.art === 'fehler' ? 'Fehler wiederholen' : quelle.art === 'verlauf' ? 'Aufgabe wiederholen' : (
-    <button type="button" onClick={() => setThemenOffen(true)} aria-haspopup="dialog" className="-mx-1.5 flex max-w-full items-center gap-1 rounded-[8px] px-1.5 hover:bg-karte">
+    <button type="button" onClick={() => setThemenOffen(true)} aria-haspopup="dialog" className="relative -mx-1.5 flex max-w-full items-center gap-1 rounded-[8px] px-1.5 before:absolute before:-inset-x-1 before:-inset-y-2.5 hover:bg-karte">
       <span className="truncate">{THEMEN[quelle.thema].name}</span>
       <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-weg" strokeWidth={2.4} />
       <span className="sr-only">Thema wechseln</span>

@@ -196,7 +196,7 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
 
   const name = wahl === 'mix' ? MIX.name : PLAENE[wahl].name
   const titel = (
-    <button type="button" onClick={() => setArtenOffen(true)} aria-haspopup="dialog" className="-mx-1.5 flex max-w-full items-center gap-1 rounded-[8px] px-1.5 hover:bg-karte">
+    <button type="button" onClick={() => setArtenOffen(true)} aria-haspopup="dialog" className="relative -mx-1.5 flex max-w-full items-center gap-1 rounded-[8px] px-1.5 before:absolute before:-inset-x-1 before:-inset-y-2.5 hover:bg-karte">
       <span className="truncate">{name}</span>
       <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-weg" strokeWidth={2.4} />
       <span className="sr-only">Plan wechseln</span>

@@ -2,7 +2,7 @@
 // Was sendet die App, und wie geht sie mit guten, falschen und ausbleibenden Antworten um?
 import type { Page } from '@playwright/test'
 import { GUT, SCHLUESSEL, stelleNach } from './claude'
-import { aufgabeAufDemBrett, anDerReihe, coach, expect, knopf, loese, oeffne, schalte, starte, test, tippe } from './hilfe'
+import { aufgabeAufDemBrett, anDerReihe, coach, expect, knopf, loese, oeffne, schalte, starte, test, tippe, wechsle } from './hilfe'
 
 const eingerichtet = (automatisch = true) => ({ einstellungen: { ki: { schluessel: SCHLUESSEL, automatisch } } })
 const stand = (page: Page) => coach(page).locator('[data-ki]')
@@ -13,7 +13,10 @@ test('Ohne Schlüssel: volle Erklärung vom eigenen Coach und keine Anfrage an C
   await tippe(page, 'e2', 'e4')
   await anDerReihe(page)
   await expect(coach(page)).toContainText('besetzt das Zentrum')
-  await page.getByRole('link', { name: /Einrichten/ }).click()
+  // Der eigene Coach reicht aus. Der kostenpflichtige Zusatz drängt sich nicht auf, ist aber unter „Mehr“ zu finden.
+  await expect(page.getByText(/Claude/)).toHaveCount(0)
+  await wechsle(page, '/mehr')
+  await page.getByRole('link', { name: /Texte von Claude/ }).click()
   await expect(page.getByRole('heading', { name: 'Erklärungen von Claude' })).toBeVisible()
   expect(claude.anfragen).toHaveLength(0)
 })

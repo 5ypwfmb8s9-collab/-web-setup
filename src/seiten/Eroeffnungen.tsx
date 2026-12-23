@@ -180,7 +180,7 @@ function Training({ k, linie }: { k: Kurs; linie: number }) {
               {meldung && <p role="alert" className="mt-3 text-schlecht">{meldung}</p>}
             </>
           )}
-          {k.linien.length > 1 && (fertig || n === 0) && (
+          {k.linien.length > 1 && (fertig || n <= (k.farbe === 'w' ? 0 : 1)) && (
             <div className="mt-5 flex flex-wrap gap-2">
               {k.linien.map((x, i) => i !== linie && <Knopf key={x.titel} art="normal" onClick={() => gehe(`/lernen/eroeffnung/${k.id}/${i}`, { ersetzen: true, art: 'gleich' })}>{x.titel}</Knopf>)}
             </div>
