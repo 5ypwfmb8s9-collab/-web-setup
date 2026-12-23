@@ -29,6 +29,18 @@ describe('Partie-Analyse', () => {
     expect((await analysierePartie(SCHAEFER, auswerter, { farbe: 'w' }))?.fehler).toEqual([])
   })
 
+  it('rechnet die Züge der gewählten Eröffnung weder als Fehler noch in die Genauigkeit', async () => {
+    const auswerter = (i: number) => Promise.resolve(WERTE[i])
+    // 3…Sf6 stand schon fest: Schwarz hat danach keinen eigenen Zug mehr gemacht.
+    const danach = await analysierePartie(SCHAEFER, auswerter, { farbe: 'b', vorgabe: 6 })
+    expect(danach?.fehler).toEqual([])
+    expect(danach?.genauigkeit.b).toBe(100)
+    // Eine Vorgabe mit ungerader Zugzahl vertauscht die Farben nicht.
+    const ab = await analysierePartie(SCHAEFER, auswerter, { farbe: 'b', vorgabe: 5 })
+    expect(ab?.fehler).toEqual([5])
+    expect(ab!.genauigkeit.b).toBeLessThan(ab!.genauigkeit.w)
+  })
+
   it('lässt sich abbrechen und meldet eine ausgefallene Engine', async () => {
     let n = 0
     expect(await analysierePartie(SCHAEFER, (i) => Promise.resolve(WERTE[i]), { abbruch: () => ++n > 3 })).toBeNull()

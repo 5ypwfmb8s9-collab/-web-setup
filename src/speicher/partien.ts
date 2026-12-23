@@ -8,6 +8,8 @@ export interface GespeichertePartie {
   /** Name der Spielstärke, z. B. „Mittel“. */
   stufe: string
   uci: string[]
+  /** So viele Halbzüge gehörten zur Eröffnung, nach der die Partie begonnen hat. Fehlt bei älteren Partien. */
+  vorgabe?: number
   pgn: string
   /** Seit der neuen Oberfläche: Farbe des Spielers und Ergebnis. Ältere Partien haben das nicht. */
   farbe?: 'w' | 'b'

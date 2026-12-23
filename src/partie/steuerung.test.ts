@@ -12,6 +12,7 @@ function aufbau(antworten: string[] = []) {
   const drohsuchen: Offen[] = []
   const gesichert: (PartieSicherung | null)[] = []
   const beendet: PartieZustand[] = []
+  const beurteilt: string[] = []
   let gegnerAufrufe = 0
   const dienste: Dienste = {
     analyse: (a: SuchAuftrag) => {
@@ -28,7 +29,7 @@ function aufbau(antworten: string[] = []) {
     grenzen: () => ({ ms: 1000, tiefe: 16 }),
     warte: () => Promise.resolve(),
     theorie: () => null,
-    beurteilt: () => undefined,
+    beurteilt: (zug) => beurteilt.push(zug.san),
     sichere: (p) => gesichert.push(p),
     beendet: (p) => beendet.push(p),
   }
@@ -40,7 +41,7 @@ function aufbau(antworten: string[] = []) {
     const zug = best ?? uciVon(spiel.moves({ verbose: true })[0])
     suchen.findLast((s) => s.zuege.join() === zuege.join())!.fertig({ bestzug: zug, tiefe: 16, varianten: [{ tiefe: 16, cp, pv: [zug] }] })
   }
-  return { p, suchen, drohsuchen, gesichert, beendet, antworte, aufrufe: () => gegnerAufrufe }
+  return { p, suchen, drohsuchen, gesichert, beendet, beurteilt, antworte, aufrufe: () => gegnerAufrufe }
 }
 const ruhe = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
 
@@ -244,5 +245,65 @@ describe('Partie gegen Stockfish', () => {
     expect(b.p.zustand()).toMatchObject({ stufe: 5, lernmodus: true, farbe: 'w' })
     expect(b.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4', 'e5'])
     expect(b.p.zustand()?.urteile[0]?.bewertung).toBe('bester')
+  })
+
+  describe('nach einer Eröffnung', () => {
+    const SIZILIANISCH = ['e2e4', 'c7c5']
+
+    it('beginnt mit der Stellung der Eröffnung und merkt sich deren Züge nicht als eigene Fehler', async () => {
+      a = aufbau(['d7d6'])
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false, uci: SIZILIANISCH })
+      expect(a.p.zustand()).toMatchObject({ vorgabe: 2, gegnerDenkt: false })
+      expect(a.p.spielerAmZug).toBe(true)
+      a.antworte(SIZILIANISCH, 30, 'g1f3')
+      await ruhe()
+      a.p.ziehe('g1', 'f3')
+      await ruhe()
+      expect(a.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4', 'c5', 'Nf3', 'd6'])
+      a.antworte([...SIZILIANISCH, 'g1f3'], -30, 'd7d6')
+      await ruhe()
+      // Nur der selbst gewählte Zug zählt. e4 stand schon fest.
+      expect(a.beurteilt).toEqual(['Nf3'])
+    })
+
+    it('lässt Stockfish anfangen, wenn es nach der Eröffnung am Zug ist', async () => {
+      a = aufbau(['g1f3'])
+      a.p.neu({ farbe: 'b', stufe: 3, lernmodus: false, uci: SIZILIANISCH })
+      expect(a.p.zustand()?.gegnerDenkt).toBe(true)
+      await ruhe()
+      expect(a.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4', 'c5', 'Nf3'])
+    })
+
+    it('kommt beim Neustart wieder dorthin zurück, auch nach dem Fortsetzen', async () => {
+      a = aufbau(['d7d6'])
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false, uci: SIZILIANISCH })
+      a.p.ziehe('g1', 'f3')
+      await ruhe()
+      const b = aufbau()
+      b.p.lade(JSON.parse(JSON.stringify(a.gesichert.at(-1)!)))
+      expect(b.p.zustand()?.zuege).toHaveLength(4)
+      b.p.neustart()
+      expect(b.p.zustand()).toMatchObject({ vorgabe: 2 })
+      expect(b.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4', 'c5'])
+    })
+
+    it('zählt nach dem Zurücknehmen eines Eröffnungszugs alles Neue als eigene Züge und kehrt beim Neustart trotzdem zur ganzen Eröffnung zurück', async () => {
+      const SPANISCH = ['e2e4', 'e7e5', 'g1f3', 'b8c6']
+      a = aufbau(['f1c4', 'f1b5'])
+      a.p.neu({ farbe: 'b', stufe: 3, lernmodus: false, uci: SPANISCH })
+      await ruhe()
+      a.p.zurueck()
+      expect(a.p.zustand()).toMatchObject({ vorgabe: 3 })
+      expect(a.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4', 'e5', 'Nf3'])
+      a.antworte(SPANISCH.slice(0, 3), 30, 'b8c6')
+      await ruhe()
+      a.p.ziehe('d7', 'd6')
+      a.antworte([...SPANISCH.slice(0, 3), 'd7d6'], 60, 'd2d4')
+      await ruhe()
+      expect(a.beurteilt).toEqual(['d6'])
+      a.p.neustart()
+      expect(a.p.zustand()).toMatchObject({ vorgabe: 4 })
+      expect(a.p.zustand()?.zuege.map((z) => z.san).slice(0, 4)).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
+    })
   })
 })

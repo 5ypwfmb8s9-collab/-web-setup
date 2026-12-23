@@ -27,14 +27,15 @@ export const partie = new PartieSteuerung({
   sichere: (p) => setzeEinstellung('laufendePartie', p),
   beurteilt: merkeFehler,
   beendet: (z) => {
-    // Ohne einen einzigen Zug gibt es nichts aufzuheben.
-    if (z.zuege.length === 0) return
+    // Ohne einen einzigen selbst gespielten Zug gibt es nichts aufzuheben.
+    if (z.zuege.length <= z.vorgabe) return
     const stufe = stufeZu(z.stufe).name
     void partieMerken({
       id: z.id,
       datum: z.beginn,
       stufe,
       uci: z.zuege.map(uciVon),
+      vorgabe: z.vorgabe,
       pgn: erstellePgn(z.zuege, { stufe, datum: new Date(z.beginn), farbe: z.farbe, aufgegeben: z.ende?.ergebnis === 'niederlage' && z.ende.text.includes('aufgegeben') }),
       farbe: z.farbe,
       ergebnis: z.ende?.ergebnis,

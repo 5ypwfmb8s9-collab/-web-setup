@@ -13,10 +13,10 @@ export function merkeFehler(zug: Move, davor: Move | null, urteil: Zugurteil, pa
   if (neu !== alt) setzeEinstellung('eigeneFehler', neu)
 }
 
-/** Auch ältere Partien füllen das Gedächtnis, sobald sie ausgewertet sind. */
-export function merkeAusAnalyse(a: PartieAnalyse, zuege: Move[], farbe: 'w' | 'b', partie: string): void {
+/** Auch ältere Partien füllen das Gedächtnis, sobald sie ausgewertet sind. Die Züge der gewählten Eröffnung zählen nicht als eigene. */
+export function merkeAusAnalyse(a: PartieAnalyse, zuege: Move[], farbe: 'w' | 'b', partie: string, vorgabe = 0): void {
   a.zuege.forEach((z, i) => {
-    if (z.farbe === farbe) merkeFehler(zuege[i], zuege[i - 1] ?? null, z, partie)
+    if (i >= vorgabe && z.farbe === farbe) merkeFehler(zuege[i], zuege[i - 1] ?? null, z, partie)
   })
 }
 

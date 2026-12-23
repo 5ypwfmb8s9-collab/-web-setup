@@ -356,7 +356,7 @@ function Partie({ z }: { z: PartieZustand }) {
               </div>
             )}
             <div key={tippStufe > 0 ? `tipp${tippStufe}` : reiter === 'zug' ? `zug${besprochen}` : reiter} className="rollen min-h-0 flex-1 px-4 pt-3.5 pb-5 knapp:pt-2.5">
-              {z.ende && live && !v && <Ergebnis ende={z.ende} id={z.id} zuege={anzahl} />}
+              {z.ende && live && !v && <Ergebnis ende={z.ende} id={z.id} zuege={anzahl - z.vorgabe} eroeffnung={z.start.length > 0} />}
               {tippStufe > 0 ? (
                 <TippKarte
                   stufe={tippStufe}
@@ -398,7 +398,7 @@ function Partie({ z }: { z: PartieZustand }) {
                 )
               ) : besprochen !== null ? (
                 <>
-                  <CoachZug zuege={z.zuege} urteile={z.urteile} index={besprochen} ich={ich} niveau={niveau} rechnetNoch={partie.bewertetNoch} vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
+                  <CoachZug zuege={z.zuege} urteile={z.urteile} index={besprochen} ich={ich} niveau={niveau} rechnetNoch={partie.bewertetNoch} vorgabe={z.vorgabe} vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
                   {zurFrage && <div className="mt-4 hidden knapp:block"><Knopf art="haupt" className="w-full" onClick={() => waehle('frage')}>Frage zur neuen Stellung</Knopf></div>}
                 </>
               ) : (
@@ -452,7 +452,7 @@ const ENDE: Record<PartieEnde['ergebnis'], { icon: LucideIcon; titel: string; fa
   remis: { icon: CircleEqual, titel: 'Remis', farbe: 'var(--color-leise)' },
 }
 
-function Ergebnis({ ende, id, zuege }: { ende: PartieEnde; id: string; zuege: number }) {
+function Ergebnis({ ende, id, zuege, eroeffnung }: { ende: PartieEnde; id: string; zuege: number; eroeffnung: boolean }) {
   const { icon: Icon, titel, farbe } = ENDE[ende.ergebnis]
   return (
     <section aria-label="Ergebnis" className="mb-4">
@@ -465,7 +465,7 @@ function Ergebnis({ ende, id, zuege }: { ende: PartieEnde; id: string; zuege: nu
       </div>
       <div className="mt-3 flex gap-2">
         {zuege > 0 && <Knopf art="haupt" className="flex-1" onClick={() => gehe(`/analyse/${id}`)}>Partie analysieren</Knopf>}
-        <Knopf className="flex-1" onClick={() => partie.neustart()}>Neue Partie</Knopf>
+        <Knopf className="flex-1" onClick={() => partie.neustart()}>{eroeffnung ? 'Noch einmal' : 'Neue Partie'}</Knopf>
       </div>
     </section>
   )

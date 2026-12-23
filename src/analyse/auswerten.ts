@@ -36,7 +36,7 @@ export async function wertePartieAus(p: GespeichertePartie, fortschritt: (anteil
       suche = analyseEngine.suche({ zuege: p.uci.slice(0, halbzug), optionen: { MultiPV: 2 }, ...grenze })
       return suche.ergebnis
     },
-    { farbe: p.farbe ?? 'w', fortschritt: (n, gesamt) => fortschritt(n / gesamt), abbruch, theorie: theorieZug },
+    { farbe: p.farbe ?? 'w', vorgabe: p.vorgabe, fortschritt: (n, gesamt) => fortschritt(n / gesamt), abbruch, theorie: theorieZug },
   )
   if (!ergebnis) {
     ;(suche as Suche | null)?.verwerfen()

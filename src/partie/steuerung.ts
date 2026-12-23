@@ -25,6 +25,10 @@ export interface PartieZustand {
   farbe: Farbe
   stufe: number
   lernmodus: boolean
+  /** Züge der Eröffnung, nach der die Partie begonnen hat. Der Neustart kehrt dorthin zurück. */
+  start: string[]
+  /** So viele Halbzüge davon stehen noch am Anfang der Partie. Sie zählen nicht als eigene Züge. */
+  vorgabe: number
   zuege: Move[]
   /** Urteil je Halbzug, null solange noch gerechnet wird. */
   urteile: (Zugurteil | null)[]
@@ -46,6 +50,8 @@ export interface PartieSicherung {
   farbe: Farbe
   stufe: number
   lernmodus: boolean
+  start?: string[]
+  vorgabe?: number
   uci: string[]
   urteile: (Zugurteil | null)[]
   aufgegeben?: boolean
@@ -124,8 +130,9 @@ export class PartieSteuerung {
     return (this.z?.zuege ?? []).map(uciVon)
   }
 
-  neu(o: { farbe: Farbe; stufe: number; lernmodus: boolean }, rechnen = true): void {
-    this.lade({ id: `partie-${Date.now()}`, beginn: new Date().toISOString(), ...o, uci: [], urteile: [] }, rechnen)
+  /** Neue Partie von der Grundstellung aus oder nach den Zügen einer Eröffnung (`uci`). */
+  neu({ uci = [], ...o }: { farbe: Farbe; stufe: number; lernmodus: boolean; uci?: string[] }, rechnen = true): void {
+    this.lade({ id: `partie-${Date.now()}`, beginn: new Date().toISOString(), ...o, start: uci, vorgabe: uci.length, uci, urteile: [] }, rechnen)
   }
 
   /** Setzt eine gespeicherte Partie fort oder beginnt eine neue. Ohne `rechnen` geht es erst mit setzeFort() weiter. */
@@ -142,7 +149,7 @@ export class PartieSteuerung {
     }
     this.z = {
       id: p.id, beginn: p.beginn, farbe: p.farbe, stufe: p.stufe, lernmodus: p.lernmodus,
-      zuege, urteile: zuege.map((_, i) => p.urteile[i] ?? null),
+      start: p.start ?? [], vorgabe: Math.min(p.vorgabe ?? 0, zuege.length), zuege, urteile: zuege.map((_, i) => p.urteile[i] ?? null),
       ende: null, gegnerDenkt: false, analyse: null, drohung: null, rechnet: false, stoerung: false,
     }
     if (rechnen) this.nachAenderung()
@@ -204,7 +211,7 @@ export class PartieSteuerung {
     this.verwerfeSuchen()
     // Eine beendete Partie ist gespeichert und bleibt, wie sie war. Von hier an ist es eine neue mit gleichem Stamm.
     const neu = this.z.ende ? { id: `${stammVon(this.z.id)}~${Date.now()}`, beginn: new Date().toISOString() } : {}
-    this.z = { ...this.z, ...neu, zuege: this.z.zuege.slice(0, n), urteile: this.z.urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false, stoerung: false }
+    this.z = { ...this.z, ...neu, vorgabe: Math.min(this.z.vorgabe, n), zuege: this.z.zuege.slice(0, n), urteile: this.z.urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false, stoerung: false }
     this.nachAenderung()
   }
 
@@ -214,8 +221,9 @@ export class PartieSteuerung {
     return this.z.zuege.length > (this.z.farbe === 'w' ? 0 : 1)
   }
 
+  /** Von vorn mit gleicher Stärke und Farbe. Begann die Partie nach einer Eröffnung, beginnt auch die neue dort. */
   neustart(): void {
-    if (this.z) this.neu({ farbe: this.z.farbe, stufe: this.z.stufe, lernmodus: this.z.lernmodus })
+    if (this.z) this.neu({ farbe: this.z.farbe, stufe: this.z.stufe, lernmodus: this.z.lernmodus, uci: this.z.start })
   }
 
   aufgeben(): void {
@@ -278,8 +286,8 @@ export class PartieSteuerung {
 
   private sichere(): void {
     if (!this.z || this.z.ende) return
-    const { id, beginn, farbe, stufe, lernmodus, urteile } = this.z
-    this.d.sichere({ id, beginn, farbe, stufe, lernmodus, uci: this.uci, urteile })
+    const { id, beginn, farbe, stufe, lernmodus, start, vorgabe, urteile } = this.z
+    this.d.sichere({ id, beginn, farbe, stufe, lernmodus, start, vorgabe, uci: this.uci, urteile })
   }
 
   private nachAenderung(): void {
@@ -411,7 +419,8 @@ export class PartieSteuerung {
     })
     if (!urteil) return
     this.setze({ urteile: this.z.urteile.map((u, i) => (i === n - 1 ? urteil : u)) })
-    if (zug.color === this.z.farbe) this.d.beurteilt(zug, this.z.zuege[n - 2] ?? null, urteil, this.z.id)
+    // Die Züge der Eröffnung hat der Spieler in dieser Partie nicht selbst gewählt.
+    if (zug.color === this.z.farbe && n > this.z.vorgabe) this.d.beurteilt(zug, this.z.zuege[n - 2] ?? null, urteil, this.z.id)
     this.sichere()
   }
 

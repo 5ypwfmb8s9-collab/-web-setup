@@ -37,12 +37,14 @@ export async function analysierePartie(
   auswerter: Auswerter,
   optionen: {
     farbe?: 'w' | 'b'
+    /** Die ersten Halbzüge gehörten zur Eröffnung, nach der die Partie begonnen hat. Fehler und Genauigkeit zählen erst danach. */
+    vorgabe?: number
     fortschritt?: (erledigt: number, gesamt: number) => void
     abbruch?: () => boolean
     theorie?: (fenVorher: string, fenNachher: string) => string | null
   } = {},
 ): Promise<PartieAnalyse | null> {
-  const farbe = optionen.farbe ?? 'w'
+  const { farbe = 'w', vorgabe = 0 } = optionen
   const spiel = new Chess()
   const stellungen = [new Chess()]
   const zuege: Move[] = []
@@ -83,10 +85,10 @@ export async function analysierePartie(
   })
 
   const fehler = analyse
-    .filter((z) => z.farbe === farbe && SCHLECHT.includes(z.bewertung) && z.bestzug)
+    .filter((z) => z.halbzug >= vorgabe && z.farbe === farbe && SCHLECHT.includes(z.bewertung) && z.bestzug)
     .sort((a, b) => b.verlust - a.verlust)
     .slice(0, 3)
     .map((z) => z.halbzug)
 
-  return { fassung: FASSUNG, kurve, zuege: analyse, genauigkeit: genauigkeitPartie(kurve), fehler }
+  return { fassung: FASSUNG, kurve, zuege: analyse, genauigkeit: genauigkeitPartie(kurve.slice(vorgabe), vorgabe % 2 === 0 ? 'w' : 'b'), fehler }
 }

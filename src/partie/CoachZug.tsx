@@ -5,11 +5,12 @@ import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { Fehlergrenze } from '../bausteine/Fehlergrenze'
 import { LinienRaster, ZugBild } from '../bausteine/LinienRaster'
 import { Zugsymbol } from '../brett/Zugsymbol'
-import type { Zugurteil } from '../coach/einstufung'
+import { SCHLECHT, type Zugurteil } from '../coach/einstufung'
 import { erklaereFolgezug, folgezuege, type Folgezug } from '../coach/folge'
 import { KATEGORIEN } from '../coach/kategorien'
 import type { Niveau } from '../coach/niveau'
 import { analyseGegnerzug, faktenZumZug, textZumGegnerzug, textZumZug, zahlenText } from '../coach/texte'
+import { grundZu } from '../eroeffnung/gruende'
 import { uciVon, zugMitGrund } from '../game/notation'
 import type { ZugText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
@@ -34,6 +35,8 @@ interface Eigenschaften {
   ki?: KiStand<ZugText>
   /** Die Bewertung dieses Zugs kommt noch. */
   rechnetNoch?: boolean
+  /** So viele Halbzüge standen beim Start der Partie schon fest. */
+  vorgabe?: number
   /** In der Analyse darf auch die Widerlegung gegnerischer Fehler zu sehen sein. */
   nachDerPartie?: boolean
 }
@@ -48,13 +51,14 @@ export function CoachZug(e: Eigenschaften) {
   )
 }
 
-function Besprechung({ zuege, urteile, index, ich, niveau, vorschau, onZeige, onZu, ki, rechnetNoch = false, nachDerPartie = false }: Eigenschaften) {
+function Besprechung({ zuege, urteile, index, ich, niveau, vorschau, onZeige, onZu, ki, rechnetNoch = false, vorgabe = 0, nachDerPartie = false }: Eigenschaften) {
   const [erklaerung, setErklaerung] = useState(false)
   const kiText = ki?.text ?? null
   const zug = zuege[index]
   const urteil = urteile[index]
   const davor = zuege[index - 1]
   const eigener = zug.color === ich
+  const ausEroeffnung = !urteil && index < vorgabe
   const bisher = urteile[index - 1]?.theorie
   const text = useMemo(
     () => (urteil && eigener ? textZumZug(zug.before, uciVon(zug), urteil, { vorzug: davor, niveau, bisher }) : null),
@@ -78,10 +82,10 @@ function Besprechung({ zuege, urteile, index, ich, niveau, vorschau, onZeige, on
     <div className="flex flex-col gap-4">
       {eigener ? (
         <section aria-label="Dein Zug">
-          <Kopfzeile zug={zug} urteil={urteil} rechnetNoch={rechnetNoch} onErklaerung={() => setErklaerung(true)} />
+          <Kopfzeile zug={zug} urteil={urteil} rechnetNoch={rechnetNoch && !ausEroeffnung} ausEroeffnung={ausEroeffnung} onErklaerung={() => setErklaerung(true)} />
           <div className="mt-1.5 flex flex-col gap-1 text-[16px] leading-[22px]">
             {!urteil ? (
-              <p>{rechnetNoch ? faktenZumZug(zug.before, uciVon(zug), davor) : `Stockfish hat diesen Zug nicht bewertet. ${faktenZumZug(zug.before, uciVon(zug), davor)}`}</p>
+              <p>{ausEroeffnung ? `Damit hat die Partie begonnen. ${grundZu(zuege.slice(0, index + 1), ich)}` : rechnetNoch ? faktenZumZug(zug.before, uciVon(zug), davor) : `Stockfish hat diesen Zug nicht bewertet. ${faktenZumZug(zug.before, uciVon(zug), davor)}`}</p>
             ) : kiText?.urteil ? (
               <p className="ki-text">{text?.einstieg} {kiText.urteil}</p>
             ) : (
@@ -91,6 +95,7 @@ function Besprechung({ zuege, urteile, index, ich, niveau, vorschau, onZeige, on
               </>
             )}
             {nachDerPartie && urteil && <p className="text-[15px] leading-[20px] text-leise">{zahlenText(urteil, 'Deine')}</p>}
+            {urteil && index < vorgabe && <p className="text-[15px] leading-[20px] text-leise">Mit diesem Zug hat die Partie begonnen.{SCHLECHT.includes(urteil.bewertung) && ' Er zählt nicht zu deinen Fehlern.'}</p>}
           </div>
           {text?.besser && urteil && (
             <Alternative
@@ -141,13 +146,13 @@ function Besprechung({ zuege, urteile, index, ich, niveau, vorschau, onZeige, on
 }
 
 /** Bewertung mit Symbol und Name, daneben der gespielte Zug mit seinem Schachzeichen. */
-function Kopfzeile({ zug, urteil, rechnetNoch, vonStockfish, onErklaerung }: { zug: Move; urteil: Zugurteil | null; rechnetNoch: boolean; vonStockfish?: boolean; onErklaerung: () => void }) {
+function Kopfzeile({ zug, urteil, rechnetNoch, ausEroeffnung, vonStockfish, onErklaerung }: { zug: Move; urteil: Zugurteil | null; rechnetNoch: boolean; ausEroeffnung?: boolean; vonStockfish?: boolean; onErklaerung: () => void }) {
   const kategorie = urteil && KATEGORIEN[urteil.bewertung]
   return (
     <div className="flex items-center gap-2.5">
       <div role="status" className="flex min-w-0 items-center gap-2.5">
         {urteil ? <Zugsymbol art={urteil.bewertung} stumm className="size-[31px] shrink-0" /> : rechnetNoch && <span className="flex w-[29px] shrink-0 justify-center text-leise"><Denkpunkte /></span>}
-        <h2 className="text-[23px] leading-7 font-semibold">{kategorie?.name ?? (rechnetNoch ? 'Stockfish prüft deinen Zug' : 'Ohne Bewertung')}</h2>
+        <h2 className="text-[23px] leading-7 font-semibold">{kategorie?.name ?? (rechnetNoch ? 'Stockfish prüft deinen Zug' : ausEroeffnung ? 'Eröffnung' : 'Ohne Bewertung')}</h2>
       </div>
       {kategorie && (
         <button type="button" onClick={onErklaerung} aria-label="Was bedeuten die Zeichen?" className="-my-2.5 -ml-3 flex size-11 shrink-0 items-center justify-center rounded-full text-matt hover:text-text">

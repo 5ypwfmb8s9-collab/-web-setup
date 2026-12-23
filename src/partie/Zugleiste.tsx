@@ -49,7 +49,7 @@ export function Zugleiste({ zuege, gezeigt, onZeige, name, leer }: {
           const aktiv = gezeigt === i + 1
           return (
             <span key={i} className="flex shrink-0 items-center">
-              {(zug.color === 'w' || i === 0) && <span className="pl-2 text-[14px] text-matt tabular-nums">{nummer}{zug.color === 'w' ? '.' : '…'}</span>}
+              {(zug.color === 'w' || i === 0) && <span className="pr-0.5 pl-2 text-[14px] text-matt tabular-nums">{nummer}{zug.color === 'w' ? '.' : '…'}</span>}
               <button
                 type="button"
                 aria-current={aktiv}

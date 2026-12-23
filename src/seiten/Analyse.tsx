@@ -90,7 +90,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
   }, [p, fertig, versuch])
 
   // Die eigenen Fehler dieser Partie kommen in die persönliche Übung.
-  useEffect(() => { if (a) merkeAusAnalyse(a, zuege, ich, p.id) }, [a, zuege, ich, p.id])
+  useEffect(() => { if (a) merkeAusAnalyse(a, zuege, ich, p.id, p.vorgabe) }, [a, zuege, ich, p.id, p.vorgabe])
 
   const vorschau = useVorschau(String(gezeigt))
   const v = vorschau.aktiv
@@ -198,11 +198,11 @@ function Analyse({ p }: { p: GespeichertePartie }) {
             {!a ? (
               <Warten anteil={anteil} fehlschlag={fehlschlag} onErneut={() => { setFehlschlag(false); setAnteil(0); setVersuch((n) => n + 1) }} />
             ) : reiter === 'ueberblick' ? (
-              <Ueberblick a={a} ich={ich} gezeigt={gezeigt} onZeige={zeige} zuege={zuege} />
+              <Ueberblick a={a} ich={ich} gezeigt={gezeigt} onZeige={zeige} zuege={zuege} vorgabe={p.vorgabe ?? 0} />
             ) : reiter === 'zug' ? (
               gezeigt === 0
                 ? <p className="text-[16px] leading-[22px]">Das ist die Ausgangsstellung. Tippe unter dem Brett auf den Pfeil nach rechts, um die Partie Zug für Zug durchzugehen.</p>
-                : <CoachZug zuege={zuege.slice(0, gezeigt + 1)} urteile={a.zuege} index={gezeigt - 1} ich={ich} niveau={niveau} nachDerPartie vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
+                : <CoachZug zuege={zuege.slice(0, gezeigt + 1)} urteile={a.zuege} index={gezeigt - 1} ich={ich} niveau={niveau} nachDerPartie vorgabe={p.vorgabe} vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
             ) : (
               <Fehlerliste a={a} ich={ich} zuege={zuege} onUeben={setUebung} />
             )}
@@ -241,9 +241,9 @@ function Warten({ anteil, fehlschlag, onErneut }: { anteil: number; fehlschlag: 
   )
 }
 
-function Ueberblick({ a, ich, gezeigt, onZeige, zuege }: { a: PartieAnalyse; ich: Color; gezeigt: number; onZeige: (n: number) => void; zuege: Move[] }) {
+function Ueberblick({ a, ich, gezeigt, onZeige, zuege, vorgabe }: { a: PartieAnalyse; ich: Color; gezeigt: number; onZeige: (n: number) => void; zuege: Move[]; vorgabe: number }) {
   const gegner = ich === 'w' ? 'b' : 'w'
-  const zahl = (art: Bewertung, farbe: Color) => a.zuege.filter((z) => z.bewertung === art && z.farbe === farbe).length
+  const zahl = (art: Bewertung, farbe: Color) => a.zuege.filter((z) => z.halbzug >= vorgabe && z.bewertung === art && z.farbe === farbe).length
   const marken = a.fehler.map((h) => ({ n: h + 1, art: a.zuege[h].bewertung }))
   return (
     <div>
@@ -276,6 +276,7 @@ function Ueberblick({ a, ich, gezeigt, onZeige, zuege }: { a: PartieAnalyse; ich
           ))}
         </tbody>
       </table>
+      {vorgabe > 0 && <p className="mt-3 text-[14px] leading-[19px] text-leise">Gezählt ab Zug {Math.floor(vorgabe / 2) + 1}. Davor stand die Eröffnung schon fest.</p>}
     </div>
   )
 }
