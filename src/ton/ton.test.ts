@@ -35,4 +35,21 @@ describe('Aufnahmen der Figuren', () => {
     }
     expect(spitze(0, werte.length)).toBeLessThan(0.98)
   })
+
+  it('klingen hell genug für einen Handy-Lautsprecher, Schlagen und Schach heller als ein Zug', () => {
+    // Je mehr sich der Klang von Wert zu Wert ändert, desto höher liegt er. Das ergibt eine mittlere Tonhöhe in Hertz.
+    const hoehe = (name: (typeof FAECHER)[number]) => {
+      const w = werte.subarray(FAECHER.indexOf(name) * fach, FAECHER.indexOf(name) * fach + 0.05 * 44100)
+      let schritte = 0
+      let summe = 0
+      for (let i = 1; i < w.length; i++) {
+        schritte += (w[i] - w[i - 1]) ** 2
+        summe += w[i] ** 2
+      }
+      return (Math.sqrt(schritte / summe) * 44100) / (2 * Math.PI)
+    }
+    expect(hoehe('zug')).toBeGreaterThan(1500)
+    expect(hoehe('schlag')).toBeGreaterThan(hoehe('zug'))
+    expect(hoehe('hell')).toBeGreaterThan(hoehe('zug'))
+  })
 })

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Schneidet die Töne der Figuren aus gemeinfreien Aufnahmen (CC0, freesound.org, siehe NOTICE.md).
+Schneidet die Töne der Figuren aus einer gemeinfreien Aufnahme (CC0, freesound.org, siehe NOTICE.md).
 Aufruf: python3 scripts/figurentoene.py <ordner mit <nummer>.mp3> src/ton/figuren.wav     (braucht numpy und ffmpeg)
 
-Jeder Ton ist eine echte Schachfigur, die auf ein Holzbrett gesetzt wird. Weg fallen das Brummen der Aufnahme und
-der Nachhall des Zimmers, damit der Schlag kurz und trocken klingt.
+Jeder Ton ist eine echte Spielfigur, die auf ein Brett gesetzt wird. Weg fallen das Brummen der Aufnahme und
+der Nachhall des Zimmers, damit der Schlag kurz und trocken klingt. Die Tiefen sind abgesenkt und die Höhen
+angehoben: Handy-Lautsprecher geben unter 450 Hz kaum etwas wieder, und ohne Höhen klingt der Rest dumpf.
 Die Datei hat gleich lange Fächer in der Reihenfolge von FAECHER in src/ton/figuren.ts.
 """
 import subprocess
@@ -17,10 +18,10 @@ RATE = 44100
 FACH = int(0.16 * RATE)
 # Name: Aufnahme, Zeitpunkt in Sekunden, Anhebung der Tiefen und der Höhen in dB, Halbierung des Nachhalls alle … ms
 TOENE = {
-    'zug': ('366065', 2.574, 5, 0, 16),
-    'schlag': ('366065', 18.719, 5, 0, 24),
-    'hell': ('733927', 40.953, 0, 10, 14),
-    'leise': ('366065', 14.477, 3, 0, 14),
+    'zug': ('556387', 0.994, -6, 4, 16),
+    'schlag': ('556387', 4.633, -3, 2, 20),
+    'hell': ('556387', 1.427, -6, 4, 14),
+    'leise': ('556387', 6.108, -6, 4, 14),
 }
 
 

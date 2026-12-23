@@ -1,5 +1,5 @@
-// Die Töne der Figuren sind echte Aufnahmen: Eine Schachfigur wird auf ein Holzbrett gesetzt, kurz und
-// trocken und genau in dem Moment, in dem der Zug geschieht. Quellen und Lizenz stehen in NOTICE.md,
+// Die Töne der Figuren sind echte Aufnahmen: Eine Spielfigur wird auf ein Brett gesetzt, kurz, hell
+// und trocken und genau in dem Moment, in dem der Zug geschieht. Quellen und Lizenz stehen in NOTICE.md,
 // geschnitten werden sie mit scripts/figurentoene.py.
 import datei from './figuren.wav?url'
 import type { Klang } from './klang'
