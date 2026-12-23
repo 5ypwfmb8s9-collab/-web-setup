@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { AUFSETZER, REIBER } from './figuren'
+import { FACH, FAECHER } from './figuren'
 import aufnahmen from './figuren.wav?inline'
 import { klangZuZug } from './ton'
 
@@ -20,16 +20,16 @@ describe('Klang zum Zug', () => {
 describe('Aufnahmen der Figuren', () => {
   const bytes = Uint8Array.from(atob(aufnahmen.split(',')[1]), (z) => z.charCodeAt(0))
   const werte = new Int16Array(bytes.buffer, 44)
-  const fach = 0.24 * 44100
+  const fach = FACH * 44100
   const spitze = (von: number, bis: number) => werte.subarray(von, bis).reduce((m, w) => Math.max(m, Math.abs(w)), 0) / 32768
 
   it('haben genau die Fächer, die der Code abspielt', () => {
     expect(new DataView(bytes.buffer).getUint32(24, true)).toBe(44100)
-    expect(werte.length).toBe((AUFSETZER + REIBER) * fach)
+    expect(werte.length).toBe(FAECHER.length * fach)
   })
 
   it('setzen ohne Verzögerung auf, klingen vor dem nächsten Fach aus und übersteuern nicht', () => {
-    for (let i = 0; i < AUFSETZER; i++) {
+    for (let i = 0; i < FAECHER.length; i++) {
       expect(spitze(i * fach, i * fach + 0.012 * 44100)).toBeGreaterThan(0.6)
       expect(spitze((i + 1) * fach - 400, (i + 1) * fach)).toBe(0)
     }

@@ -25,6 +25,7 @@ const MUSTER: Record<Klang, number | number[]> = {
   schach: [14, 55, 26],
   umwandlung: [12, 45, 22],
   unerlaubt: [18, 45, 18],
+  start: 14,
   sieg: [18, 60, 18, 60, 50],
   niederlage: 70,
   remis: [20, 80, 20],

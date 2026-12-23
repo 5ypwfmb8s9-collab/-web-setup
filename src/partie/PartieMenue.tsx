@@ -7,6 +7,7 @@ import { erstellePgn } from '../game/pgn'
 import { haptikArt } from '../haptik/haptik'
 import { gehe } from '../navigation'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
+import { spiele } from '../ton/ton'
 import { partie } from './laufend'
 import type { PartieZustand } from './steuerung'
 import { kopiere, teileDatei } from './teilen'
@@ -49,7 +50,7 @@ export function PartieMenue({ z, offen, onZu }: { z: PartieZustand; offen: boole
         {haptikArt() && <Schalter an={haptik.an} onChange={(an) => aendere('haptik', { an })} titel="Vibration" />}
       </Liste>
       <Liste className="mt-3">
-        <Zeile icon={RotateCcw} titel={sicher === 'neustart' ? 'Noch einmal tippen: Partie verwerfen' : 'Neustart'} text={z.start.length > 0 ? 'Wieder nach derselben Eröffnung' : 'Von vorn, mit gleicher Stärke und Farbe'} pfeil={false} onClick={() => frage('neustart', () => partie.neustart())} />
+        <Zeile icon={RotateCcw} titel={sicher === 'neustart' ? 'Noch einmal tippen: Partie verwerfen' : 'Neustart'} text={z.start.length > 0 ? 'Wieder nach derselben Eröffnung' : 'Von vorn, mit gleicher Stärke und Farbe'} pfeil={false} onClick={() => frage('neustart', () => { partie.neustart(); spiele('start') })} />
         <Zeile icon={Plus} titel="Neue Partie" text="Stärke und Farbe neu wählen" onClick={() => { schliesse(); gehe('/partie/neu') }} />
         {!z.ende && <Zeile icon={Flag} titel={sicher === 'aufgeben' ? 'Noch einmal tippen: aufgeben' : 'Aufgeben'} pfeil={false} onClick={() => frage('aufgeben', () => partie.aufgeben())} />}
       </Liste>

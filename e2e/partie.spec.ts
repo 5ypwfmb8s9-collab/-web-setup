@@ -161,6 +161,7 @@ test('Zug zurück und Neustart', async ({ page }) => {
   await page.getByRole('button', { name: /^Neustart/ }).click()
   await page.getByRole('button', { name: /^Noch einmal tippen: Partie verwerfen/ }).click()
   await expect(brett(page)).toHaveAttribute('data-fen', ANFANG)
+  await expect(page.locator('html')).toHaveAttribute('data-ton', 'start')
 })
 
 test('Dein Plan: Ziel, beste Züge und Vorschau auf dem Brett', async ({ page }) => {

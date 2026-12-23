@@ -7,6 +7,7 @@ import { gehe } from '../navigation'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
 import { partie, usePartie } from './laufend'
 import { Staerke } from './Spielwahl'
+import { spiele } from '../ton/ton'
 
 /** Startet eine Partie gegen Stockfish nach den Zügen einer Eröffnung. */
 export function PartieAb({ offen, onZu, zuege, farbe, onFarbe }: { offen: boolean; onZu: () => void; zuege: Move[]; farbe: Color; onFarbe: (f: Color) => void }) {
@@ -20,6 +21,7 @@ export function PartieAb({ offen, onZu, zuege, farbe, onFarbe }: { offen: boolea
   }, [offen])
   function starten() {
     partie.neu({ farbe, stufe: wahl.stufe, lernmodus: wahl.lernmodus, uci: zuege.map(uciVon) }, false)
+    spiele('start')
     onZu()
     gehe('/partie')
   }

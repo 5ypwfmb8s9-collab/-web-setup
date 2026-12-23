@@ -1,7 +1,7 @@
 // Abspielen der Klänge. Browser erlauben Ton erst nach einer Berührung oder einem Klick.
 // Deshalb wird die Tonausgabe bei der ersten Bedienung freigeschaltet und nach jeder
 // Unterbrechung (Anruf, App im Hintergrund) bei der nächsten Bedienung wieder geweckt.
-import { Chess, type Move } from 'chess.js'
+import { Chess, type Color, type Move } from 'chess.js'
 import { vibriere } from '../haptik/haptik'
 import { einstellung } from '../speicher/einstellungen'
 import { figurenDa, ladeFiguren, spieleFigur } from './figuren'
@@ -74,30 +74,21 @@ export function letzterKlang(): Klang | null {
   return zuletzt
 }
 
-let losgelassen = 0
-/** Das Brett meldet, dass eine Figur aus der Hand abgesetzt wird. Sie ist schon da und reibt nicht mehr. */
-export function ausDerHand(): void {
-  losgelassen = performance.now()
-}
-
 /** Wann die letzte Figur aufsetzt. Ein Signal wie „richtig“ wartet darauf. */
 let aufgesetzt = 0
 
 /** Spielt den Klang und lässt ihn auf dem Handy auch spüren. */
-export function spiele(klang: Klang, verzoegerungMs = 0): void {
+export function spiele(klang: Klang, verzoegerungMs = 0, gegner = false): void {
   vibriere(klang, verzoegerungMs)
   if (!bedient || !einstellung('ton').an) return
   const c = hole()
   if (!c || !ausgang) return
   const ziel = ausgang
-  // Wer sich weniger Bewegung wünscht, sieht die Figur springen und hört sie gleich aufsetzen.
-  const sofort = performance.now() - losgelassen < 150 || matchMedia('(prefers-reduced-motion: reduce)').matches
-  losgelassen = 0
   const los = () => {
     zuletzt = klang
     document.documentElement.dataset.ton = klang
     const start = c.currentTime + 0.005 + verzoegerungMs / 1000
-    const da = spieleFigur(c, ziel, klang, start, sofort)
+    const da = spieleFigur(c, ziel, klang, start, gegner)
     if (da !== null) aufgesetzt = da
     else erzeugeKlang(c, ziel, klang, Math.max(start, aufgesetzt + 0.07))
   }
@@ -116,6 +107,7 @@ export function klangZuZug(zug: Pick<Move, 'san' | 'captured' | 'promotion' | 'a
   return zug.san.startsWith('O-O') ? 'rochade' : 'zug'
 }
 
-export function spieleZug(zug: Pick<Move, 'san' | 'captured' | 'promotion' | 'after'>): void {
-  spiele(klangZuZug(zug))
+/** Klang zum Zug. Mit `ich` klingen die Züge der anderen Farbe leiser. */
+export function spieleZug(zug: Pick<Move, 'san' | 'captured' | 'promotion' | 'after' | 'color'>, ich?: Color): void {
+  spiele(klangZuZug(zug), 0, ich !== undefined && zug.color !== ich)
 }

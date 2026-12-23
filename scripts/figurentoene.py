@@ -3,8 +3,9 @@
 Schneidet die Töne der Figuren aus gemeinfreien Aufnahmen (CC0, freesound.org, siehe NOTICE.md).
 Aufruf: python3 scripts/figurentoene.py <ordner mit <nummer>.mp3> src/ton/figuren.wav     (braucht numpy und ffmpeg)
 
-Am Klang wird nichts verändert, nur geschnitten und gleich laut gestellt.
-Die Datei hat gleich lange Fächer, siehe FACH in src/ton/figuren.ts: erst die Aufsetzer, danach das Reiben.
+Jeder Ton ist eine echte Schachfigur, die auf ein Holzbrett gesetzt wird. Weg fallen das Brummen der Aufnahme und
+der Nachhall des Zimmers, damit der Schlag kurz und trocken klingt.
+Die Datei hat gleich lange Fächer in der Reihenfolge von FAECHER in src/ton/figuren.ts.
 """
 import subprocess
 import sys
@@ -13,11 +14,14 @@ import wave
 import numpy as np
 
 RATE = 44100
-FACH = int(0.24 * RATE)
-# Ein Stein wird auf ein Brett gesetzt: Aufnahme und Zeitpunkt des Anschlags in Sekunden.
-AUFSETZEN = [('840425', 3.32), ('840425', 7.28), ('840425', 16.92), ('840425', 18.43), ('840425', 9.24)]
-# Stein reibt auf Stein.
-REIBEN = [('576086', 0.70), ('576086', 1.60), ('576086', 2.60)]
+FACH = int(0.16 * RATE)
+# Name: Aufnahme, Zeitpunkt in Sekunden, Anhebung der Tiefen und der Höhen in dB, Halbierung des Nachhalls alle … ms
+TOENE = {
+    'zug': ('366065', 2.574, 5, 0, 16),
+    'schlag': ('366065', 18.719, 5, 0, 24),
+    'hell': ('733927', 40.953, 0, 10, 14),
+    'leise': ('366065', 14.477, 3, 0, 14),
+}
 
 
 def lade(ordner: str, nummer: str) -> np.ndarray:
@@ -26,44 +30,40 @@ def lade(ordner: str, nummer: str) -> np.ndarray:
     return np.frombuffer(roh, dtype='<f4').astype(float)
 
 
-def aufsetzer(x: np.ndarray, zeit: float) -> np.ndarray:
+def schneide(x: np.ndarray, zeit: float, tiefen: float, hoehen: float, halb: float) -> np.ndarray:
     m = int(zeit * RATE)
     stueck = x[m - RATE // 4:m + RATE // 2]
-    # Nur zum Finden des Anschlags ohne Trittschall, geschnitten wird das Original.
     f = np.fft.rfftfreq(len(stueck), 1 / RATE)
-    klar = np.abs(np.fft.irfft(np.fft.rfft(stueck) * (f > 200), len(stueck)))
-    spitze = int(np.argmax(klar))
-    vorn = np.nonzero(klar[:spitze + 1] > 0.04 * klar[spitze])[0]
-    beginn = int(vorn[vorn > spitze - int(0.02 * RATE)][0]) - 40
-    return blende(stueck[beginn:beginn + int(0.23 * RATE)], 40, 2000) * 0.9 / np.abs(stueck).max()
-
-
-def reiben(x: np.ndarray, zeit: float) -> np.ndarray:
-    m = int(zeit * RATE)
-    ton = x[m:m + int(0.23 * RATE)]
-    return blende(ton, 40, 40) * 0.075 / np.sqrt(np.mean(ton**2))
-
-
-def blende(ton: np.ndarray, vorn: int, hinten: int) -> np.ndarray:
-    """Nur die Schnittkanten, damit es nicht knackt."""
-    ton = ton.copy()
-    ton[:vorn] *= np.linspace(0, 1, vorn)
-    ton[-hinten:] *= np.linspace(1, 0, hinten)
-    return ton
+    f = np.maximum(f, 1)
+    # Unter 120 Hz ist nur Trittschall. Tiefen heißt hier unter 600 Hz, Höhen über 2 kHz.
+    regler = tiefen / (1 + (f / 600) ** 6) + hoehen / (1 + (2000 / f) ** 4)
+    gang = 10 ** (regler / 20) / (1 + (120 / f) ** 6)
+    klar = np.fft.irfft(np.fft.rfft(stueck) * gang, len(stueck))
+    nah = np.abs(klar[RATE // 4 - 900:RATE // 4 + 1800])
+    spitze = RATE // 4 - 900 + int(np.argmax(nah))
+    vorn = np.nonzero(np.abs(klar[spitze - 500:spitze + 1]) > 0.08 * np.abs(klar[spitze]))[0]
+    beginn = spitze - 500 + int(vorn[0]) - 30
+    ton = klar[beginn:beginn + FACH - 400].copy()
+    t = np.arange(len(ton)) / RATE * 1000
+    ab = (spitze - beginn) / RATE * 1000 + 10
+    ton *= np.where(t < ab, 1, 0.5 ** ((t - ab) / halb))
+    ton[:30] *= np.linspace(0, 1, 30)
+    ton[-600:] *= np.linspace(1, 0, 600)
+    return ton * 0.9 / np.abs(ton).max()
 
 
 def main(quelle: str, ziel: str) -> None:
-    aufnahmen = {n: lade(quelle, n) for n in {n for n, _ in AUFSETZEN + REIBEN}}
-    toene = [aufsetzer(aufnahmen[n], t) for n, t in AUFSETZEN] + [reiben(aufnahmen[n], t) for n, t in REIBEN]
-    alles = np.zeros(FACH * len(toene))
-    for i, ton in enumerate(toene):
+    aufnahmen = {n: lade(quelle, n) for n in {t[0] for t in TOENE.values()}}
+    alles = np.zeros(FACH * len(TOENE))
+    for i, (nummer, zeit, tiefen, hoehen, halb) in enumerate(TOENE.values()):
+        ton = schneide(aufnahmen[nummer], zeit, tiefen, hoehen, halb)
         alles[i * FACH:i * FACH + len(ton)] = ton
     with wave.open(ziel, 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes((np.clip(alles, -1, 1) * 32767).astype('<i2').tobytes())
-    print(f'{len(alles) * 2 // 1024} KB, Spitzen', [f'{np.abs(alles[i * FACH:(i + 1) * FACH]).max():.2f}' for i in range(len(toene))])
+    print(f'{len(alles) * 2 // 1024} KB, Fächer: {", ".join(TOENE)}')
 
 
 if __name__ == '__main__':

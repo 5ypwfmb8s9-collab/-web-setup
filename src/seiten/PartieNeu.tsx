@@ -9,6 +9,7 @@ import { gehe } from '../navigation'
 import { partie, usePartie } from '../partie/laufend'
 import { Feld, Staerke } from '../partie/Spielwahl'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
+import { spiele } from '../ton/ton'
 
 export function PartieNeu() {
   const wahl = useEinstellung('spiel')
@@ -24,6 +25,7 @@ export function PartieNeu() {
   function starten() {
     const farbe = wahl.farbe === 'zufall' ? (Math.random() < 0.5 ? 'w' : 'b') : wahl.farbe
     partie.neu({ farbe, stufe: wahl.stufe, lernmodus: wahl.lernmodus }, false)
+    spiele('start')
     gehe('/partie', { ersetzen: true, art: 'vor' })
   }
 

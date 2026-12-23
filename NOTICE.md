@@ -31,15 +31,18 @@
 
 Die Lizenztexte aller Pakete, die in der fertigen App stecken, schreibt der Build nach `lizenzen.txt`.
 
-Signale wie „richtig“ oder „Schach“ erzeugt die App selbst (`src/ton/klang.ts`).
+Die **Zugsymbole** (Brillant, Fehler, Patzer …, `src/coach/symbole.ts`) sind selbst gezeichnet und folgen der von
+chess.com bekannten Farb- und Zeichensprache. Bilder oder Töne von chess.com sind nicht enthalten.
 
-Die Töne der Figuren (`src/ton/figuren.wav`) sind aus zwei Aufnahmen von freesound.org geschnitten. Beide sind
-gemeinfrei ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)):
+Signale wie „richtig“ oder das Ende einer Partie erzeugt die App selbst (`src/ton/klang.ts`).
 
-- Aufsetzen: „baduk2“ von Hongsungbock, https://freesound.org/s/840425/
-- Reiben: „S_L_1_Friction_Stone_02.wav“ von Tim_Verberne, https://freesound.org/s/576086/
+Die Töne der Figuren (`src/ton/figuren.wav`) sind aus zwei Aufnahmen echter Schachfiguren von freesound.org geschnitten.
+Beide sind gemeinfrei ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)):
 
-Nur geschnitten und gleich laut gestellt mit `scripts/figurentoene.py`.
+- Ziehen, Schlagen, Rochade: Aufnahme von simone_ds, https://freesound.org/s/366065/
+- Schach: Aufnahme von JJTaynos, https://freesound.org/s/733927/
+
+Geschnitten, im Klang leicht angepasst und vom Nachhall befreit mit `scripts/figurentoene.py`.
 
 Das Klopfen auf dem iPhone (`src/haptik/haptik.ts`) nutzt das Verfahren und die Maße aus **ios-haptics** 3.4.0,
 https://github.com/tijnjh/ios-haptics, unter dieser Lizenz:

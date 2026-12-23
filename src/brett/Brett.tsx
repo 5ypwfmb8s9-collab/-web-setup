@@ -4,7 +4,6 @@ import { ZUG_SYMBOLE, type SymbolArt } from '../coach/symbole'
 import { NAME } from '../coach/sprache'
 import { zielfelder, zugPruefen, type Umwandlung } from '../game/rules'
 import { legeTastbrett, useHaptik, vibriere, type Tastbrett } from '../haptik/haptik'
-import { ausDerHand } from '../ton/ton'
 import { istHell } from '../lernen/felder'
 import { useEinstellung } from '../speicher/einstellungen'
 import { ersterAbgleich, gleicheAb } from './abgleich'
@@ -296,7 +295,6 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     }
     g.el.removeAttribute('data-zieht')
     const ziel = feldAn(e, g.rect)
-    ausDerHand()
     const bleibt = ziel !== null && ziel !== g.feld && versuche(g.feld, ziel)
     if (bleibt) {
       // Losgelassen heißt angekommen: kein Nachgleiten vom Finger zum Feld.

@@ -137,7 +137,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
       const nach = neu.falsch.after
       void erklaereFehler(stellung(r, stand), neu.falsch, niveau).then((texte) => setGruende({ nach, texte }))
     } else if (neu.zuege.length > stand.zuege.length) {
-      spieleZug(neu.zuege[neu.zuege.length - 1])
+      spieleZug(neu.zuege[neu.zuege.length - 1], farbe)
       if (neu.phase === 'fertig' && !neu.aufgedeckt) spiele('geschafft', 170)
     }
     const ergebnis = neuesErgebnis(stand, neu)

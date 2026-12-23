@@ -3,7 +3,7 @@
 
 export type Klang =
   | 'zug' | 'schlagen' | 'rochade' | 'schach' | 'umwandlung' | 'unerlaubt'
-  | 'sieg' | 'niederlage' | 'remis' | 'richtig' | 'falsch' | 'geschafft' | 'bonus' | 'tick'
+  | 'start' | 'sieg' | 'niederlage' | 'remis' | 'richtig' | 'falsch' | 'geschafft' | 'bonus' | 'tick'
 
 type Ctx = BaseAudioContext
 
@@ -54,9 +54,6 @@ function stoss(ctx: Ctx, ziel: AudioNode, o: { t: number; f: number; guete: numb
   quelle.stop(o.t + o.dauer + 0.02)
 }
 
-/** So lange gleitet die Figur, bevor sie aufsetzt. */
-const GLEITEN = 0.07
-
 /**
  * Schwere Holzfigur setzt auf dem Brett auf. Holz klingt in unharmonischen Teiltönen, die hohen
  * verstummen zuerst. Dazu kommen der trockene Anschlag und der tiefe Körper des Bretts.
@@ -66,30 +63,6 @@ function aufsetzen(ctx: Ctx, ziel: AudioNode, t: number, laut = 1, hoehe = 1) {
   stoss(ctx, ziel, { t, f: 520 * hoehe, guete: 1.6, laut: 1.5 * laut, dauer: 0.045 })
   ;[[1, 0.42, 0.075], [2.42, 0.2, 0.042], [4.1, 0.08, 0.022]].forEach(([n, l, d]) => schwingung(ctx, ziel, { t, f: 410 * n * hoehe, laut: l * laut, dauer: d, anschlag: 0.001 }))
   schwingung(ctx, ziel, { t, f: 175 * hoehe, f2: 120 * hoehe, laut: 0.6 * laut, dauer: 0.11, anschlag: 0.002 })
-}
-
-/** Filz auf Holz: leises Reiben, das bis zum Aufsetzen anschwillt. */
-function gleiten(ctx: Ctx, ziel: AudioNode, t: number, laut = 1, dauer = GLEITEN) {
-  const quelle = ctx.createBufferSource()
-  quelle.buffer = rauschPuffer(ctx)
-  const filter = ctx.createBiquadFilter()
-  filter.type = 'bandpass'
-  filter.Q.value = 0.8
-  filter.frequency.setValueAtTime(700, t)
-  filter.frequency.linearRampToValueAtTime(1250, t + dauer)
-  const huelle = ctx.createGain()
-  huelle.gain.setValueAtTime(0.0001, t)
-  huelle.gain.exponentialRampToValueAtTime(0.16 * laut, t + dauer * 0.75)
-  huelle.gain.exponentialRampToValueAtTime(0.0001, t + dauer + 0.015)
-  quelle.connect(filter).connect(huelle).connect(ziel)
-  quelle.start(t)
-  quelle.stop(t + dauer + 0.02)
-}
-
-/** Ein ganzer Zug: gleiten und aufsetzen. */
-function ziehen(ctx: Ctx, ziel: AudioNode, t: number, laut = 0.7, hoehe = 1) {
-  gleiten(ctx, ziel, t, laut)
-  aufsetzen(ctx, ziel, t + GLEITEN, laut, hoehe)
 }
 
 /** Weicher Ton mit etwas Oberton, wie ein Glockenspiel. */
@@ -105,53 +78,43 @@ function dumpf(ctx: Ctx, ziel: AudioNode, t: number, f: number, laut: number, da
   schwingung(ctx, ziel, { t, f: f * 2, f2: f * 1.8, laut: laut * 0.45, dauer: dauer * 0.7, art: 'triangle', anschlag: 0.006 })
 }
 
-/** Leises Zeichen nach einem Zug, der Schach bietet. */
-export function schachglocke(ctx: Ctx, ziel: AudioNode, t: number) {
-  glocke(ctx, ziel, t, 784, 0.12, 0.26)
-}
-
-export function umwandlungsglocken(ctx: Ctx, ziel: AudioNode, t: number) {
-  ;[659.3, 784, 1046.5].forEach((f, i) => glocke(ctx, ziel, t + i * 0.07, f, 0.14, 0.3))
+/** Kurzer runder Ton wie von einem Holzstab, für Beginn und Ende einer Partie. */
+function stab(ctx: Ctx, ziel: AudioNode, t: number, f: number, laut = 0.3, dauer = 0.16) {
+  schwingung(ctx, ziel, { t, f, laut, dauer, anschlag: 0.003 })
+  schwingung(ctx, ziel, { t, f: f * 2, laut: laut * 0.3, dauer: dauer * 0.5, anschlag: 0.002 })
+  schwingung(ctx, ziel, { t, f: f * 3.9, laut: laut * 0.16, dauer: 0.03, anschlag: 0.001 })
 }
 
 const REZEPTE: Record<Klang, (ctx: Ctx, z: AudioNode, t: number) => void> = {
-  zug: (c, z, t) => ziehen(c, z, t),
-  // Figur trifft Figur, die geschlagene kippt zur Seite.
+  zug: (c, z, t) => aufsetzen(c, z, t, 0.7),
   schlagen: (c, z, t) => {
-    gleiten(c, z, t, 0.7, 0.04)
-    aufsetzen(c, z, t + 0.04, 0.55, 1.6)
-    aufsetzen(c, z, t + 0.085, 0.85, 0.92)
-    aufsetzen(c, z, t + 0.17, 0.16, 1.9)
+    aufsetzen(c, z, t, 0.4)
+    aufsetzen(c, z, t + 0.014, 0.8, 1.6)
   },
   rochade: (c, z, t) => {
-    ziehen(c, z, t, 0.68)
-    ziehen(c, z, t + 0.13, 0.6, 0.88)
+    aufsetzen(c, z, t, 0.3)
+    aufsetzen(c, z, t + 0.09, 0.75)
   },
-  schach: (c, z, t) => {
-    ziehen(c, z, t)
-    schachglocke(c, z, t + GLEITEN + 0.02)
-  },
+  schach: (c, z, t) => aufsetzen(c, z, t, 0.7, 1.9),
   umwandlung: (c, z, t) => {
-    ziehen(c, z, t)
-    umwandlungsglocken(c, z, t + 0.13)
+    aufsetzen(c, z, t, 0.25)
+    aufsetzen(c, z, t + 0.06, 0.75)
   },
   // Handy-Lautsprecher geben unter 300 Hz kaum etwas wieder. Tiefe Signale brauchen Obertöne.
   unerlaubt: (c, z, t) => {
-    dumpf(c, z, t, 290, 0.2, 0.08)
-    dumpf(c, z, t + 0.1, 260, 0.2, 0.1)
+    dumpf(c, z, t, 175, 0.3, 0.05)
+    dumpf(c, z, t + 0.055, 165, 0.3, 0.07)
   },
-  sieg: (c, z, t) => [523.3, 659.3, 784, 1046.5].forEach((f, i) => glocke(c, z, t + 0.14 + i * 0.11, f, 0.22, i === 3 ? 0.9 : 0.4)),
-  niederlage: (c, z, t) => [440, 349.2, 293.7].forEach((f, i) => glocke(c, z, t + 0.14 + i * 0.16, f, 0.2, i === 2 ? 0.8 : 0.4)),
-  remis: (c, z, t) => [440, 440].forEach((f, i) => glocke(c, z, t + 0.14 + i * 0.18, f, 0.19, 0.4)),
+  start: (c, z, t) => [392, 587.3].forEach((f, i) => stab(c, z, t + i * 0.12, f)),
+  sieg: (c, z, t) => [392, 587.3, 784].forEach((f, i) => stab(c, z, t + 0.14 + i * 0.12, f, 0.3, i === 2 ? 0.42 : 0.16)),
+  niederlage: (c, z, t) => [392, 293.7].forEach((f, i) => stab(c, z, t + 0.14 + i * 0.13, f, 0.32, i === 1 ? 0.3 : 0.16)),
+  remis: (c, z, t) => [392, 392].forEach((f, i) => stab(c, z, t + 0.14 + i * 0.13, f)),
   richtig: (c, z, t) => {
-    glocke(c, z, t, 659.3, 0.2, 0.16)
-    glocke(c, z, t + 0.08, 987.8, 0.2, 0.34)
+    glocke(c, z, t, 587.3, 0.22, 0.12)
+    glocke(c, z, t + 0.08, 880, 0.22, 0.24)
   },
-  falsch: (c, z, t) => {
-    dumpf(c, z, t, 349, 0.24, 0.13)
-    dumpf(c, z, t + 0.13, 262, 0.26, 0.26)
-  },
-  geschafft: (c, z, t) => [659.3, 830.6, 987.8, 1318.5].forEach((f, i) => glocke(c, z, t + i * 0.075, f, 0.19, i === 3 ? 0.6 : 0.24)),
+  falsch: (c, z, t) => dumpf(c, z, t, 185, 0.4, 0.34),
+  geschafft: (c, z, t) => ([[0, 392, 0.14], [0.09, 587.3, 0.16], [0.22, 1174.7, 0.34]] as const).forEach(([ab, f, d]) => glocke(c, z, t + ab, f, 0.24, d)),
   bonus: (c, z, t) => {
     glocke(c, z, t, 1174.7, 0.15, 0.14)
     glocke(c, z, t + 0.07, 1568, 0.16, 0.26)

@@ -92,9 +92,9 @@ function Partie({ z }: { z: PartieZustand }) {
   useEffect(() => {
     const vorher = letzteZahl.current
     letzteZahl.current = anzahl
-    if (anzahl === vorher + 1) spieleZug(z.zuege[anzahl - 1])
+    if (anzahl === vorher + 1) spieleZug(z.zuege[anzahl - 1], ich)
     else if (anzahl < vorher) spiele('zug')
-  }, [anzahl, z.zuege])
+  }, [anzahl, z.zuege, ich])
   const ergebnis = z.ende?.ergebnis ?? null
   const letztesErgebnis = useRef(ergebnis)
   useEffect(() => {
@@ -186,7 +186,7 @@ function Partie({ z }: { z: PartieZustand }) {
     vorschau.schliesse()
     const ziel = Math.max(0, Math.min(anzahl, n))
     if (ziel === gezeigt) return
-    if (ziel === gezeigt + 1) spieleZug(z.zuege[ziel - 1])
+    if (ziel === gezeigt + 1) spieleZug(z.zuege[ziel - 1], ich)
     else spiele('zug')
     setBlick(ziel === anzahl ? null : { basis: anzahl, n: ziel })
   }
@@ -465,7 +465,7 @@ function Ergebnis({ ende, id, zuege, eroeffnung }: { ende: PartieEnde; id: strin
       </div>
       <div className="mt-3 flex gap-2">
         {zuege > 0 && <Knopf art="haupt" className="flex-1" onClick={() => gehe(`/analyse/${id}`)}>Partie analysieren</Knopf>}
-        <Knopf className="flex-1" onClick={() => partie.neustart()}>{eroeffnung ? 'Noch einmal' : 'Neue Partie'}</Knopf>
+        <Knopf className="flex-1" onClick={() => { partie.neustart(); spiele('start') }}>{eroeffnung ? 'Noch einmal' : 'Neue Partie'}</Knopf>
       </div>
     </section>
   )

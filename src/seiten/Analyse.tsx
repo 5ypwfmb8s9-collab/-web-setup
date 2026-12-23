@@ -112,7 +112,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
     vorschau.schliesse()
     const ziel = Math.max(0, Math.min(zuege.length, n))
     if (ziel === gezeigt) return
-    if (ziel === gezeigt + 1) spieleZug(zuege[ziel - 1])
+    if (ziel === gezeigt + 1) spieleZug(zuege[ziel - 1], ich)
     else spiele('zug')
     setGezeigt(ziel)
   }
