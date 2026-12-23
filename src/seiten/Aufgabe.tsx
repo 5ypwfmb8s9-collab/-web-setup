@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, Lightbulb, RotateCcw, SkipForward } from 'lucide-react'
+import { ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, Lightbulb, Pencil, RotateCcw, SkipForward } from 'lucide-react'
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { LinienRaster } from '../bausteine/LinienRaster'
@@ -7,6 +7,8 @@ import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
 import { figurBild } from '../brett/figuren'
+import { useStift } from '../brett/stift'
+import { Stiftleiste } from '../brett/Stiftleiste'
 import { erklaereFolgezug, folgezuege } from '../coach/folge'
 import { niveauAusWertung } from '../coach/niveau'
 import { tipps } from '../coach/tipp'
@@ -169,6 +171,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   )
   const folgezug = v && v.schritt > 0 ? v.folge[v.schritt - 1] : null
   const fen = v ? (folgezug?.nachher ?? v.folge[0].vorher) : (stand.falsch?.after ?? fenJetzt)
+  const stift = useStift(fen)
   const letzter = v ? (folgezug?.zug ?? stand.zuege[0]) : (stand.falsch ?? stand.zuege.at(-1) ?? null)
   const letzterRichtiger = stand.zuege.at(-1)
   /** Zu diesem Zug der Lösung steht die Erklärung da: der in der Vorschau, sonst der letzte. */
@@ -217,6 +220,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
             symbole={symbole}
             pfeile={pfeile}
             markierungen={markierungen}
+            stift={stift}
           />
         )}
         seite={(
@@ -259,7 +263,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
             )}
           </section>
         )}
-        leiste={fertig ? (
+        leiste={stift.an ? <Stiftleiste stift={stift} /> : fertig ? (
           <div className="flex shrink-0 gap-2 border-t-[0.5px] border-linie bg-[#1c1c1c] px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
             <Knopf aria-label="Noch einmal lösen" onClick={onNochmal}><RotateCcw aria-hidden="true" className="size-5" />Nochmal</Knopf>
             <Knopf art="haupt" className="flex-1" onClick={naechste}>{quelle.art === 'tag' ? 'Weiter üben' : quelle.art === 'verlauf' ? 'Zum Verlauf' : 'Nächste Aufgabe'}</Knopf>
@@ -268,6 +272,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
           <Werkzeugleiste name="Aufgabe">
             <Werkzeug icon={Lightbulb} text={stand.tippJetzt > 0 && stand.tippJetzt < 3 ? 'Mehr Tipp' : 'Tipp'} aktiv={stand.tippJetzt > 0} disabled={stand.phase !== 'du' || stand.tippJetzt >= 3} onClick={() => tue({ art: 'tipp' })} />
             <Werkzeug icon={Eye} text="Lösung" disabled={stand.phase !== 'du' && stand.phase !== 'falsch'} onClick={() => tue({ art: 'loesung' })} />
+            <Werkzeug icon={Pencil} text="Zeichnen" onClick={() => stift.setzeAn(true)} />
             {quelle.art !== 'tag' && quelle.art !== 'verlauf' && <Werkzeug icon={SkipForward} text="Andere" onClick={naechste} />}
           </Werkzeugleiste>
         )}

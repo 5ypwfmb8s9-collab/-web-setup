@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Chess } from 'chess.js'
-import { CircleCheck, CircleEqual, CircleX, Ellipsis, Grid2x2, Lightbulb, Undo2, type LucideIcon } from 'lucide-react'
+import { CircleCheck, CircleEqual, CircleX, Ellipsis, Grid2x2, Lightbulb, Pencil, Undo2, type LucideIcon } from 'lucide-react'
 import { Knopf, Segmente } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
+import { useStift } from '../brett/stift'
+import { Stiftleiste } from '../brett/Stiftleiste'
 import type { Bewertung } from '../coach/einstufung'
 import { niveauAusStufe } from '../coach/niveau'
 import { tipps, type Tipp } from '../coach/tipp'
@@ -75,6 +77,7 @@ function Partie({ z }: { z: PartieZustand }) {
   const folgezug = v && v.schritt > 0 ? v.folge[v.schritt - 1] : null
   const fen = v ? (folgezug?.nachher ?? v.folge[0].vorher) : stellung
   const amZug = partie.spielerAmZug
+  const stift = useStift(fen)
 
   // ---------- Ton ----------
   const letzteZahl = useRef(anzahl)
@@ -262,26 +265,26 @@ function Partie({ z }: { z: PartieZustand }) {
           />
         )}
         brett={(
-          // Antippen in der Vorschau führt zurück zur Partie, statt dass scheinbar nichts geht.
-          <div onPointerDown={inDerZeit ? zurPartie : undefined}>
-            <Brett
-              fen={fen}
-              unten={ich}
-              letzter={letzter}
-              amZug={!inDerZeit && amZug ? ich : null}
-              onZug={(von, nach, um) => {
-                setMeldung(null)
-                return partie.ziehe(von, nach, um) !== null
-              }}
-              onUnerlaubt={(von, nach) => {
-                spiele('unerlaubt')
-                setMeldung({ text: warumUnerlaubt(fen, von, nach) })
-              }}
-              pfeile={pfeile}
-              markierungen={flaechen}
-              symbole={symbole}
-            />
-          </div>
+          <Brett
+            fen={fen}
+            unten={ich}
+            letzter={letzter}
+            amZug={!inDerZeit && amZug ? ich : null}
+            onZug={(von, nach, um) => {
+              setMeldung(null)
+              return partie.ziehe(von, nach, um) !== null
+            }}
+            onUnerlaubt={(von, nach) => {
+              spiele('unerlaubt')
+              setMeldung({ text: warumUnerlaubt(fen, von, nach) })
+            }}
+            // Antippen in der Vorschau führt zurück zur Partie, statt dass scheinbar nichts geht.
+            onAntippen={inDerZeit ? zurPartie : undefined}
+            pfeile={pfeile}
+            markierungen={flaechen}
+            symbole={symbole}
+            stift={stift}
+          />
         )}
         unter={(
           <div className="relative">
@@ -365,10 +368,11 @@ function Partie({ z }: { z: PartieZustand }) {
             </div>
           </section>
         )}
-        leiste={(
+        leiste={stift.an ? <Stiftleiste stift={stift} /> : (
           <Werkzeugleiste name="Partie">
             <Werkzeug icon={Undo2} text="Zug zurück" onClick={() => { zurPartie(); partie.zurueck() }} disabled={!partie.kannZurueck} />
             <Werkzeug icon={Lightbulb} text="Tipp" aktiv={tippStufe > 0} disabled={!amZug} onClick={() => { zurPartie(); setTipp((t) => (t?.basis === anzahl ? null : { basis: anzahl, stufe: 1, liste: null })) }} />
+            <Werkzeug icon={Pencil} text="Zeichnen" onClick={() => stift.setzeAn(true)} />
             <Werkzeug icon={Grid2x2} text="Felder" aktiv={felder.size > 0} onClick={() => setBlatt('felder')} />
             <Werkzeug icon={Ellipsis} text="Menü" onClick={() => setBlatt('menue')} />
           </Werkzeugleiste>

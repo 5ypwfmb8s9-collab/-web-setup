@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Color, Move } from 'chess.js'
 import { Chess } from 'chess.js'
-import { ArrowLeft, CircleCheck, CircleX, Copy, Eye, Lightbulb, Share } from 'lucide-react'
+import { ArrowLeft, CircleCheck, CircleX, Copy, Eye, Lightbulb, Pencil, RefreshCw, Share } from 'lucide-react'
 import { GewinnKurve } from '../analyse/GewinnKurve'
 import { istAktuell, wertePartieAus } from '../analyse/auswerten'
 import type { PartieAnalyse } from '../analyse/partie'
@@ -11,6 +11,8 @@ import { ZugBild } from '../bausteine/LinienRaster'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett } from '../brett/Brett'
 import { MiniBrett } from '../brett/MiniBrett'
+import { useStift } from '../brett/stift'
+import { Stiftleiste } from '../brett/Stiftleiste'
 import { Zugsymbol } from '../brett/Zugsymbol'
 import { BEWERTUNGEN, SCHLECHT, type Bewertung } from '../coach/einstufung'
 import { KATEGORIEN } from '../coach/kategorien'
@@ -78,6 +80,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
   const [reiter, setReiter] = useState<Reiter>('ueberblick')
   const [uebung, setUebung] = useState<number | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
+  const [gedreht, setGedreht] = useState(false)
   const fertig = a !== null
   useEffect(() => {
     if (fertig) return
@@ -95,7 +98,15 @@ function Analyse({ p }: { p: GespeichertePartie }) {
   const zug = zuege[gezeigt - 1]
   const stellung = zug?.after ?? zuege[0].before
   const urteil = gezeigt > 0 ? a?.zuege[gezeigt - 1] : undefined
+  const fen = v ? (folgezug?.nachher ?? v.folge[0].vorher) : stellung
+  const stift = useStift(fen)
   const kiZug = useKiText(useMemo(() => (a && gezeigt > 0 ? zugAuftrag({ zuege, urteile: a.zuege, index: gezeigt - 1, ich }) : null), [a, gezeigt, zuege, ich]), false)
+
+  useEffect(() => {
+    if (!meldung) return
+    const t = setTimeout(() => setMeldung(null), 3500)
+    return () => clearTimeout(t)
+  }, [meldung])
 
   function zeige(n: number) {
     vorschau.schliesse()
@@ -153,18 +164,23 @@ function Analyse({ p }: { p: GespeichertePartie }) {
         />
       )}
       brett={(
-        <div onPointerDown={v ? vorschau.schliesse : undefined}>
-          <Brett
-            fen={v ? (folgezug?.nachher ?? v.folge[0].vorher) : stellung}
-            unten={ich}
-            letzter={folgezug?.zug ?? (v ? null : (zug ?? null))}
-            symbole={!v && zug && urteil ? [{ feld: zug.to, art: urteil.bewertung }] : []}
-          />
+        <Brett
+          fen={fen}
+          unten={gedreht === (ich === 'w') ? 'b' : 'w'}
+          letzter={folgezug?.zug ?? (v ? null : (zug ?? null))}
+          symbole={!v && zug && urteil ? [{ feld: zug.to, art: urteil.bewertung }] : []}
+          onAntippen={v ? vorschau.schliesse : undefined}
+          stift={stift}
+        />
+      )}
+      unter={(
+        <div className="relative">
+          {v
+            ? <Zugleiste name="Züge der Vorschau" zuege={v.folge.map((f) => ({ zug: f.zug }))} gezeigt={v.schritt} onZeige={(n) => vorschau.zeige(v.folge, n)} />
+            : <Zugleiste name="Züge der Partie" zuege={zuege.map((z, i) => ({ zug: z, bewertung: a?.zuege[i].bewertung }))} gezeigt={gezeigt} onZeige={(n) => { zeige(n); if (reiter === 'fehler') setReiter('zug') }} />}
+          {meldung && <p role="status" className="absolute inset-x-2 top-1 z-20 rounded-[10px] bg-karte-hoch px-3 py-2 text-[14.5px] leading-[19px] shadow-lg">{meldung}</p>}
         </div>
       )}
-      unter={v
-        ? <Zugleiste name="Züge der Vorschau" zuege={v.folge.map((f) => ({ zug: f.zug }))} gezeigt={v.schritt} onZeige={(n) => vorschau.zeige(v.folge, n)} />
-        : <Zugleiste name="Züge der Partie" zuege={zuege.map((z, i) => ({ zug: z, bewertung: a?.zuege[i].bewertung }))} gezeigt={gezeigt} onZeige={(n) => { zeige(n); if (reiter === 'fehler') setReiter('zug') }} />}
       seite={(
         <section aria-label="Auswertung" className="flex min-h-0 flex-1 flex-col">
           {a && (
@@ -178,17 +194,11 @@ function Analyse({ p }: { p: GespeichertePartie }) {
               />
             </div>
           )}
-          <div key={a ? (reiter === 'zug' ? `zug${gezeigt}` : reiter) : 'warten'} className="rollen min-h-0 flex-1 px-3.5 pt-3 pb-[calc(var(--unten)+16px)] knapp:pt-2">
+          <div key={a ? (reiter === 'zug' ? `zug${gezeigt}` : reiter) : 'warten'} className="rollen min-h-0 flex-1 px-3.5 pt-3 pb-4 knapp:pt-2">
             {!a ? (
               <Warten anteil={anteil} fehlschlag={fehlschlag} onErneut={() => { setFehlschlag(false); setAnteil(0); setVersuch((n) => n + 1) }} />
             ) : reiter === 'ueberblick' ? (
-              <Ueberblick a={a} ich={ich} gezeigt={gezeigt} onZeige={zeige} zuege={zuege}>
-                <div className="mt-4 flex gap-2">
-                  <Knopf className="flex-1" onClick={() => void kopiere(p.pgn).then((ok) => setMeldung(ok ? 'Die Züge sind kopiert.' : 'Kopieren ist hier nicht erlaubt. Speichere die Datei.'))}><Copy aria-hidden="true" className="size-[18px]" />Züge kopieren</Knopf>
-                  <Knopf className="flex-1" onClick={() => void teileDatei('zentrum-partie.pgn', p.pgn).then((r) => setMeldung(r === 'abgebrochen' ? null : r === 'geteilt' ? 'Die Datei ist geteilt.' : 'Die Datei ist gespeichert.'))}><Share aria-hidden="true" className="size-[18px]" />PGN-Datei</Knopf>
-                </div>
-                <p role="status" className="mt-2 min-h-5 text-center text-[14px] text-leise">{meldung}</p>
-              </Ueberblick>
+              <Ueberblick a={a} ich={ich} gezeigt={gezeigt} onZeige={zeige} zuege={zuege} />
             ) : reiter === 'zug' ? (
               gezeigt === 0
                 ? <p className="text-[15px] leading-[21px]">Das ist die Ausgangsstellung. Tippe unter dem Brett auf den Pfeil nach rechts, um die Partie Zug für Zug durchzugehen.</p>
@@ -198,6 +208,14 @@ function Analyse({ p }: { p: GespeichertePartie }) {
             )}
           </div>
         </section>
+      )}
+      leiste={stift.an ? <Stiftleiste stift={stift} /> : (
+        <Werkzeugleiste name="Analyse">
+          <Werkzeug icon={Pencil} text="Zeichnen" onClick={() => stift.setzeAn(true)} />
+          <Werkzeug icon={RefreshCw} text="Drehen" onClick={() => setGedreht(!gedreht)} />
+          <Werkzeug icon={Copy} text="Kopieren" onClick={() => void kopiere(p.pgn).then((ok) => setMeldung(ok ? 'Die Züge sind kopiert.' : 'Kopieren ist hier nicht erlaubt. Speichere die Datei.'))} />
+          <Werkzeug icon={Share} text="PGN-Datei" onClick={() => void teileDatei('zentrum-partie.pgn', p.pgn).then((r) => setMeldung(r === 'abgebrochen' ? null : r === 'geteilt' ? 'Die Datei ist geteilt.' : 'Die Datei ist gespeichert.'))} />
+        </Werkzeugleiste>
       )}
     />
   )
@@ -223,7 +241,7 @@ function Warten({ anteil, fehlschlag, onErneut }: { anteil: number; fehlschlag: 
   )
 }
 
-function Ueberblick({ a, ich, gezeigt, onZeige, zuege, children }: { a: PartieAnalyse; ich: Color; gezeigt: number; onZeige: (n: number) => void; zuege: Move[]; children: ReactNode }) {
+function Ueberblick({ a, ich, gezeigt, onZeige, zuege }: { a: PartieAnalyse; ich: Color; gezeigt: number; onZeige: (n: number) => void; zuege: Move[] }) {
   const gegner = ich === 'w' ? 'b' : 'w'
   const zahl = (art: Bewertung, farbe: Color) => a.zuege.filter((z) => z.bewertung === art && z.farbe === farbe).length
   const marken = a.fehler.map((h) => ({ n: h + 1, art: a.zuege[h].bewertung }))
@@ -258,7 +276,6 @@ function Ueberblick({ a, ich, gezeigt, onZeige, zuege, children }: { a: PartieAn
           ))}
         </tbody>
       </table>
-      {children}
     </div>
   )
 }
@@ -340,12 +357,14 @@ function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a:
   }
 
   const ziel = z.bestzug ?? ''
+  const fen = aufBrett?.after ?? z.fen
+  const stift = useStift(fen)
   return (
     <BrettSeite
       kopf={<Kopf titel="Finde den besseren Zug" unter={nummer} ziel="/" onZurueck={onZurueck} />}
       brett={(
         <Brett
-          fen={aufBrett?.after ?? z.fen}
+          fen={fen}
           unten={z.farbe}
           letzter={aufBrett ?? davor ?? null}
           amZug={aufBrett ? null : z.farbe}
@@ -359,6 +378,7 @@ function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a:
           symbole={aufBrett && versuch && versuch.ausgang !== 'prueft' ? [{ feld: aufBrett.to, art: gut ? 'richtig' : 'falsch' }] : []}
           pfeile={aufBrett ? [] : loesung ? [{ von: ziel.slice(0, 2), nach: ziel.slice(2, 4), farbe: 'gruen' }] : aktiv?.pfeil ? [aktiv.pfeil] : []}
           markierungen={!aufBrett && aktiv?.feld ? new Map([[aktiv.feld, { farbe: 'rgb(220 135 54 / 0.75)', art: 'tipp' }]]) : undefined}
+          stift={stift}
         />
       )}
       seite={(
@@ -383,7 +403,7 @@ function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a:
           {!gut && loesung && <p role="status" className="mt-3 text-leise">Der Pfeil zeigt den besten Zug. Spiel ihn selbst nach.</p>}
         </section>
       )}
-      leiste={gut ? (
+      leiste={stift.an ? <Stiftleiste stift={stift} /> : gut ? (
         <div className="shrink-0 border-t-[0.5px] border-linie bg-[#1c1c1c] px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
           <Knopf art="haupt" className="w-full" onClick={onWeiter ?? onZurueck}>{onWeiter ? 'Nächster Fehler' : 'Zur Auswertung'}</Knopf>
         </div>
@@ -391,6 +411,7 @@ function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a:
         <Werkzeugleiste name="Übung">
           <Werkzeug icon={Lightbulb} text={tipp > 0 && tipp < 3 ? 'Mehr Tipp' : 'Tipp'} aktiv={tipp > 0} disabled={tipp >= 3 || aufBrett !== null} onClick={() => setTipp(tipp + 1)} />
           <Werkzeug icon={Eye} text="Lösung" aktiv={loesung} disabled={loesung || aufBrett !== null} onClick={() => setLoesung(true)} />
+          <Werkzeug icon={Pencil} text="Zeichnen" onClick={() => stift.setzeAn(true)} />
           <Werkzeug icon={ArrowLeft} text="Auswertung" onClick={onZurueck} />
         </Werkzeugleiste>
       )}

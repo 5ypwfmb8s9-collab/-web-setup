@@ -19,19 +19,27 @@ export function feldBei(s: number, z: number, unten: Color = 'w'): Square | null
   return ('abcdefgh'[x] + (8 - y)) as Square
 }
 
-/** Pfeil von Feldmitte zu Feldmitte als Umriss in einem Brett von 8 × 8 Einheiten. */
-export function pfeilPfad(von: Punkt, nach: Punkt, dicke = 0.17): string {
-  const x1 = von.s + 0.5
-  const y1 = von.z + 0.5
-  const x2 = nach.s + 0.5
-  const y2 = nach.z + 0.5
-  const laenge = Math.hypot(x2 - x1, y2 - y1)
-  const ex = (x2 - x1) / laenge
-  const ey = (y2 - y1) / laenge
-  const kopf = 0.42
-  const start = 0.3
-  const p = (l: number, q: number) => `${(x1 + ex * l - ey * q).toFixed(3)} ${(y1 + ey * l + ex * q).toFixed(3)}`
-  const hals = laenge - kopf - 0.04
+/** Maße der Pfeile in Feldbreiten, wie bei chess.com. */
+const PFEIL = { start: 0.36, spitze: 0.36, breite: 0.26 }
+
+/**
+ * Umriss eines Pfeils in einem Brett von 8 × 8 Einheiten, von Feldmitte zu Feldmitte. Beim
+ * Springerzug läuft er über Eck: erst zwei Felder, dann eins.
+ */
+export function pfeilPfad(von: Punkt, nach: Punkt, dicke = 0.22): string {
+  const dx = nach.s - von.s
+  const dy = nach.z - von.z
   const h = dicke / 2
-  return `M${p(start, -h)}L${p(hals, -h)}L${p(hals, -h * 3)}L${p(laenge - 0.04, 0)}L${p(hals, h * 3)}L${p(hals, h)}L${p(start, h)}Z`
+  const { start, spitze, breite } = PFEIL
+  const springer = Math.abs(dx * dy) === 2
+  const laenge = springer ? 2 : Math.hypot(dx, dy)
+  // Achse in Laufrichtung (e) und quer dazu (q). Beim Springer zeigt q zum Zielfeld.
+  const lang = Math.abs(dx) > Math.abs(dy)
+  const e = springer ? (lang ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) }) : { x: dx / laenge, y: dy / laenge }
+  const q = springer ? (lang ? { x: 0, y: Math.sign(dy) } : { x: Math.sign(dx), y: 0 }) : { x: -e.y, y: e.x }
+  const p = (l: number, b: number) => `${(von.s + 0.5 + e.x * l + q.x * b).toFixed(3)} ${(von.z + 0.5 + e.y * l + q.y * b).toFixed(3)}`
+  const ecken = springer
+    ? [p(start, -h), p(2 + h, -h), p(2 + h, 1 - spitze), p(2 + breite, 1 - spitze), p(2, 1), p(2 - breite, 1 - spitze), p(2 - h, 1 - spitze), p(2 - h, h), p(start, h)]
+    : [p(start, -h), p(laenge - spitze, -h), p(laenge - spitze, -breite), p(laenge, 0), p(laenge - spitze, breite), p(laenge - spitze, h), p(start, h)]
+  return `M${ecken.join('L')}Z`
 }

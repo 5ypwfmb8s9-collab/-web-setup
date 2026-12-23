@@ -32,6 +32,13 @@
   }
 }
 
+/* Geräte, die mit einer Maus oder einem Trackpad bedient werden. */
+@custom-variant mausgeraet {
+  @media (hover: hover) and (pointer: fine) {
+    @slot;
+  }
+}
+
 :root {
   color-scheme: dark;
   --oben: env(safe-area-inset-top, 0px);
@@ -86,8 +93,20 @@
   -webkit-touch-callout: none;
   contain: layout style;
 }
-.brett[data-aktiv] {
+.brett[data-aktiv],
+.brett[data-stift] {
   touch-action: none;
+}
+/* Solange der Stift an ist, bewegt sich keine Figur. Der Rahmen in der Stiftfarbe zeigt das. */
+.brett[data-stift] {
+  cursor: crosshair;
+}
+.brett[data-stift]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 max(3px, 0.8cqw) var(--stift);
+  pointer-events: none;
 }
 .feld {
   position: relative;

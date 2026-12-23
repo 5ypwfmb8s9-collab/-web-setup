@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Chess, type Move } from 'chess.js'
-import { BookOpen, CircleCheck, CircleX, Eye, Lightbulb } from 'lucide-react'
+import { BookOpen, CircleCheck, CircleX, Eye, Lightbulb, Pencil } from 'lucide-react'
 import { Knopf } from '../bausteine/Bedienung'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett } from '../brett/Brett'
+import { useStift } from '../brett/stift'
+import { Stiftleiste } from '../brett/Stiftleiste'
 import { spieleUci } from '../game/notation'
 import { LEKTIONEN, type Lektion } from '../lektionen/daten'
 import { gehe, useOrt } from '../navigation'
@@ -112,12 +114,14 @@ function Uebung({ l, nr, kopf, onLesen, weiter }: { l: Lektion; nr: number; kopf
   const aufBrett = falsch?.aufBrett ? falsch.zug : zug
   const bekannt = falsch ? a.falsch?.find((f) => f.zug === falsch.zug.lan) : undefined
   const ziel = a.loesungen[0]
+  const fen = aufBrett?.after ?? a.fen
+  const stift = useStift(fen)
   return (
     <BrettSeite
       kopf={kopf}
       brett={(
         <Brett
-          fen={aufBrett?.after ?? a.fen}
+          fen={fen}
           unten={farbe}
           letzter={aufBrett}
           amZug={aufBrett ? null : farbe}
@@ -128,6 +132,7 @@ function Uebung({ l, nr, kopf, onLesen, weiter }: { l: Lektion; nr: number; kopf
           }}
           symbole={aufBrett ? [{ feld: aufBrett.to, art: zug ? 'richtig' : 'falsch' }] : []}
           pfeile={loesung && !aufBrett ? [{ von: ziel.slice(0, 2), nach: ziel.slice(2, 4), farbe: 'gruen' }] : []}
+          stift={stift}
         />
       )}
       seite={(
@@ -153,7 +158,7 @@ function Uebung({ l, nr, kopf, onLesen, weiter }: { l: Lektion; nr: number; kopf
           )}
         </section>
       )}
-      leiste={zug ? (
+      leiste={stift.an ? <Stiftleiste stift={stift} /> : zug ? (
         <div className="shrink-0 border-t-[0.5px] border-linie bg-[#1c1c1c] px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
           <Knopf art="haupt" className="w-full" onClick={weiter.tue}>{weiter.text}</Knopf>
         </div>
@@ -161,6 +166,7 @@ function Uebung({ l, nr, kopf, onLesen, weiter }: { l: Lektion; nr: number; kopf
         <Werkzeugleiste name="Aufgabe">
           <Werkzeug icon={Lightbulb} text="Tipp" aktiv={tipp} disabled={tipp} onClick={() => setTipp(true)} />
           <Werkzeug icon={Eye} text="Lösung" aktiv={loesung} disabled={loesung} onClick={() => setLoesung(true)} />
+          <Werkzeug icon={Pencil} text="Zeichnen" onClick={() => stift.setzeAn(true)} />
           <Werkzeug icon={BookOpen} text="Text lesen" onClick={onLesen} />
         </Werkzeugleiste>
       )}

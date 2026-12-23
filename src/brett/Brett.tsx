@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Chess, type Color, type Square } from 'chess.js'
 import type { SymbolArt } from '../coach/symbole'
 import { NAME } from '../coach/sprache'
@@ -8,6 +8,7 @@ import { useEinstellung } from '../speicher/einstellungen'
 import { ersterAbgleich, gleicheAb } from './abgleich'
 import { figurBild } from './figuren'
 import { feldBei, pfeilPfad, punktVon } from './geometrie'
+import { ZEICHENFARBEN, mausfarbe, useStift, type Stift, type Strich } from './stift'
 import { Zugsymbol } from './Zugsymbol'
 
 export interface Pfeil {
@@ -34,6 +35,10 @@ interface Props {
   markierungen?: Map<string, Markierung>
   /** Zugsymbole oben rechts an den Figuren. */
   symbole?: { feld: string; art: SymbolArt }[]
+  /** Damit teilt das Brett die Zeichnung mit der Leiste darunter. Ohne geht nur die rechte Maustaste. */
+  stift?: Stift
+  /** Gewöhnliches Antippen, also kein Zeichnen. Gemeldet wird es, bevor das Brett selbst reagiert. */
+  onAntippen?: () => void
 }
 
 const PFEILFARBE = { gruen: '#1d8a3a', blau: '#2d6cc0', rot: '#b8281d' }
@@ -43,6 +48,7 @@ const WAHL: { art: Umwandlung; name: string }[] = [
 /** Ab dieser Strecke in Pixeln wird aus einem Antippen ein Ziehen. */
 const ZIEHSCHWELLE = 5
 const SYMBOL_GROESSE = 5.4
+const IST_MAC = /Mac/.test(navigator.platform)
 
 interface Griff {
   feld: Square
@@ -67,13 +73,18 @@ function feldName(spiel: Chess, feld: Square): string {
   return `${feld}, ${f.color === 'w' ? 'weiße' : 'schwarze'}${endung} ${NAME[f.type]}`
 }
 
-export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerlaubt, pfeile, markierungen, symbole }: Props) {
+export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerlaubt, pfeile, markierungen, symbole, stift: vonAussen, onAntippen }: Props) {
   const optionen = useEinstellung('brett')
   const spiel = useMemo(() => new Chess(fen), [fen])
   const brettRef = useRef<HTMLDivElement>(null)
   const zielRef = useRef<HTMLDivElement>(null)
   const griff = useRef<Griff | null>(null)
   const getippt = useRef<Square | null>(null)
+  const eigenerStift = useStift(fen)
+  const stift = vonAussen ?? eigenerStift
+  /** Hier hat das Zeichnen begonnen: mit der rechten Maustaste, am Mac auch mit Strg und Klick, oder mit dem Stift. */
+  const ansatz = useRef<{ von: Square; rect: DOMRect; art: 'rechts' | 'strgklick' | 'stift'; zeiger: number } | null>(null)
+  const [entwurf, setEntwurf] = useState<{ fen: string; strich: Strich } | null>(null)
 
   // Die Auswahl gilt nur für die Stellung, in der sie getroffen wurde.
   const [wahl, setWahl] = useState<{ fen: string; feld: Square } | null>(null)
@@ -107,19 +118,21 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       g.el.removeAttribute('data-zieht')
     }
     griff.current = null
+    ansatz.current = null
     zielRef.current?.removeAttribute('data-sichtbar')
   }, [fen])
 
   // iOS deutet eine Berührung am linken Rand sonst als „zurück“. Auf dem Brett heißt sie „ziehen“.
+  const beruehrbar = amZug !== null || stift.an
   useEffect(() => {
     const el = brettRef.current
-    if (!el || amZug === null) return
+    if (!el || !beruehrbar) return
     const halt = (e: TouchEvent) => {
       if (e.cancelable && !(e.target as Element).closest('button')) e.preventDefault()
     }
     el.addEventListener('touchstart', halt, { passive: false })
     return () => el.removeEventListener('touchstart', halt)
-  }, [amZug])
+  }, [beruehrbar])
 
   function feldAn(e: PointerEvent, rect: DOMRect): Square | null {
     return feldBei(
@@ -144,11 +157,38 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     return onZug?.(von, nach) ?? false
   }
 
+  // ---------- Zeichnen ----------
+  function strichBis(e: PointerEvent): Strich | null {
+    const a = ansatz.current
+    const nach = a && feldAn(e, a.rect)
+    if (!a || !nach) return null
+    const { shiftKey, altKey, ctrlKey } = e
+    return { von: a.von, nach, farbe: a.art === 'stift' ? stift.farbe : mausfarbe({ shiftKey, altKey, ctrlKey: ctrlKey && a.art === 'rechts' }, nach === a.von) }
+  }
+
+  function zeigeEntwurf(e: PointerEvent) {
+    const strich = strichBis(e)
+    setEntwurf((alt) => (alt && strich && alt.fen === fen && alt.strich.nach === strich.nach && alt.strich.farbe === strich.farbe ? alt : strich && { fen, strich }))
+  }
+
   function druecken(e: PointerEvent<HTMLDivElement>) {
-    if (!kannZiehen || e.button !== 0 || griff.current || offeneWahl) return
+    if (offeneWahl || griff.current) return
     const rect = e.currentTarget.getBoundingClientRect()
     const feld = feldAn(e, rect)
-    if (!feld) return
+    const art = e.button === 2 ? 'rechts' : IST_MAC && e.button === 0 && e.ctrlKey ? 'strgklick' : stift.an && e.button === 0 ? 'stift' : null
+    if (art) {
+      if (!feld || ansatz.current) return
+      setWahl(null)
+      e.currentTarget.setPointerCapture(e.pointerId)
+      ansatz.current = { von: feld, rect, art, zeiger: e.pointerId }
+      zeigeEntwurf(e)
+      return
+    }
+    if (e.button !== 0) return
+    // Wie bei chess.com räumt ein normaler Klick die Zeichnung weg.
+    stift.leere()
+    onAntippen?.()
+    if (!kannZiehen || !feld) return
     const figur = bild.figuren.find((f) => f.feld === feld)
     if (figur?.farbe === amZug) {
       const el = e.currentTarget.querySelector<HTMLElement>(`[data-figur="${figur.id}"]`)
@@ -165,8 +205,11 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   }
 
   function bewegen(e: PointerEvent<HTMLDivElement>) {
+    if (ansatz.current?.zeiger === e.pointerId) return zeigeEntwurf(e)
     const g = griff.current
     if (!g) return
+    // Die rechte Taste bricht einen Zug ab, solange die Figur noch in der Luft ist.
+    if (e.buttons & 2) return abbrechen()
     if (!g.zieht) {
       if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < ZIEHSCHWELLE) return
       g.zieht = true
@@ -188,6 +231,14 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   }
 
   function loslassen(e: PointerEvent<HTMLDivElement>) {
+    if (ansatz.current?.zeiger === e.pointerId) {
+      const strich = strichBis(e)
+      ansatz.current = null
+      setEntwurf(null)
+      // Wer neben dem Brett loslässt, hat es sich anders überlegt.
+      if (strich) stift.zeichne(strich)
+      return
+    }
     const g = griff.current
     griff.current = null
     zielRef.current?.removeAttribute('data-sichtbar')
@@ -220,6 +271,8 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   function abbrechen() {
     const g = griff.current
     griff.current = null
+    ansatz.current = null
+    setEntwurf(null)
     zielRef.current?.removeAttribute('data-sichtbar')
     if (!g) return
     g.el.removeAttribute('data-zieht')
@@ -239,7 +292,10 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       brettRef.current?.querySelector<HTMLElement>(`[data-square="${neu}"]`)?.focus()
       return
     }
-    if (e.key === 'Escape') setWahl(null)
+    if (e.key === 'Escape') {
+      setWahl(null)
+      stift.setzeAn(false)
+    }
     if ((e.key !== 'Enter' && e.key !== ' ') || !kannZiehen || offeneWahl) return
     e.preventDefault()
     if (auswahl && ziele.has(fokus)) versuche(auswahl, fokus)
@@ -248,6 +304,9 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   }
 
   const wahlOrt = offeneWahl && punktVon(offeneWahl.nach, unten)
+  const neuerStrich = entwurf?.fen === fen ? entwurf.strich : null
+  const striche = neuerStrich ? [...stift.striche.filter((s) => s.von !== neuerStrich.von || s.nach !== neuerStrich.nach), neuerStrich] : stift.striche
+  const gezeichnet = new Map(striche.filter((s) => s.von === s.nach).map((s) => [s.von, s.farbe]))
 
   return (
     <div
@@ -257,6 +316,8 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       className="brett"
       data-fen={fen}
       data-aktiv={kannZiehen || undefined}
+      data-stift={stift.an || undefined}
+      style={stift.an ? { '--stift': ZEICHENFARBEN[stift.farbe].knopf } as CSSProperties : undefined}
       onPointerDown={druecken}
       onPointerMove={bewegen}
       onPointerUp={loslassen}
@@ -286,6 +347,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
                 className={`feld ${istHell(feld) ? 'feld-hell' : 'feld-dunkel'}`}
               >
                 {m && <span data-markierung={m.art} className="feld-markierung" style={{ backgroundColor: m.farbe }} />}
+                {gezeichnet.has(feld) && <span data-gezeichnet={gezeichnet.get(feld)} className="feld-markierung" style={{ backgroundColor: ZEICHENFARBEN[gezeichnet.get(feld)!].feld }} />}
                 {optionen.koordinaten && s === 0 && <span aria-hidden="true" className="koordinate koordinate-reihe">{feld[1]}</span>}
                 {optionen.koordinaten && z === 7 && <span aria-hidden="true" className="koordinate koordinate-linie">{feld[0]}</span>}
               </div>
@@ -325,6 +387,14 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
               fill={PFEILFARBE[p.farbe ?? 'gruen']}
               opacity="0.82"
             />
+          ))}
+        </svg>
+      )}
+
+      {striche.length > gezeichnet.size && (
+        <svg className="pfeile" viewBox="0 0 8 8" aria-hidden="true">
+          {striche.filter((s) => s.von !== s.nach).map((s) => (
+            <path key={s.von + s.nach} data-strich={s.von + s.nach} data-farbe={s.farbe} d={pfeilPfad(punktVon(s.von, unten), punktVon(s.nach, unten))} fill={ZEICHENFARBEN[s.farbe].pfeil} />
           ))}
         </svg>
       )}
