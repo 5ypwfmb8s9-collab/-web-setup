@@ -52,6 +52,7 @@ describe('Fakten zu einem Zug', () => {
     expect(satz(nach('e4', 'e5', 'Nf3', 'Nf6', 'h3', 'h6'), 'f3e5')).toContain('gewinnt den Bauern auf e5')
     const spanisch = nach('e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6')
     expect(satz(spanisch, 'b5c6', 1)).toBe('tauscht den Läufer gegen den Springer auf c6')
+    expect(satz(spanisch, 'b5c6')).toContain('gibt dem Gegner einen Doppelbauern auf der c-Linie')
     spanisch.move('Bxc6')
     expect(satz(spanisch, 'd7c6', 1)).toBe('schlägt auf c6 zurück')
     expect(satz(nach('e4', 'e5', 'Bc4', 'Nf6', 'd3', 'Be7'), 'c4f7', 1)).toBe('schlägt den Bauern auf f7 und opfert dafür den Läufer')
@@ -67,13 +68,22 @@ describe('Fakten zu einem Zug', () => {
   })
   it('Turm auf offener Linie und Freibauer', () => {
     expect(satz(new Chess('4k3/pp6/8/8/8/8/PP6/R3K3 w - - 0 1'), 'a1d1', 1)).toBe('stellt den Turm auf die offene d-Linie')
-    expect(satz(new Chess('8/8/3k4/P7/8/8/8/K7 w - - 0 1'), 'a5a6', 1)).toBe('rückt den Freibauern vor, noch 2 Felder bis zur Umwandlung')
+    expect(satz(new Chess('8/8/3k4/P7/8/8/8/K7 w - - 0 1'), 'a5a6', 1)).toBe('rückt den Freibauern vor (noch 2 Felder bis zur Umwandlung)')
   })
   it('erkennt, wenn die Dame einem drohenden Angriff ausweicht', () => {
-    expect(satz(nach('e4', 'c5', 'Qh5', 'e6'), 'h5e2')).toBe('weicht dem Angriff Sf6 aus')
+    expect(satz(nach('e4', 'c5', 'Qh5', 'e6'), 'h5e2', 1)).toBe('weicht dem Angriff Sf6 aus')
   })
   it('sagt ehrlich, wenn ein Zug nichts bewirkt', () => {
-    expect(satz(nach('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'O-O', 'Nf6'), 'g1h1')).toBe('ist ein ruhiger Zug ohne direkte Drohung')
+    expect(satz(nach('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'O-O', 'Nf6'), 'f3e1')).toBe('ist ein ruhiger Zug ohne direkte Drohung')
+  })
+  it('nennt, was ruhige Züge vorbereiten', () => {
+    // Die Idee der Spanischen Partie: Druck auf den Springer, der den Bauern e5 deckt.
+    expect(satz(nach('e4', 'e5', 'Nf3', 'Nc6'), 'f1b5')).toBe('entwickelt den Läufer und greift den Springer auf c6 an, der den Bauern auf e5 deckt')
+    expect(satz(nach('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'O-O', 'Nf6'), 'g1h1', 1)).toBe('nimmt den König aus der Schusslinie des Läufers auf c5')
+    expect(zugFakten(nach('e4', 'e5', 'Nf3', 'Nc6'), findeUci(nach('e4', 'e5', 'Nf3', 'Nc6'), 'f1c4')!).map((f) => f.text)).toContain('macht den Weg für die kurze Rochade frei')
+    expect(satz(new Chess('3r2k1/pp3ppp/8/8/8/8/PP3PPP/3RR1K1 w - - 0 1'), 'e1e2', 1)).not.toContain('verdoppelt')
+    expect(satz(new Chess('6k1/pp3ppp/8/8/8/8/PP1R1PPP/4R1K1 w - - 0 1'), 'e1d1', 1)).toMatch(/verdoppelt die Türme auf der d-Linie|offene d-Linie/)
+    expect(satz(new Chess('r1bqk2r/pp3ppp/2n1pn2/3p4/1b1P4/2N1PN2/PP2BPPP/R1BQK2R w KQkq - 0 1'), 'e1g1', 1)).toContain('König in Sicherheit')
   })
   it('jeder Fakt zu 400 zufälligen Zügen nennt nur Figuren, die auf ihrem Feld stehen', () => {
     // Prüft „<Figur> auf <Feld>“ gegen die Stellung vor oder nach dem Zug.

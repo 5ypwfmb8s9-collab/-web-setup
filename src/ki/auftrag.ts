@@ -4,7 +4,8 @@ import { SCHLECHT, type Zugurteil } from '../coach/einstufung'
 import { zugFakten } from '../coach/fakten'
 import { beute, materialText, materialbilanz, umgekehrt } from '../coach/material'
 import { nachteile } from '../coach/nachteile'
-import { TITEL, folgezuege, plan, type Folgezug } from '../coach/texte'
+import { KATEGORIEN } from '../coach/kategorien'
+import { folgezuege, plan, type Folgezug } from '../coach/folge'
 import { gewinnVon } from '../engine/gewinn'
 import { sanDeutsch, uciVon } from '../game/notation'
 import type { Idee, Ideen } from '../partie/ideen'
@@ -208,7 +209,7 @@ export function zugAuftrag({ zuege, urteile, index, ich }: { zuege: Move[]; urte
       akte.schreibe(kopfzeile(ich), verlauf(zuege.slice(0, index + 1)))
       akte.stellung(zug.before, 'Stellung vor dem Zug des Spielers')
       akte.schreibe('', `Gespielter Zug: ${sanDeutsch(zug.san)} (${akte.wirkung(zug, davor, 5)})`)
-      akte.schreibe(`Einstufung: ${TITEL[urteil.bewertung]}. Gewinnchance des Spielers bei bestem Spiel vorher ${akte.prozent(urteil.gewinnVorher)}, nach dem Zug ${akte.prozent(urteil.gewinnNachher)}.`)
+      akte.schreibe(`Einstufung: ${KATEGORIEN[urteil.bewertung].name}. Gewinnchance des Spielers bei bestem Spiel vorher ${akte.prozent(urteil.gewinnVorher)}, nach dem Zug ${akte.prozent(urteil.gewinnNachher)}.`)
       if (urteil.verlust >= 1) akte.schreibe(`Der Zug kostet ${akte.prozent(urteil.verlust)}punkte Gewinnchance.`)
       if (schwach) for (const n of nachteile(new Chess(zug.before), zug)) akte.schreibe(`Auffällig: ${n.text}`)
       akte.schreibe(mattSatz(akte, urteil.mattVorher, 'Vor dem Zug'), mattSatz(akte, urteil.mattNachher, 'Nach dem Zug'))
@@ -227,7 +228,7 @@ export function zugAuftrag({ zuege, urteile, index, ich }: { zuege: Move[]; urte
         const u = urteile[index + 1]
         akte.schreibe('', `Antwort des Gegners: ${sanDeutsch(antwort.san)} (${akte.wirkung(antwort, zug, 5)})`)
         if (u) {
-          akte.schreibe(`Einstufung der Antwort: ${TITEL[u.bewertung]}. Gewinnchance des Spielers danach ${akte.prozent(100 - u.gewinnNachher)}.`)
+          akte.schreibe(`Einstufung der Antwort: ${KATEGORIEN[u.bewertung].name}. Gewinnchance des Spielers danach ${akte.prozent(100 - u.gewinnNachher)}.`)
           if (SCHLECHT.includes(u.bewertung)) {
             akte.schreibe('Der Gegner hat damit einen Fehler gemacht. So kann der Spieler ihn ausnutzen:')
             akte.folge(folgezuege(antwort.after, u.folge, 3), antwort, 3)

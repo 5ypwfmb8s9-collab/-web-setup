@@ -6,6 +6,7 @@ import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
 import type { Bewertung } from '../coach/einstufung'
+import { niveauAusStufe } from '../coach/niveau'
 import { tipps, type Tipp } from '../coach/tipp'
 import { gewinnVon } from '../engine/gewinn'
 import { stufeZu } from '../engine/stufen'
@@ -28,6 +29,7 @@ import { useVorschau } from '../partie/vorschau'
 import { Vorsprung } from '../partie/Vorsprung'
 import { Zugleiste } from '../partie/Zugleiste'
 import { setzeEinstellung, useEinstellung } from '../speicher/einstellungen'
+import { useNiveau } from '../speicher/niveau'
 import { spiele, spieleZug } from '../ton/ton'
 
 type Reiter = 'frage' | 'zug' | 'naechste'
@@ -52,6 +54,7 @@ function Partie({ z }: { z: PartieZustand }) {
   const anzahl = z.zuege.length
   const engine = useEngineStatus()
   const wunschReiter = useEinstellung('coachReiter')
+  const niveau = useNiveau(niveauAusStufe(z.stufe))
 
   // Alles Folgende gilt nur für die Stellung, zu der es gehört, und verfällt mit dem nächsten Zug.
   const [blick, setBlick] = useState<{ basis: number; n: number } | null>(null)
@@ -349,7 +352,7 @@ function Partie({ z }: { z: PartieZustand }) {
                 )
               ) : besprochen !== null ? (
                 <>
-                  <CoachZug zuege={z.zuege} urteile={z.urteile} index={besprochen} ich={ich} vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
+                  <CoachZug zuege={z.zuege} urteile={z.urteile} index={besprochen} ich={ich} niveau={niveau} rechnetNoch={partie.bewertetNoch} vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
                   {offeneFrage && live && <Knopf art="haupt" className="mt-3 w-full" onClick={() => waehle('frage')}>Frage zur neuen Stellung</Knopf>}
                 </>
               ) : (

@@ -3,9 +3,10 @@ import { analyseEngine } from '../engine/engines'
 import type { Suche } from '../engine/EngineClient'
 import { partie } from '../partie/laufend'
 import { merkeAktivitaet } from '../speicher/aktivitaeten'
+import { ladeBuch, theorieZug } from '../eroeffnung/buch'
 import { einstellung } from '../speicher/einstellungen'
 import { partieMerken, type GespeichertePartie } from '../speicher/partien'
-import { analysierePartie, type PartieAnalyse } from './partie'
+import { FASSUNG, analysierePartie, type PartieAnalyse } from './partie'
 
 const JE_STELLUNG = {
   schnell: { bedenkzeitMs: 250, tiefe: 14 },
@@ -15,7 +16,7 @@ const JE_STELLUNG = {
 
 /** Ältere Fassungen der App haben Analysen anders gespeichert. Die werden neu gerechnet. */
 export function istAktuell(a: PartieAnalyse | undefined, p: GespeichertePartie): a is PartieAnalyse {
-  return Boolean(a && a.kurve?.length === p.uci.length + 1 && a.zuege?.length === p.uci.length && (a.zuege.length === 0 || typeof a.zuege[0].gewinnVorher === 'number'))
+  return Boolean(a && a.fassung === FASSUNG && a.kurve?.length === p.uci.length + 1 && a.zuege?.length === p.uci.length)
 }
 
 /**
@@ -26,6 +27,7 @@ export async function wertePartieAus(p: GespeichertePartie, fortschritt: (anteil
   const grenze = JE_STELLUNG[einstellung('engine').gruendlichkeit]
   const gleiche = partie.zustand()?.id === p.id
   let suche: Suche | null = null
+  await ladeBuch()
   const ergebnis = await analysierePartie(
     p.uci,
     async (halbzug) => {
@@ -34,7 +36,7 @@ export async function wertePartieAus(p: GespeichertePartie, fortschritt: (anteil
       suche = analyseEngine.suche({ zuege: p.uci.slice(0, halbzug), optionen: { MultiPV: 2 }, ...grenze })
       return suche.ergebnis
     },
-    { farbe: p.farbe ?? 'w', fortschritt: (n, gesamt) => fortschritt(n / gesamt), abbruch },
+    { farbe: p.farbe ?? 'w', fortschritt: (n, gesamt) => fortschritt(n / gesamt), abbruch, theorie: theorieZug },
   )
   if (!ergebnis) {
     ;(suche as Suche | null)?.verwerfen()

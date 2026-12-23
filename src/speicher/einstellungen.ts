@@ -1,6 +1,7 @@
 // Einstellungen: liegen im Speicher der App und werden beim Start einmal aus IndexedDB gelesen.
 // Danach sind sie sofort verfügbar, ohne dass eine Ansicht auf die Datenbank warten muss.
 import { useSyncExternalStore } from 'react'
+import type { Niveau } from '../coach/niveau'
 import type { Netz } from '../engine/netz'
 import type { PartieSicherung } from '../partie/steuerung'
 import { lese, speichere } from './db'
@@ -14,6 +15,8 @@ export interface Einstellungen {
   kiVerbrauch: { texte: number; dollar: number }
   spiel: { stufe: number; farbe: 'w' | 'b' | 'zufall'; lernmodus: boolean }
   coachReiter: 'zug' | 'naechste'
+  /** Wie der Coach spricht. „auto“ richtet sich nach der Stufe des Gegners. */
+  coach: { sprache: 'auto' | Niveau }
   taktikWertung: { wertung: number; anzahl: number }
   sturm: { rekord: number }
   lektionen: string[]
@@ -30,6 +33,7 @@ export const STANDARD: Einstellungen = {
   kiVerbrauch: { texte: 0, dollar: 0 },
   spiel: { stufe: 3, farbe: 'w', lernmodus: false },
   coachReiter: 'zug',
+  coach: { sprache: 'auto' },
   taktikWertung: { wertung: 1000, anzahl: 0 },
   sturm: { rekord: 0 },
   lektionen: [],

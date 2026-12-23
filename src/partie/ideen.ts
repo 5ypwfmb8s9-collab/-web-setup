@@ -1,6 +1,6 @@
 // Vorschläge für den Spieler: aus den besten Varianten von Stockfish werden bis zu drei Ideen.
 import { Chess } from 'chess.js'
-import { folgezuege, type Folgezug } from '../coach/texte'
+import { folgezuege, type Folgezug } from '../coach/folge'
 import { formatBauern } from '../coach/sprache'
 import type { Ergebnis } from '../engine/EngineClient'
 import { gewinnVon } from '../engine/gewinn'

@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { Cpu, Info, Smartphone, Sparkles, Volume2 } from 'lucide-react'
-import { Schalter } from '../bausteine/Bedienung'
+import { CircleQuestionMark, Cpu, Info, MessageSquareText, Smartphone, Sparkles, Volume2 } from 'lucide-react'
+import { Auswahl, Blatt, Schalter } from '../bausteine/Bedienung'
 import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { GRUENDLICH_TEXT } from '../engine/stufen'
+import { SPRACHEN } from '../coach/niveau'
 import { modellZu } from '../ki/modelle'
 import { laeuftAlsApp } from '../installieren'
+import { Zeichenerklaerung } from '../partie/Zeichenerklaerung'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
 import type { Klang } from '../ton/klang'
 import { kannTrotzStumm, setzeTonSitzung, spiele } from '../ton/ton'
@@ -27,13 +29,17 @@ export function Mehr() {
   const brett = useEinstellung('brett')
   const ki = useEinstellung('ki')
   const engine = useEinstellung('engine')
+  const coach = useEinstellung('coach')
   const [mitStumm] = useState(kannTrotzStumm)
+  const [blatt, setBlatt] = useState<'sprache' | 'zeichen' | null>(null)
   return (
     <TabSeite titel="Mehr">
       <Ueberschrift>Coach</Ueberschrift>
       <Karte>
         <Zeile icon={Sparkles} titel="Erklärungen von Claude" text={ki.schluessel ? (ki.automatisch ? 'Schreibt nach jedem Zug' : 'Schreibt auf Knopfdruck') : 'Noch nicht eingerichtet'} wert={ki.schluessel ? modellZu(ki.modell).name : undefined} zu="/mehr/ki" />
         <Zeile icon={Cpu} titel="Stockfish" text={engine.netz === 'voll' ? 'Rechnet mit dem großen Netz' : 'Rechnet mit dem kleinen Netz'} wert={GRUENDLICH_TEXT[engine.gruendlichkeit]} zu="/mehr/stockfish" />
+        <Zeile icon={MessageSquareText} titel="Sprache des Coachs" text={SPRACHEN[coach.sprache].text} wert={SPRACHEN[coach.sprache].titel} onClick={() => setBlatt('sprache')} />
+        <Zeile icon={CircleQuestionMark} titel="Was bedeuten die Zeichen?" text="Vom brillanten Zug bis zum Patzer" onClick={() => setBlatt('zeichen')} />
       </Karte>
 
       <Ueberschrift>Ton</Ueberschrift>
@@ -82,6 +88,17 @@ export function Mehr() {
         {!laeuftAlsApp() && <Zeile icon={Smartphone} titel="Als App installieren" text="Eigenes Symbol, ganzer Bildschirm, läuft ohne Internet" zu="/mehr/installieren" />}
         <Zeile icon={Info} titel="Über Zentrum" text="Quellen, Lizenzen und Datenschutz" zu="/mehr/ueber" />
       </Karte>
+      <Blatt titel="Sprache des Coachs" offen={blatt === 'sprache'} onZu={() => setBlatt(null)}>
+        <Karte>
+          <Auswahl
+            name="Sprache des Coachs"
+            wert={coach.sprache}
+            onChange={(sprache) => aendere('coach', { sprache })}
+            wahl={Object.entries(SPRACHEN).map(([wert, s]) => ({ wert: wert as typeof coach.sprache, ...s }))}
+          />
+        </Karte>
+      </Blatt>
+      <Zeichenerklaerung offen={blatt === 'zeichen'} onZu={() => setBlatt(null)} />
     </TabSeite>
   )
 }

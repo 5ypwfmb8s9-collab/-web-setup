@@ -1,46 +1,181 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CircleQuestionMark, Eye, EyeOff, Lightbulb } from 'lucide-react'
 import type { Color, Move } from 'chess.js'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { LinienRaster, ZugBild } from '../bausteine/LinienRaster'
 import { Zugsymbol } from '../brett/Zugsymbol'
 import type { Zugurteil } from '../coach/einstufung'
-import { erklaereFolgezug, folgezuege, textZumGegnerzug, textZumZug, type Folgezug } from '../coach/texte'
+import { erklaereFolgezug, folgezuege, type Folgezug } from '../coach/folge'
+import { KATEGORIEN } from '../coach/kategorien'
+import type { Niveau } from '../coach/niveau'
+import { analyseGegnerzug, faktenZumZug, textZumGegnerzug, textZumZug, zahlenText } from '../coach/texte'
 import { uciVon, zugInWorten } from '../game/notation'
 import type { ZugText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
 import type { KiStand } from '../ki/useKiText'
 import type { Vorschau } from './vorschau'
+import { Zeichenerklaerung } from './Zeichenerklaerung'
 
-/** Rückblick auf einen Zug: Einstufung, Gründe, besserer Zug und die Antwort des Gegners. */
-export function CoachZug({ zuege, urteile, index, ich, vorschau, onZeige, onZu, ki }: {
+const KEINE_FOLGE: Folgezug[] = []
+
+/** Rückblick auf einen Zug: Bewertung, Gründe, bessere Alternative, Lernhinweis und die Antwort des Gegners. */
+export function CoachZug({ zuege, urteile, index, ich, niveau, vorschau, onZeige, onZu, ki, rechnetNoch = false, nachDerPartie = false }: {
   zuege: Move[]
   urteile: (Zugurteil | null)[]
   /** Halbzug, der besprochen wird. */
   index: number
   ich: Color
+  niveau: Niveau
   vorschau: Vorschau | null
   /** Zeigt eine Fortsetzung auf dem Brett. */
   onZeige: (folge: Folgezug[], schritt: number) => void
   onZu: () => void
   /** Text von Claude. Was darin fehlt, kommt aus der eigenen Berechnung. */
   ki?: KiStand<ZugText>
+  /** Die Bewertung dieses Zugs kommt noch. */
+  rechnetNoch?: boolean
+  /** In der Analyse darf auch die Widerlegung gegnerischer Fehler zu sehen sein. */
+  nachDerPartie?: boolean
 }) {
+  const [erklaerung, setErklaerung] = useState(false)
   const kiText = ki?.text ?? null
   const zug = zuege[index]
   const urteil = urteile[index]
   const davor = zuege[index - 1]
   const eigener = zug.color === ich
-  const text = useMemo(() => (urteil && eigener ? textZumZug(zug.before, uciVon(zug), urteil, davor) : null), [zug, urteil, davor, eigener])
-  const antwort = eigener ? zuege[index + 1] : zug
-  const antwortUrteil = eigener ? urteile[index + 1] : urteil
-  const antwortText = useMemo(
-    () => (antwort ? textZumGegnerzug(antwort.before, uciVon(antwort), antwortUrteil ?? null, eigener ? zug : davor) : ''),
-    [antwort, antwortUrteil, eigener, zug, davor],
+  const bisher = urteile[index - 1]?.theorie
+  const text = useMemo(
+    () => (urteil && eigener ? textZumZug(zug.before, uciVon(zug), urteil, { vorzug: davor, niveau, bisher }) : null),
+    [zug, urteil, davor, eigener, niveau, bisher],
   )
-  const besser = text?.besser ?? null
-  const folge = useMemo(() => (besser && urteil ? folgezuege(zug.before, urteil.besteFolge) : []), [besser, urteil, zug])
-  const aktiv = vorschau?.folge === folge ? vorschau : null
+  const antwort = eigener ? zuege[index + 1] : zug
+  const antwortUrteil = (eigener ? urteile[index + 1] : urteil) ?? null
+  const antwortVorzug = eigener ? zug : davor
+  const antwortText = useMemo(
+    () => (antwort ? textZumGegnerzug(antwort.before, uciVon(antwort), antwortUrteil, { vorzug: antwortVorzug, bisher: eigener ? urteil?.theorie : bisher }) : ''),
+    [antwort, antwortUrteil, antwortVorzug, eigener, urteil, bisher],
+  )
+  const gegner = useMemo(
+    () => (nachDerPartie && antwort && antwortUrteil ? analyseGegnerzug(antwort.before, uciVon(antwort), antwortUrteil, antwortVorzug) : null),
+    [nachDerPartie, antwort, antwortUrteil, antwortVorzug],
+  )
+  // Die Texte bestehen aus dem Grund und dem, was danach kommt. Claude ersetzt beides zusammen.
+  const [grund, ...weitere] = text?.warum ?? []
+
+  return (
+    <div className="flex flex-col gap-3">
+      {eigener ? (
+        <section aria-label="Dein Zug">
+          <Kopfzeile zug={zug} urteil={urteil} rechnetNoch={rechnetNoch} onErklaerung={() => setErklaerung(true)} />
+          <div className="mt-1.5 flex flex-col gap-1 text-[15.5px] leading-[22px]">
+            {!urteil ? (
+              <p>{rechnetNoch ? faktenZumZug(zug.before, uciVon(zug), davor) : `Stockfish hat diesen Zug nicht bewertet. ${faktenZumZug(zug.before, uciVon(zug), davor)}`}</p>
+            ) : kiText?.urteil ? (
+              <p className="ki-text">{text?.einstieg} {kiText.urteil}</p>
+            ) : (
+              <>
+                <p>{text?.einstieg} {grund}</p>
+                {weitere.map((w) => <p key={w}>{w}</p>)}
+              </>
+            )}
+            {nachDerPartie && urteil && <p className="text-[14px] leading-[19px] text-leise">{zahlenText(urteil, 'Deine')}</p>}
+          </div>
+          {text?.besser && urteil && (
+            <Alternative
+              titel="Bessere Alternative"
+              fen={zug.before}
+              folge={urteil.besteFolge}
+              san={text.besser.san}
+              text={kiText?.besser ?? text.besser.text}
+              vonKi={Boolean(kiText?.besser)}
+              ich={ich}
+              davor={davor}
+              vorschau={vorschau}
+              onZeige={onZeige}
+              onZu={onZu}
+            />
+          )}
+          {(kiText?.merksatz ?? text?.lernhinweis) && (
+            <Lernhinweis vonKi={Boolean(kiText?.merksatz)}>{kiText?.merksatz ?? text?.lernhinweis}</Lernhinweis>
+          )}
+        </section>
+      ) : (
+        nachDerPartie && <Kopfzeile zug={zug} urteil={urteil} rechnetNoch={false} vonStockfish onErklaerung={() => setErklaerung(true)} />
+      )}
+      {antwort && (
+        <section aria-label="Zug von Stockfish" className={eigener ? 'border-t-[0.5px] border-linie pt-2.5' : ''}>
+          {(eigener || !nachDerPartie) && (
+            <div className="flex items-center gap-2">
+              <h3 className="text-[15px] font-semibold">{eigener ? 'Antwort von Stockfish' : 'Zug von Stockfish'}</h3>
+              <ZugBild san={antwort.san} farbe={antwort.color} className="text-[15px]" />
+              {antwortUrteil && <Zugsymbol art={antwortUrteil.bewertung} className="size-[18px]" />}
+            </div>
+          )}
+          <p key={kiText?.gegner ? 'ki' : 'app'} className={`mt-0.5 text-[15px] leading-[21px] text-[#d0d0d0] ${kiText?.gegner ? 'ki-text' : ''}`}>{kiText?.gegner ?? antwortText}</p>
+          {!eigener && nachDerPartie && urteil && <p className="mt-1 text-[14px] leading-[19px] text-leise">{zahlenText(urteil, 'Seine')}</p>}
+          {gegner?.chance && antwortUrteil && (
+            <Alternative titel={eigener ? 'Deine Chance' : 'So nutzt du das aus'} fen={antwort.after} folge={antwortUrteil.folge} san={gegner.chance.san} text={gegner.chance.text} ich={ich} davor={antwort} vorschau={vorschau} onZeige={onZeige} onZu={onZu} />
+          )}
+          {!eigener && gegner?.besser && antwortUrteil && (
+            <Alternative titel="Besser für Stockfish" fen={antwort.before} folge={antwortUrteil.besteFolge} san={gegner.besser.san} text={gegner.besser.text} ich={ich} davor={davor} vorschau={vorschau} onZeige={onZeige} onZu={onZu} />
+          )}
+          {!eigener && gegner?.lernhinweis && <Lernhinweis vonKi={false}>{gegner.lernhinweis}</Lernhinweis>}
+        </section>
+      )}
+      {ki && eigener && <div className="-mt-2"><KiFuss stand={ki} /></div>}
+      <Zeichenerklaerung offen={erklaerung} onZu={() => setErklaerung(false)} />
+    </div>
+  )
+}
+
+/** Bewertung mit Symbol und Name, daneben der gespielte Zug mit seinem Schachzeichen. */
+function Kopfzeile({ zug, urteil, rechnetNoch, vonStockfish, onErklaerung }: { zug: Move; urteil: Zugurteil | null; rechnetNoch: boolean; vonStockfish?: boolean; onErklaerung: () => void }) {
+  const kategorie = urteil && KATEGORIEN[urteil.bewertung]
+  return (
+    <div className="flex items-center gap-2.5">
+      <div role="status" className="flex min-w-0 items-center gap-2.5">
+        {urteil ? <Zugsymbol art={urteil.bewertung} stumm className="size-[29px] shrink-0" /> : rechnetNoch && <span className="flex w-[29px] shrink-0 justify-center text-leise"><Denkpunkte /></span>}
+        <h2 className="text-[18px] leading-6 font-semibold">{kategorie?.name ?? (rechnetNoch ? 'Stockfish prüft deinen Zug' : 'Ohne Bewertung')}</h2>
+      </div>
+      {kategorie && (
+        <button type="button" onClick={onErklaerung} aria-label="Was bedeuten die Zeichen?" className="-my-2.5 -ml-3 flex size-11 shrink-0 items-center justify-center rounded-full text-matt hover:text-text">
+          <CircleQuestionMark aria-hidden="true" className="size-[18px]" />
+        </button>
+      )}
+      <span className="ml-auto flex shrink-0 items-center gap-1 text-[16px] font-medium">
+        {vonStockfish && <span className="text-[14px] font-normal text-leise">Stockfish</span>}
+        <ZugBild san={zug.san} farbe={zug.color} />
+        {kategorie?.zeichen}
+      </span>
+    </div>
+  )
+}
+
+function Lernhinweis({ children, vonKi }: { children: ReactNode; vonKi: boolean }) {
+  return (
+    <p className={`mt-2.5 flex gap-2.5 text-[15px] leading-[21px] ${vonKi ? 'ki-text' : ''}`}>
+      <Lightbulb aria-hidden="true" className="mt-px size-5 shrink-0 text-orange" />
+      <span><b className="font-semibold">Lernhinweis: </b>{children}</span>
+    </p>
+  )
+}
+
+/** Ein stärkerer Zug mit Begründung. „Zeigen“ spielt die Fortsetzung auf dem Brett. */
+function Alternative({ titel, fen, folge: uci, san, text, vonKi, ich, davor, vorschau, onZeige, onZu }: {
+  titel: string
+  fen: string
+  folge: string[]
+  san: string
+  text: string
+  vonKi?: boolean
+  ich: Color
+  davor: Move | undefined
+  vorschau: Vorschau | null
+  onZeige: (folge: Folgezug[], schritt: number) => void
+  onZu: () => void
+}) {
+  const folge = useMemo(() => (uci.length > 0 ? folgezuege(fen, uci) : KEINE_FOLGE), [fen, uci])
+  const aktiv = vorschau !== null && vorschau.folge === folge ? vorschau : null
   const schritt = aktiv ? Math.max(1, aktiv.schritt) : 0
   // Auf kleinen Bildschirmen läge die aufgeklappte Tabelle sonst unter dem Rand.
   const kasten = useRef<HTMLDivElement>(null)
@@ -48,63 +183,33 @@ export function CoachZug({ zuege, urteile, index, ich, vorschau, onZeige, onZu, 
   useEffect(() => {
     if (offen) kasten.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [offen])
-
+  if (!folge[0]) return null
   return (
-    <div className="flex flex-col gap-3">
-      {eigener && (
-        <section>
-          <div className="flex items-center gap-2.5" role="status">
-            {urteil ? <Zugsymbol art={urteil.bewertung} stumm className="size-[27px] shrink-0" /> : <span className="flex size-[27px] items-center justify-center text-leise"><Denkpunkte /></span>}
-            <h2 className="flex-1 text-[17px] leading-6 font-semibold">{text ? text.titel : 'Stockfish prüft deinen Zug'}</h2>
-            <ZugBild san={zug.san} farbe={zug.color} className="text-[15px] text-leise" />
-          </div>
-          {text && text.warum.length > 0 && (
-            <div className="mt-1.5 flex flex-col gap-1 text-[15px] leading-[21px]">
-              {kiText?.urteil ? <p className="ki-text">{kiText.urteil}</p> : text.warum.map((w) => <p key={w}>{w}</p>)}
-            </div>
-          )}
-          {besser && (
-            <div ref={kasten} className={`mt-2.5 scroll-my-3 rounded-[11px] ${aktiv ? 'bg-[#212121] p-2' : ''}`}>
-              <button
-                type="button"
-                onClick={() => (aktiv ? onZu() : onZeige(folge, 1))}
-                aria-expanded={aktiv !== null}
-                className="flex w-full items-center gap-3 rounded-[11px] bg-karte px-3 py-2 text-left transition-colors hover:bg-karte-hoch"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1 text-[15px] font-semibold">Besser war <ZugBild san={besser.san} farbe={zug.color} /></span>
-                  <span key={kiText?.besser ? 'ki' : 'app'} className={`mt-px block text-[14px] leading-[19px] text-[#c4c4c4] ${kiText?.besser ? 'ki-text' : ''}`}>{kiText?.besser ?? besser.text}</span>
-                </span>
-                <span className="flex shrink-0 items-center gap-1.5 text-[14px] text-orange">
-                  {aktiv ? <EyeOff aria-hidden="true" className="size-[18px]" /> : <Eye aria-hidden="true" className="size-[18px]" />}
-                  {aktiv ? 'Schließen' : 'Zeigen'}
-                </span>
-              </button>
-              {aktiv && (
-                <div className="mt-2 flex flex-col gap-2">
-                  <LinienRaster folge={folge} ich={ich} schritt={schritt} onSchritt={(n) => onZeige(folge, n)} />
-                  <p className="text-[15px] leading-[21px] text-[#d0d0d0]" aria-live="polite">
-                    <b className="font-semibold text-text">{zugInWorten(folge[schritt - 1].zug)}. </b>
-                    {erklaereFolgezug(folge, schritt - 1, davor)}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
+    <div ref={kasten} className={`mt-2.5 scroll-my-3 rounded-[11px] ${aktiv ? 'bg-[#212121] p-2' : ''}`}>
+      <button
+        type="button"
+        onClick={() => (aktiv ? onZu() : onZeige(folge, 1))}
+        aria-expanded={offen}
+        className="flex w-full items-center gap-3 rounded-[11px] bg-karte px-3 py-2 text-left transition-colors hover:bg-karte-hoch"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-1.5 text-[15px] font-semibold">{titel} <ZugBild san={san} farbe={folge[0].farbe} /></span>
+          <span key={vonKi ? 'ki' : 'app'} className={`mt-px block text-[14.5px] leading-[20px] text-[#c4c4c4] ${vonKi ? 'ki-text' : ''}`}>{text}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5 text-[14px] text-orange">
+          {aktiv ? <EyeOff aria-hidden="true" className="size-[18px]" /> : <Eye aria-hidden="true" className="size-[18px]" />}
+          {aktiv ? 'Schließen' : 'Zeigen'}
+        </span>
+      </button>
+      {aktiv && (
+        <div className="mt-2 flex flex-col gap-2">
+          <LinienRaster folge={folge} ich={ich} schritt={schritt} onSchritt={(n) => onZeige(folge, n)} />
+          <p className="text-[15px] leading-[21px] text-[#d0d0d0]" aria-live="polite">
+            <b className="font-semibold text-text">{zugInWorten(folge[schritt - 1].zug)}. </b>
+            {erklaereFolgezug(folge, schritt - 1, davor, ich)}
+          </p>
+        </div>
       )}
-      {antwort && (
-        <section className={eigener ? 'border-t-[0.5px] border-linie pt-2.5' : ''}>
-          <div className="flex items-center gap-2">
-            <h3 className="text-[15px] font-semibold">{eigener ? 'Antwort von Stockfish' : 'Zug von Stockfish'}</h3>
-            <ZugBild san={antwort.san} farbe={antwort.color} className="text-[15px]" />
-            {antwortUrteil && <Zugsymbol art={antwortUrteil.bewertung} className="size-[18px]" />}
-          </div>
-          <p key={kiText?.gegner ? 'ki' : 'app'} className={`mt-0.5 text-[15px] leading-[21px] text-[#d0d0d0] ${kiText?.gegner ? 'ki-text' : ''}`}>{kiText?.gegner ?? antwortText}</p>
-        </section>
-      )}
-      {kiText?.merksatz && <p className="ki-text border-t-[0.5px] border-linie pt-2.5 text-[15px] leading-[21px]"><b className="font-semibold text-orange">Merke dir: </b>{kiText.merksatz}</p>}
-      {ki && eigener && <div className="-mt-2"><KiFuss stand={ki} /></div>}
     </div>
   )
 }

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import { findeUci, uciVon } from '../game/notation'
-import { beurteile, istOpfer, stufeNachVerlust } from './einstufung'
+import { beurteile as beurteileRoh, istOpfer, stufeNachVerlust, type Eingabe, type Zugurteil } from './einstufung'
 import { analyse } from './testhilfe'
+
+function beurteile(e: Eingabe): Zugurteil {
+  const u = beurteileRoh(e)
+  if (!u) throw new Error('Kein Urteil')
+  return u
+}
 
 function stellung(...zuege: string[]) {
   const s = new Chess()
@@ -75,5 +81,53 @@ describe('Einstufung nach Gewinnchance', () => {
     if (einziger.length === 1) {
       expect(beurteile({ fenVorher: eng.fen(), uci: uciVon(einziger[0]), vorher: analyse([-900, uciVon(einziger[0])]), nachher: null }).bewertung).toBe('erzwungen')
     }
+  })
+
+  it('eine größere Figur zurückzudrohen ist kein Opfer', () => {
+    // Der Turm auf b1 hängt, Weiß droht aber mit e5 die Dame: Das gleicht den Verlust sofort aus.
+    const fen = '4k3/8/5q2/8/4P3/8/6n1/1R4K1 w - - 0 1'
+    const s = new Chess(fen)
+    expect(istOpfer(s, findeUci(s, 'e4e5')!)).toBe(false)
+  })
+})
+
+describe('Besondere Bewertungen', () => {
+  const s = stellung('e4', 'e5')
+  const nachSf3 = { fenVorher: s.fen(), uci: 'g1f3', vorher: analyse([30, 'g1f3', 'b8c6'], [25, 'f1c4']), nachher: analyse([-30, 'b8c6']) }
+
+  it('Theorie steht vor „bester Zug“, aber nicht vor einem Fehler', () => {
+    expect(beurteile({ ...nachSf3, theorie: 'Königsspringer-Eröffnung' })).toMatchObject({ bewertung: 'theorie', theorie: 'Königsspringer-Eröffnung' })
+    const schwach = beurteile({ fenVorher: s.fen(), uci: 'e1e2', vorher: analyse([30, 'g1f3']), nachher: analyse([170, 'g8f6']), theorie: 'Bongcloud' })
+    expect(schwach.bewertung).toBe('fehler')
+    expect(schwach.theorie).toBeUndefined()
+    // Das Königsgambit kostet ein paar Punkte und bleibt trotzdem Theorie.
+    expect(beurteile({ fenVorher: s.fen(), uci: 'f2f4', vorher: analyse([30, 'g1f3']), nachher: analyse([42, 'e5f4']), theorie: 'Königsgambit' }).bewertung).toBe('theorie')
+  })
+
+  it('verpasst: Der Gegner macht einen Fehler, und die Antwort nutzt ihn nicht', () => {
+    // Vorher ausgeglichen, der Gegner stellt eine Figur ein, danach ist wieder alles ausgeglichen.
+    const eingabe = { fenVorher: s.fen(), uci: 'a2a3', vorher: analyse([420, 'g1f3']), nachher: analyse([0, 'b8c6']) }
+    expect(beurteile({ ...eingabe, gewinnDavor: 50 }).bewertung).toBe('verpasst')
+    // Stand man schon vorher auf Gewinn, ist derselbe Zug ein Patzer.
+    expect(beurteile({ ...eingabe, gewinnDavor: 82 }).bewertung).toBe('patzer')
+  })
+
+  it('verpasst: ein kurzes Matt übersehen, ohne danach schlechter zu stehen', () => {
+    const m = stellung('e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6')
+    const u = beurteile({ fenVorher: m.fen(), uci: 'd2d3', vorher: analyse(['#1', 'h5f7']), nachher: analyse([-120, 'f6h5']) })
+    expect(u.bewertung).toBe('verpasst')
+  })
+
+  it('erzwungen: im Schach hält nur ein Zug die Stellung', () => {
+    const fen = '3r2k1/8/8/8/8/8/4BPPP/3r2K1 w - - 0 1'
+    expect(new Chess(fen).moves()).toEqual(['Bf1', 'Bxd1'])
+    const u = beurteile({ fenVorher: fen, uci: 'e2f1', vorher: analyse([-40, 'e2f1'], ['#-1', 'e2d1']), nachher: analyse([40, 'd1e1']) })
+    expect(u.bewertung).toBe('erzwungen')
+  })
+
+  it('ohne verlässliche Zahlen gibt es keine Bewertung', () => {
+    const leer = { bestzug: '', tiefe: 0, varianten: [] }
+    expect(beurteileRoh({ fenVorher: s.fen(), uci: 'g1f3', vorher: leer, nachher: analyse([-30, 'b8c6']) })).toBeNull()
+    expect(beurteileRoh({ fenVorher: s.fen(), uci: 'g1f3', vorher: analyse([30, 'e2e4']), nachher: leer })).toBeNull()
   })
 })

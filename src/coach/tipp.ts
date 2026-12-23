@@ -1,9 +1,10 @@
 // Tipps in drei Stufen: erst die Idee, dann die Figur, zuletzt der Zug.
 // Alles stammt aus dem besten Zug von Stockfish und den Fakten zu diesem Zug.
-import { Chess, type Move, type PieceSymbol } from 'chess.js'
+import { Chess, type Move } from 'chess.js'
 import type { Ergebnis } from '../engine/EngineClient'
 import { findeUci, sanDeutsch } from '../game/notation'
 import { alsSatz, zugFakten, type FaktArt } from './fakten'
+import { DEINEN } from './sprache'
 
 export interface Tipp {
   text: string
@@ -42,11 +43,20 @@ const IDEE: Record<FaktArt, string> = {
   luftloch: 'Dein König braucht ein Fluchtfeld.',
   koenig: 'Im Endspiel ist auch der König eine starke Figur.',
   entfesselt: 'Eine deiner Figuren ist gefesselt. Befrei sie.',
+  struktur: 'Mit dem richtigen Tausch schwächst du die Bauern des Gegners.',
+  druck: 'Eine gegnerische Figur ist gefesselt. Greif sie noch einmal an.',
+  koenigsangriff: 'Richte eine Figur auf den gegnerischen König.',
+  raum: 'Ein Bauer kann dir mehr Platz verschaffen.',
+  stuetzt: 'Der Gegner drückt auf eine deiner Figuren. Gib ihr mehr Halt.',
+  rochadeweg: 'Mach den Weg für die Rochade frei.',
+  sturm: 'Schieb einen Bauern gegen den gegnerischen König vor.',
+  schusslinie: 'Eine gegnerische Figur zielt über eine andere hinweg auf deinen König oder deine Dame.',
+  schachschutz: 'Dein König steht auf einem Feld, auf dem ihm bald Schach droht.',
+  vorbereitet: 'Bereite deinen nächsten Vorstoß erst mit einem ruhigen Zug vor.',
+  unterwegs: 'Eine deiner Figuren braucht zwei Züge bis zu ihrem besten Feld. Mach den ersten.',
   mobilitaet: 'Eine deiner Figuren hat zu wenig Platz. Gib ihr ein besseres Feld.',
   ruhig: 'Hier gibt es nichts zu erobern. Verbessere die Figur, die am schlechtesten steht.',
 }
-
-const DEIN: Record<PieceSymbol, string> = { p: 'deinen Bauern', n: 'deinen Springer', b: 'deinen Läufer', r: 'deinen Turm', q: 'deine Dame', k: 'deinen König' }
 
 export function tipps(fen: string, analyse: Ergebnis, vorzug?: Move | null): Tipp[] {
   const spiel = new Chess(fen)
@@ -60,7 +70,7 @@ export function tipps(fen: string, analyse: Ergebnis, vorzug?: Move | null): Tip
   const idee = matt && !zug.san.includes('+') ? matt.replace(' Such zuerst nach einem Schach.', '') : matt
   return [
     { text: idee ?? IDEE[fakten[0]?.art ?? 'ruhig'] },
-    { text: `Schau auf ${DEIN[zug.piece]} auf ${zug.from}. Wo stünde ${zug.piece === 'q' ? 'sie' : 'er'} besser?`, feld: zug.from },
+    { text: `Schau auf ${DEINEN[zug.piece]} auf ${zug.from}. Wo stünde ${zug.piece === 'q' ? 'sie' : 'er'} besser?`, feld: zug.from },
     { text: `Spiel ${sanDeutsch(zug.san)}: ${alsSatz(fakten)}`, feld: zug.from, pfeil: { von: zug.from, nach: zug.to } },
   ]
 }

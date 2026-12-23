@@ -2,6 +2,7 @@
 // daraus entsteht derselbe Coach-Text wie in der Partie – ohne die Lösung zu verraten.
 import type { Move } from 'chess.js'
 import { SCHLECHT, beurteile, type Zugurteil } from '../coach/einstufung'
+import type { Niveau } from '../coach/niveau'
 import { textZumZug } from '../coach/texte'
 import { analyseEngine } from '../engine/engines'
 import type { Ergebnis } from '../engine/EngineClient'
@@ -35,9 +36,9 @@ export async function beurteileVersuch(fen: string, zug: Move): Promise<Zugurtei
 }
 
 /** Gründe in kurzen Sätzen. Leer, wenn Stockfish nicht verfügbar ist. */
-export async function erklaereFehler(fen: string, zug: Move): Promise<string[]> {
+export async function erklaereFehler(fen: string, zug: Move, niveau: Niveau): Promise<string[]> {
   const urteil = await beurteileVersuch(fen, zug)
   if (!urteil) return []
   if (!SCHLECHT.includes(urteil.bewertung)) return [`${sanDeutsch(zug.san)} ist spielbar, aber es gibt einen deutlich stärkeren Zug.`]
-  return textZumZug(fen, uciVon(zug), urteil).warum
+  return textZumZug(fen, uciVon(zug), urteil, { niveau }).warum
 }

@@ -5,6 +5,7 @@ import { Chess, type Move, type Square } from 'chess.js'
 import type { Ergebnis, SuchAuftrag, Suche } from '../engine/EngineClient'
 import { stufeZu, type Spielstaerke } from '../engine/stufen'
 import { beurteile, type Zugurteil } from '../coach/einstufung'
+import { gewinnVon } from '../engine/gewinn'
 import { spieleUci, uciVon } from '../game/notation'
 import { spielende, zugAusfuehren, type Umwandlung } from '../game/rules'
 
@@ -52,6 +53,8 @@ export interface Dienste {
   /** Wie lange und wie tief Stockfish für Vorschläge rechnen darf. */
   grenzen: () => { ms: number; tiefe: number }
   warte: (ms: number) => Promise<void>
+  /** Name der Eröffnung, wenn beide Stellungen im Eröffnungsbuch stehen. */
+  theorie: (fenVorher: string, fenNachher: string) => string | null
   sichere: (p: PartieSicherung | null) => void
   beendet: (p: PartieZustand) => void
 }
@@ -62,9 +65,10 @@ interface OffeneSuche {
 }
 
 const VARIANTEN = 3
-/** Mindestsuche vor dem Zug, falls der Spieler sofort zieht. */
+/** Mindestsuche vor dem Zug, falls der Spieler sofort zieht. Langsame Handys brauchen dafür länger. */
 const MINDEST_TIEFE = 12
-const MINDEST_MS = 700
+const MINDEST_MS = 2400
+const PRUEF_MS = 60
 const URTEIL_TIEFE = 15
 const MELDE_ABSTAND_MS = 900
 /** Suche nach dem eigenen Zug, während der Gegner überlegt. */
@@ -135,6 +139,11 @@ export class PartieSteuerung {
     this.sichere()
   }
 
+  /** Läuft noch eine Suche, aus der eine Bewertung entstehen kann? */
+  get bewertetNoch(): boolean {
+    return this.offen.length > 0
+  }
+
   get spielerAmZug(): boolean {
     return Boolean(this.z && !this.z.ende && this.farbeAmZug === this.z.farbe)
   }
@@ -197,13 +206,40 @@ export class PartieSteuerung {
 
   /** Rechnet weiter, sobald die Partie wieder zu sehen ist. */
   setzeFort(): void {
-    if (this.z && !this.z.ende) this.nachAenderung()
+    if (!this.z || this.z.ende) return
+    this.holeNach()
+    this.nachAenderung()
   }
 
   /** Startet nach einer Störung alles neu, was gerade fehlt. */
   erneut(): void {
     this.setze({ stoerung: false })
+    this.holeNach()
     this.nachAenderung()
+  }
+
+  /**
+   * Wer die App gleich nach dem Zug schließt, hat für die letzten Züge noch keine Bewertung.
+   * Kurze Suchen holen sie nach, damit wirklich jeder Zug ein Zeichen bekommt.
+   */
+  private holeNach(): void {
+    if (!this.z) return
+    const uci = this.uci
+    const n = uci.length
+    const fehlt = [n - 1, n - 2, n - 3].filter((i) => i >= 0 && !this.z!.urteile[i])
+    const stellungen = [...new Set(fehlt.flatMap((i) => [i, i + 1]))].filter((i) => i < n && !this.analysen.has(uci.slice(0, i).join(' ')))
+    for (const i of stellungen.sort((a, b) => a - b)) {
+      const zuege = uci.slice(0, i)
+      const eintrag: OffeneSuche = { suche: this.d.analyse({ zuege, optionen: { MultiPV: VARIANTEN }, tiefe: URTEIL_TIEFE, bedenkzeitMs: NACHHER_MS }), tiefe: MINDEST_TIEFE }
+      this.offen.push(eintrag)
+      void eintrag.suche.ergebnis.then((e) => {
+        this.offen = this.offen.filter((o) => o !== eintrag)
+        if (!e || e.varianten.length === 0) return this.setze({})
+        this.analysen.set(zuege.join(' '), e)
+        this.urteileNach(i)
+        this.urteileNach(i + 1)
+      })
+    }
   }
 
   private schliesse(ende: PartieEnde): void {
@@ -256,8 +292,7 @@ export class PartieSteuerung {
   private async beendeVorherSuche(): Promise<void> {
     const s = this.offen.at(-1)
     if (!s) return
-    const bis = Date.now() + MINDEST_MS
-    while (s.tiefe < MINDEST_TIEFE && Date.now() < bis && this.offen.includes(s)) await this.d.warte(60)
+    for (let t = 0; t < MINDEST_MS && s.tiefe < MINDEST_TIEFE && this.offen.includes(s); t += PRUEF_MS) await this.d.warte(PRUEF_MS)
     s.suche.stoppen()
   }
 
@@ -315,7 +350,13 @@ export class PartieSteuerung {
     const nachher = this.analysen.get(uci.slice(0, n).join(' ')) ?? zwischenstand ?? null
     const zug = this.z.zuege[n - 1]
     if (!vorher || (!nachher && !new Chess(zug.after).isGameOver() && !this.istRemis(n))) return
-    const urteil = beurteile({ fenVorher: zug.before, uci: uci[n - 1], vorher, nachher, vorzug: this.z.zuege[n - 2] })
+    const davor = n >= 2 ? this.analysen.get(uci.slice(0, n - 2).join(' ')) : undefined
+    const urteil = beurteile({
+      fenVorher: zug.before, uci: uci[n - 1], vorher, nachher, vorzug: this.z.zuege[n - 2],
+      theorie: this.d.theorie(zug.before, zug.after),
+      gewinnDavor: davor ? 100 - gewinnVon(davor.varianten[0]) : undefined,
+    })
+    if (!urteil) return
     this.setze({ urteile: this.z.urteile.map((u, i) => (i === n - 1 ? urteil : u)) })
     this.sichere()
   }

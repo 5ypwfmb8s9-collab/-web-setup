@@ -1,6 +1,6 @@
 // Vorschau auf dem Brett: eine Zugfolge Schritt für Schritt zeigen, ohne die Partie zu verändern.
 import { useCallback, useEffect, useState } from 'react'
-import type { Folgezug } from '../coach/texte'
+import type { Folgezug } from '../coach/folge'
 import { spiele, spieleZug } from '../ton/ton'
 
 export interface Vorschau {

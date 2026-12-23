@@ -1,6 +1,6 @@
 import type { Color } from 'chess.js'
 import { figurBild } from '../brett/figuren'
-import type { Folgezug } from '../coach/texte'
+import type { Folgezug } from '../coach/folge'
 import { sanTeile, zugInWorten } from '../game/notation'
 
 /** Ein Zug als Figurenbild und Feld, z. B. ♘ f3. Für Anfänger leichter zu lesen als „Sf3“. */

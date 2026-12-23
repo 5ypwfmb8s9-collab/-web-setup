@@ -12,8 +12,9 @@ import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett } from '../brett/Brett'
 import { MiniBrett } from '../brett/MiniBrett'
 import { Zugsymbol } from '../brett/Zugsymbol'
-import { SCHLECHT, type Bewertung } from '../coach/einstufung'
-import { ZUG_SYMBOLE } from '../coach/symbole'
+import { BEWERTUNGEN, SCHLECHT, type Bewertung } from '../coach/einstufung'
+import { KATEGORIEN } from '../coach/kategorien'
+import { niveauAusStufenname, type Niveau } from '../coach/niveau'
 import { textZumZug } from '../coach/texte'
 import { tipps, type Tipp } from '../coach/tipp'
 import { sanDeutsch, spieleUci, uciVon, zugInWorten } from '../game/notation'
@@ -26,6 +27,7 @@ import { warumUnerlaubt } from '../partie/regeln'
 import { kopiere, teileDatei } from '../partie/teilen'
 import { useVorschau } from '../partie/vorschau'
 import { Zugleiste } from '../partie/Zugleiste'
+import { useNiveau } from '../speicher/niveau'
 import { partieLesen, type GespeichertePartie } from '../speicher/partien'
 import { bereiteVor, beurteileVersuch, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
@@ -63,6 +65,7 @@ function Rahmen({ children }: { children: ReactNode }) {
 
 function Analyse({ p }: { p: GespeichertePartie }) {
   const ich: Color = p.farbe ?? 'w'
+  const niveau = useNiveau(niveauAusStufenname(p.stufe))
   const zuege = useMemo(() => {
     const spiel = new Chess()
     return p.uci.map((u) => spieleUci(spiel, u)).filter((z): z is Move => z !== null)
@@ -130,6 +133,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
         a={a}
         h={uebung}
         zuege={zuege}
+        niveau={niveau}
         nummer={`Fehler ${i + 1} von ${a.fehler.length}`}
         onZurueck={() => { setUebung(null); setReiter('fehler') }}
         onWeiter={naechster === undefined ? null : () => setUebung(naechster)}
@@ -188,7 +192,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
             ) : reiter === 'zug' ? (
               gezeigt === 0
                 ? <p className="text-[15px] leading-[21px]">Das ist die Ausgangsstellung. Tippe unter dem Brett auf den Pfeil nach rechts, um die Partie Zug für Zug durchzugehen.</p>
-                : <CoachZug zuege={zuege.slice(0, gezeigt + 1)} urteile={a.zuege} index={gezeigt - 1} ich={ich} vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
+                : <CoachZug zuege={zuege.slice(0, gezeigt + 1)} urteile={a.zuege} index={gezeigt - 1} ich={ich} niveau={niveau} nachDerPartie vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
             ) : (
               <Fehlerliste a={a} ich={ich} zuege={zuege} onUeben={setUebung} />
             )}
@@ -219,8 +223,6 @@ function Warten({ anteil, fehlschlag, onErneut }: { anteil: number; fehlschlag: 
   )
 }
 
-const ARTEN: Bewertung[] = ['brillant', 'stark', 'bester', 'ausgezeichnet', 'gut', 'ungenau', 'fehler', 'patzer']
-
 function Ueberblick({ a, ich, gezeigt, onZeige, zuege, children }: { a: PartieAnalyse; ich: Color; gezeigt: number; onZeige: (n: number) => void; zuege: Move[]; children: ReactNode }) {
   const gegner = ich === 'w' ? 'b' : 'w'
   const zahl = (art: Bewertung, farbe: Color) => a.zuege.filter((z) => z.bewertung === art && z.farbe === farbe).length
@@ -247,9 +249,9 @@ function Ueberblick({ a, ich, gezeigt, onZeige, zuege, children }: { a: PartieAn
             <th scope="row" className="py-1.5 text-left text-[16px] font-semibold">Genauigkeit</th>
             {[ich, gegner].map((f) => <td key={f} className="py-1.5 text-right text-[19px] font-semibold tabular-nums">{a.genauigkeit[f as 'w' | 'b'].toLocaleString('de-DE', { maximumFractionDigits: 0 })} %</td>)}
           </tr>
-          {ARTEN.filter((art) => zahl(art, ich) + zahl(art, gegner) > 0).map((art) => (
+          {BEWERTUNGEN.filter((art) => zahl(art, ich) + zahl(art, gegner) > 0).map((art) => (
             <tr key={art} className="border-t-[0.5px] border-linie">
-              <th scope="row" className="py-[7px] text-left font-normal"><span className="flex items-center gap-2.5"><Zugsymbol art={art} stumm className="size-[21px]" />{ZUG_SYMBOLE[art].titel}</span></th>
+              <th scope="row" className="py-[7px] text-left font-normal"><span className="flex items-center gap-2.5"><Zugsymbol art={art} stumm className="size-[21px]" />{KATEGORIEN[art].name}</span></th>
               <td className="text-right tabular-nums">{zahl(art, ich)}</td>
               <td className="text-right text-leise tabular-nums">{zahl(art, gegner)}</td>
             </tr>
@@ -287,7 +289,7 @@ function Fehlerliste({ a, ich, zuege, onUeben }: { a: PartieAnalyse; ich: Color;
 }
 
 /** Stellung vor dem eigenen Fehler: Es zählt jeder Zug, der laut Stockfish gut genug ist. */
-function FehlerUebung({ a, h, zuege, nummer, onZurueck, onWeiter }: { a: PartieAnalyse; h: number; zuege: Move[]; nummer: string; onZurueck: () => void; onWeiter: (() => void) | null }) {
+function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a: PartieAnalyse; h: number; zuege: Move[]; niveau: Niveau; nummer: string; onZurueck: () => void; onWeiter: (() => void) | null }) {
   const z = a.zuege[h]
   const davor = zuege[h - 1]
   const [versuch, setVersuch] = useState<{ zug: Move; ausgang: 'prueft' | 'gut' | 'schlecht' } | null>(null)
@@ -308,7 +310,7 @@ function FehlerUebung({ a, h, zuege, nummer, onZurueck, onWeiter }: { a: PartieA
   const liste: Tipp[] = useMemo(() => (z.bestzug ? tipps(z.fen, { bestzug: z.bestzug, tiefe: 0, varianten: [{ tiefe: 0, pv: z.besteFolge, ...(z.mattVorher && z.mattVorher > 0 ? { matt: z.mattVorher } : { cp: 0 }) }] }, davor) : []), [z, davor])
   const aktiv = tipp > 0 ? liste[tipp - 1] : undefined
   const gut = versuch?.ausgang === 'gut'
-  const eigenerText = useMemo(() => textZumZug(z.fen, z.uci, z, davor), [z, davor])
+  const eigenerText = useMemo(() => textZumZug(z.fen, z.uci, z, { vorzug: davor, niveau }), [z, davor, niveau])
   // Erst nach der Lösung, sonst verrät der Text den Zug.
   const ki = useKiText(useMemo(() => (gut ? zugAuftrag({ zuege, urteile: a.zuege, index: h, ich: z.farbe }) : null), [gut, zuege, a, h, z.farbe]), true)
 
@@ -333,7 +335,7 @@ function FehlerUebung({ a, h, zuege, nummer, onZurueck, onWeiter }: { a: PartieA
     const u = await beurteileVersuch(z.fen, zug)
     const taugt = u !== null && !SCHLECHT.includes(u.bewertung)
     setVersuch({ zug, ausgang: taugt ? 'gut' : 'schlecht' })
-    setGruende(taugt ? [`Auch gut. Stockfish hätte ${z.bestzug ? sanDeutsch(spieleUci(new Chess(z.fen), z.bestzug)?.san ?? '') : 'anders'} gespielt.`] : u ? textZumZug(z.fen, uci, u, davor).warum : ['Stockfish konnte den Zug gerade nicht prüfen. Versuch es noch einmal.'])
+    setGruende(taugt ? [`Auch gut. Stockfish hätte ${z.bestzug ? sanDeutsch(spieleUci(new Chess(z.fen), z.bestzug)?.san ?? '') : 'anders'} gespielt.`] : u ? textZumZug(z.fen, uci, u, { vorzug: davor, niveau }).warum : ['Stockfish konnte den Zug gerade nicht prüfen. Versuch es noch einmal.'])
     spiele(taugt ? 'geschafft' : 'falsch')
   }
 
@@ -361,7 +363,7 @@ function FehlerUebung({ a, h, zuege, nummer, onZurueck, onWeiter }: { a: PartieA
       )}
       seite={(
         <section aria-label="Übung" key={gut ? 'gut' : 'offen'} className="rollen min-h-0 flex-1 px-4 pt-4 pb-4 text-[15.5px] leading-[22px]">
-          <p>In der Partie kam hier <b className="font-semibold">{sanDeutsch(z.san)}</b>. Das war {{ patzer: 'ein Patzer', fehler: 'ein Fehler', ungenau: 'ungenau' }[z.bewertung as 'patzer' | 'fehler' | 'ungenau']}. Was ist besser?</p>
+          <p>In der Partie kam hier <b className="font-semibold">{sanDeutsch(z.san)}</b>. Das war {{ patzer: 'ein Patzer', fehler: 'ein Fehler', verpasst: 'eine verpasste Chance', ungenau: 'ungenau' }[z.bewertung as 'patzer' | 'fehler' | 'verpasst' | 'ungenau']}. Was ist besser?</p>
           {versuch && (
             <div role="status" className="mt-3 flex gap-3">
               {versuch.ausgang === 'prueft' ? <span className="flex size-8 shrink-0 items-center justify-center"><Denkpunkte /></span> : gut ? <CircleCheck aria-hidden="true" className="size-8 shrink-0 text-gut" strokeWidth={1.8} /> : <CircleX aria-hidden="true" className="size-8 shrink-0 text-schlecht" strokeWidth={1.8} />}

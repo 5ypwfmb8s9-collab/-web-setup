@@ -11,3 +11,12 @@ export function analyse(...varianten: [number | `#${number}`, ...string[]][]): E
   }))
   return { bestzug: v[0].pv[0], varianten: v, tiefe: 16 }
 }
+
+/** Liest eine Stockfish-Analyse aus testpartien.json: Varianten getrennt durch „|“, vorn die Bewertung. */
+export function leseAnalyse(text: string | undefined): Ergebnis | null {
+  if (!text) return null
+  return analyse(...text.split('|').map((v) => {
+    const [wert, ...pv] = v.split(' ')
+    return [wert.startsWith('#') ? (wert as `#${number}`) : Number(wert), ...pv] as [number | `#${number}`, ...string[]]
+  }))
+}

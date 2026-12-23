@@ -24,6 +24,7 @@ function aufbau(antworten: string[] = []) {
     },
     grenzen: () => ({ ms: 1000, tiefe: 16 }),
     warte: () => Promise.resolve(),
+    theorie: () => null,
     sichere: (p) => gesichert.push(p),
     beendet: (p) => beendet.push(p),
   }

@@ -13,6 +13,22 @@ export const DER: Record<PieceSymbol, string> = {
 export const DEM: Record<PieceSymbol, string> = {
   p: 'dem Bauern', n: 'dem Springer', b: 'dem Läufer', r: 'dem Turm', q: 'der Dame', k: 'dem König',
 }
+/** „des Springers“ */
+export const DES: Record<PieceSymbol, string> = {
+  p: 'des Bauern', n: 'des Springers', b: 'des Läufers', r: 'des Turms', q: 'der Dame', k: 'des Königs',
+}
+/** „zum Springer“ */
+export const ZUM: Record<PieceSymbol, string> = {
+  p: 'zum Bauern', n: 'zum Springer', b: 'zum Läufer', r: 'zum Turm', q: 'zur Dame', k: 'zum König',
+}
+/** „deinen Springer“ */
+export const DEINEN: Record<PieceSymbol, string> = {
+  p: 'deinen Bauern', n: 'deinen Springer', b: 'deinen Läufer', r: 'deinen Turm', q: 'deine Dame', k: 'deinen König',
+}
+/** „deinem Springer“ */
+export const DEINEM: Record<PieceSymbol, string> = {
+  p: 'deinem Bauern', n: 'deinem Springer', b: 'deinem Läufer', r: 'deinem Turm', q: 'deiner Dame', k: 'deinem König',
+}
 /** „einen Springer“ */
 export const EINEN: Record<PieceSymbol, string> = {
   p: 'einen Bauern', n: 'einen Springer', b: 'einen Läufer', r: 'einen Turm', q: 'die Dame', k: 'den König',

@@ -40,9 +40,34 @@ test('Zug, Antwort von Stockfish, Zugsymbole und Coach-Text', async ({ page }) =
   await expect(page.locator('[data-letzter]')).toHaveCount(2)
   await expect(page.locator('.brett [data-symbol-feld="e4"]')).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('.brett [data-symbol-feld]')).toHaveCount(2, { timeout: 20_000 })
-  await expect(coach(page).getByRole('heading', { level: 2 })).toHaveText(/^(Bester Zug|Ausgezeichnet|Gut|Guter Zug|Starker Zug)/)
-  await expect(coach(page)).toContainText('besetzt das Zentrum')
+  // Bewertung mit Namen und Symbol, Begründung aus der Stellung und ein Lernhinweis.
+  const deinZug = coach(page).getByRole('region', { name: 'Dein Zug' })
+  await expect(deinZug.getByRole('heading', { level: 2 })).toHaveText('Theorie')
+  await expect(deinZug).toContainText('Die Eröffnung heißt Königsbauernspiel.')
+  await expect(deinZug).toContainText('besetzt das Zentrum')
+  await expect(deinZug).toContainText('Lernhinweis:')
   await expect(coach(page).getByRole('heading', { name: 'Antwort von Stockfish' })).toBeVisible()
+})
+
+test('Schwacher Zug: Bewertung, bessere Alternative zum Nachspielen und Erklärung der Zeichen', async ({ page }) => {
+  await setzeFort(page, 'e2e4 e7e5 f1c4 b8c6')
+  await tippe(page, 'c4', 'a6')
+  await anDerReihe(page)
+  const deinZug = coach(page).getByRole('region', { name: 'Dein Zug' })
+  await expect(deinZug.getByRole('heading', { level: 2 })).toHaveText(/^(Ungenauigkeit|Fehler|Patzer|Chance verpasst)$/, { timeout: 20_000 })
+  await expect(deinZug).toContainText('Lernhinweis:')
+  const vorher = await fen(page)
+  await deinZug.getByRole('button', { name: /^Bessere Alternative/ }).click()
+  await expect(page.getByText(/^Vorschau, Zug 1 von/)).toBeVisible()
+  expect(await fen(page)).not.toBe(vorher)
+  await knopf(page, 'Zur Partie').click()
+  await expect(brett(page)).toHaveAttribute('data-fen', vorher)
+
+  await knopf(page, 'Was bedeuten die Zeichen?').click()
+  const erklaerung = page.getByRole('dialog', { name: 'Was bedeuten die Zeichen?' })
+  for (const name of ['Brillant', 'Großartig', 'Bester Zug', 'Ausgezeichnet', 'Gut', 'Theorie', 'Ungenauigkeit', 'Fehler', 'Chance verpasst', 'Patzer', 'Erzwungen']) {
+    await expect(erklaerung.getByRole('term').filter({ hasText: new RegExp(`^${name}`) }).first()).toBeAttached()
+  }
 })
 
 test('Figuren gleiten zum Ziel, statt zu springen', async ({ page }) => {

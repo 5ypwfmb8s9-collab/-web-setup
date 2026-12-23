@@ -11,7 +11,7 @@ export interface LeistenZug {
 }
 
 /** Diese Einstufungen sind der Normalfall und bekommen in der Leiste keinen Punkt. */
-const UNAUFFAELLIG: Bewertung[] = ['gut', 'ausgezeichnet', 'erzwungen']
+const UNAUFFAELLIG: Bewertung[] = ['gut', 'ausgezeichnet', 'theorie', 'erzwungen']
 
 function Blaettern({ richtung, onClick, disabled }: { richtung: 'vor' | 'zurueck'; onClick: () => void; disabled: boolean }) {
   const Icon = richtung === 'vor' ? ChevronRight : ChevronLeft

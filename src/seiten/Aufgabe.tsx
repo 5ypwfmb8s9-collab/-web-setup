@@ -7,7 +7,8 @@ import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
 import { figurBild } from '../brett/figuren'
-import { erklaereFolgezug, folgezuege } from '../coach/texte'
+import { erklaereFolgezug, folgezuege } from '../coach/folge'
+import { niveauAusWertung } from '../coach/niveau'
 import { tipps } from '../coach/tipp'
 import { offeneFehler } from '../fortschritt/statistik'
 import { uciVon, zugInWorten } from '../game/notation'
@@ -19,6 +20,7 @@ import { useVorschau } from '../partie/vorschau'
 import { warumUnerlaubt } from '../partie/regeln'
 import { geseheneAufgaben, merkeAktivitaet, useAktivitaeten } from '../speicher/aktivitaeten'
 import { einstellung, setzeEinstellung, useEinstellung } from '../speicher/einstellungen'
+import { useNiveau } from '../speicher/niveau'
 import { aufgabeDesTages, loeserFarbe, naechsteAufgabe, neueWertung, type Raetsel } from '../taktik/aufgaben'
 import { ANFANG, neuesErgebnis, restZuege, stellung, weiter, werIstDran, type Ereignis, type Ergebnis, type Phase } from '../taktik/loesen'
 import { useAufgaben } from '../taktik/nutzung'
@@ -86,6 +88,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   const farbe = loeserFarbe(r)
   const aktivitaeten = useAktivitaeten()
   const eigene = useEinstellung('taktikWertung')
+  const niveau = useNiveau(niveauAusWertung(eigene.wertung))
   const [stand, setStand] = useState(ANFANG)
   const [wiederholt] = useState(() => geseheneAufgaben().has(r.id))
   const [gewertet, setGewertet] = useState<{ ergebnis: Ergebnis; aenderung: number | null } | null>(null)
@@ -121,7 +124,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
       spieleZug(neu.falsch)
       spiele('falsch', 130)
       const nach = neu.falsch.after
-      void erklaereFehler(stellung(r, stand), neu.falsch).then((texte) => setGruende({ nach, texte }))
+      void erklaereFehler(stellung(r, stand), neu.falsch, niveau).then((texte) => setGruende({ nach, texte }))
     } else if (neu.zuege.length > stand.zuege.length) {
       spieleZug(neu.zuege[neu.zuege.length - 1])
       if (neu.phase === 'fertig' && !neu.aufgedeckt) spiele('geschafft', 170)

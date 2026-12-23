@@ -6,13 +6,17 @@ import { aussenposten } from '../lernen/felder'
 import { sanDeutsch } from '../game/notation'
 import { WERT, beute, beuteTrotzSchach, mitZugrecht, tauschgewinn } from './material'
 import { angriffAuf } from './nachteile'
-import { DEM, DEN, liste, mehrzahl } from './sprache'
+import { andere, feldAus, linieVon as linie, reiheVon as reihe } from './profil'
+import { DEINEM, DEINEN, DEM, DEN, DES, ZUM, liste, mehrzahl } from './sprache'
+import { stilleFakten } from './stilleFakten'
 
 export type FaktArt =
   | 'matt' | 'mattdrohung' | 'schach' | 'umwandlung' | 'gewinnt' | 'tausch' | 'zurueck' | 'opfer'
   | 'gabel' | 'fesselung' | 'abzug' | 'angriff' | 'rettet' | 'deckt' | 'abwehr' | 'rochade'
   | 'entwicklung' | 'zentrum' | 'oeffnet' | 'linie' | 'freibauer' | 'aussenposten' | 'verhindert'
   | 'luftloch' | 'koenig' | 'mobilitaet' | 'ruhig' | 'entfesselt' | 'fianchetto' | 'weicht'
+  | 'struktur' | 'druck' | 'koenigsangriff' | 'raum' | 'stuetzt' | 'rochadeweg' | 'sturm' | 'schusslinie'
+  | 'vorbereitet' | 'unterwegs' | 'schachschutz'
 
 export interface Fakt {
   art: FaktArt
@@ -30,12 +34,6 @@ const GRUNDFELDER: Record<Color, Partial<Record<PieceSymbol, string[]>>> = {
 const ZENTRUM = ['d4', 'e4', 'd5', 'e5']
 const DIAGONAL = [[1, 1], [1, -1], [-1, 1], [-1, -1]]
 const GERADE = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-
-const andere = (f: Color): Color => (f === 'w' ? 'b' : 'w')
-const linie = (feld: string) => feld.charCodeAt(0) - 97
-const reihe = (feld: string) => Number(feld[1])
-const feldAus = (l: number, r: number): Square | null =>
-  l < 0 || l > 7 || r < 1 || r > 8 ? null : ((String.fromCharCode(97 + l) + r) as Square)
 
 /** Erste und zweite Figur auf einem Strahl. */
 function strahl(spiel: Chess, von: string, dl: number, dr: number) {
@@ -91,8 +89,41 @@ export function fesselungen(spiel: Chess, farbe: Color): Fesselung[] {
   return liste
 }
 
-/** Alle belegbaren Fakten zu einem legalen Zug, wichtigste zuerst. */
-export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captured?: string } | null): Fakt[] {
+/** Wie der Text die Figuren der Gegenseite nennt. */
+export interface Anrede {
+  den: Record<PieceSymbol, string>
+  dem: Record<PieceSymbol, string>
+  zum: Record<PieceSymbol, string>
+  /** Zieht der Gegner der lesenden Person? */
+  gegnerZieht: boolean
+}
+const EIGENER_ZUG: Anrede = { den: DEN, dem: DEM, zum: ZUM, gegnerZieht: false }
+const ZU_DEINEM = Object.fromEntries(Object.entries(DEINEM).map(([k, v]) => [k, `zu ${v}`])) as Record<PieceSymbol, string>
+const GEGNERZUG: Anrede = { den: DEINEN, dem: DEINEM, zum: ZU_DEINEM, gegnerZieht: true }
+
+const speicher = new Map<string, Fakt[]>()
+const SPEICHER_MAX = 500
+
+/**
+ * Alle belegbaren Fakten zu einem legalen Zug, wichtigste zuerst. Zieht der Gegner der lesenden
+ * Person, heißen seine Ziele „deine Dame“ statt „die Dame“.
+ */
+export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captured?: string } | null, gegnerZieht = false): Fakt[] {
+  const schluessel = `${zug.before}|${zug.lan}|${vorzug?.captured ? vorzug.to : ''}|${gegnerZieht}`
+  const bekannt = speicher.get(schluessel)
+  if (bekannt) return bekannt
+  const fakten = berechne(vorher, zug, vorzug ?? null, gegnerZieht ? GEGNERZUG : EIGENER_ZUG)
+  if (speicher.size >= SPEICHER_MAX) speicher.delete(speicher.keys().next().value as string)
+  speicher.set(schluessel, fakten)
+  return fakten
+}
+
+/** Materialstand aus Sicht einer Seite in Bauernwerten. */
+function materialstand(spiel: Chess, farbe: Color): number {
+  return spiel.board().flat().reduce((s, f) => s + (!f || f.type === 'k' ? 0 : f.color === farbe ? WERT[f.type] : -WERT[f.type]), 0)
+}
+
+function berechne(vorher: Chess, zug: Move, vorzug: { to: string; captured?: string } | null, sie: Anrede): Fakt[] {
   const fakten: Fakt[] = []
   const farbe = zug.color
   const gegner = andere(farbe)
@@ -120,8 +151,9 @@ export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captu
   const zurueck = tauschgewinn(new Chess(zug.after), zug.to as Square)
   if (zug.captured) {
     const netto = WERT[zug.captured] - zurueck
-    const ort = `${DEN[zug.captured]} auf ${zug.isEnPassant() ? `${zug.to[0]}${zug.from[1]}` : zug.to}`
+    const ort = `${sie.den[zug.captured]} auf ${zug.isEnPassant() ? `${zug.to[0]}${zug.from[1]}` : zug.to}`
     if (vorzug?.captured && vorzug.to === zug.to) dazu('zurueck', 50, `schlägt auf ${zug.to} zurück`)
+    else if (zurueck === 0 && materialstand(vorher, farbe) === -WERT[zug.captured]) dazu('zurueck', 62, `schlägt ${ort} und gleicht das Material wieder aus`)
     else if (netto > 0 && zurueck === 0) dazu('gewinnt', 78 + WERT[zug.captured], `gewinnt ${ort}`)
     else if (netto > 0) dazu('gewinnt', 76 + netto, `schlägt ${ort} und gewinnt dabei Material`)
     else if (netto === 0 && zug.captured === zug.piece) dazu('tausch', 40, `tauscht die ${mehrzahl(zug.piece)}`)
@@ -142,20 +174,20 @@ export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captu
   if (steht && greiftKoenig && lohnend.length > 0 && !nachher.attackers(zug.to as Square, gegner).some((a) => nachher.get(a)?.type === lohnend[0].figur && a === lohnend[0].feld)) {
     const z = lohnend[0]
     // Springer, Bauer und Läufer „gabeln“, bei Dame und Turm ist es ein Doppelangriff.
-    if (['n', 'p', 'b'].includes(figurJetzt)) dazu('gabel', 90 + WERT[z.figur], `gabelt den König und ${DEN[z.figur]} auf ${z.feld}`)
-    else dazu('angriff', 47 + z.gewinn, `greift ${DEN[z.figur]} auf ${z.feld} an`, z.feld)
+    if (['n', 'p', 'b'].includes(figurJetzt)) dazu('gabel', 90 + WERT[z.figur], `gabelt ${sie.den.k} und ${sie.den[z.figur]} auf ${z.feld}`)
+    else dazu('angriff', 47 + z.gewinn, `greift ${sie.den[z.figur]} auf ${z.feld} an`, z.feld)
   } else if (steht && lohnend.length >= 2) {
-    dazu('gabel', 84, `greift gleichzeitig ${liste(lohnend.slice(0, 2).map((b) => `${DEN[b.figur]} auf ${b.feld}`))} an`)
+    dazu('gabel', 84, `greift gleichzeitig ${liste(lohnend.slice(0, 2).map((b) => `${sie.den[b.figur]} auf ${b.feld}`))} an`)
   } else if (steht && !inSchach && vomZug.length > 0) {
     const b = vomZug[0]
-    dazu('angriff', (b.figur === 'p' ? 30 : 46) + b.gewinn, `greift ${DEN[b.figur]} auf ${b.feld} an`, b.feld)
+    dazu('angriff', (b.figur === 'p' ? 30 : 46) + b.gewinn, `greift ${sie.den[b.figur]} auf ${b.feld} an`, b.feld)
   }
   const abzug = neu.find((b) => !nachher.attackers(b.feld, farbe).includes(zug.to as Square))
   if (abzug) {
     const helfer = nachher.attackers(abzug.feld, farbe)[0]
     const typ = helfer ? nachher.get(helfer)?.type : undefined
     if (helfer && typ && strahlen(typ).length > 0) {
-      dazu('abzug', 44 + abzug.gewinn * 2, `öffnet ${DEM[typ]} auf ${helfer} den Weg zu ${DEM[abzug.figur]} auf ${abzug.feld}`)
+      dazu('abzug', 44 + abzug.gewinn * 2, `öffnet ${DEM[typ]} auf ${helfer} den Weg ${sie.zum[abzug.figur]} auf ${abzug.feld}`)
     }
   }
   if (!inSchach) {
@@ -169,19 +201,19 @@ export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captu
   const alteFesselungen = new Set(fesselungen(vorher, farbe).map((f) => f.vorn))
   const neueFesselung = fesselungen(nachher, farbe).find((f) => !alteFesselungen.has(f.vorn))
   if (neueFesselung) {
-    dazu('fesselung', neueFesselung.figur === 'p' ? 33 : 58, `fesselt ${DEN[neueFesselung.figur]} auf ${neueFesselung.vorn} an ${DEN[neueFesselung.hinten]}`, neueFesselung.vorn)
+    dazu('fesselung', neueFesselung.figur === 'p' ? 33 : 58, `fesselt ${sie.den[neueFesselung.figur]} auf ${neueFesselung.vorn} an ${sie.den[neueFesselung.hinten]}`, neueFesselung.vorn)
   }
   const nochGefesselt = new Set(fesselungen(nachher, gegner).map((f) => f.vorn))
   const geloest = fesselungen(vorher, gegner).find(
     (f) => f.figur !== 'p' && f.vorn !== zug.from && !nochGefesselt.has(f.vorn) && nachher.get(f.vorn)?.color === farbe,
   )
-  if (geloest && !zug.captured) dazu('entfesselt', 35, `löst die Fesselung ${geloest.figur === 'q' ? 'der Dame' : `des ${geloest.figur === 'r' ? 'Turms' : geloest.figur === 'b' ? 'Läufers' : 'Springers'}`} auf ${geloest.vorn}`)
+  if (geloest && !zug.captured) dazu('entfesselt', 35, `löst die Fesselung ${DES[geloest.figur]} auf ${geloest.vorn}`)
 
   // --- Verteidigen ---
   if (vorher.isCheck()) {
     if (zug.piece === 'k' && !zug.captured) dazu('abwehr', 52, 'bringt den König aus dem Schach')
     else if (!zug.captured) dazu('abwehr', 53, 'stellt sich zwischen den König und den Angreifer')
-    else dazu('abwehr', 54, 'beseitigt die Figur, die Schach gibt')
+    else dazu('abwehr', 54, 'beseitigt den Angreifer')
   } else {
     const bedroht = beute(vorher, gegner)
     const nochBedroht = new Set(beute(nachher, gegner).map((b) => b.feld))
@@ -191,7 +223,7 @@ export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captu
     const deckt = gerettet ? nachher.attackers(gerettet.feld, farbe).includes(zug.to as Square) : false
     // Bei Schach kann der Gegner gerade nicht schlagen, und beim Zurückschlagen ist der Angreifer ohnehin weg.
     if (gerettet && (deckt || !inSchach) && !fakten.some((f) => f.art === 'zurueck')) {
-      dazu('deckt', 48 + gerettet.gewinn, `${deckt ? 'deckt' : 'schützt'} ${DEN[gerettet.figur]} auf ${gerettet.feld}`)
+      dazu('deckt', 48 + gerettet.gewinn, `${deckt ? 'deckt' : 'schützt'} ${DEN[gerettet.figur]} auf ${gerettet.feld}`, gerettet.feld)
     }
   }
 
@@ -207,11 +239,11 @@ export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captu
     dazu('zentrum', 28, zug.piece === 'p' ? 'besetzt das Zentrum' : `stellt ${DEN[zug.piece]} ins Zentrum`)
   } else if (zug.piece === 'p' && zentral.length > 0 && !zug.captured && ['c', 'f', 'd', 'e'].includes(zug.to[0])) {
     const besetzt = zentral.filter((z) => nachher.get(z as Square)?.color === gegner)
-    if (besetzt.length > 0) dazu('zentrum', 22, `greift das Zentrum auf ${liste(besetzt)} an`)
+    if (besetzt.length > 0) dazu('zentrum', 22, `greift das Zentrum auf ${liste(besetzt)} an`, besetzt[0])
     else {
       // Stützen kann man nur, was dort schon steht. Um ein leeres Feld wird gekämpft.
       const eigene = zentral.filter((z) => nachher.get(z as Square)?.color === farbe)
-      if (eigene.length > 0) dazu('zentrum', 20, `stützt das Zentrum auf ${liste(eigene)}`)
+      if (eigene.length > 0) dazu('zentrum', 20, `stützt das Zentrum auf ${liste(eigene)}`, eigene[0])
       else dazu('zentrum', 20, `kämpft um ${zentral.length > 1 ? 'die Zentrumsfelder' : 'das Zentrumsfeld'} ${liste(zentral)}`)
     }
   }
@@ -223,7 +255,7 @@ export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captu
     if (frei.length > 0) dazu('oeffnet', 22, `macht ${liste(frei.map((f) => `${DEM[f!.type]} auf ${f!.square}`))} den Weg frei`)
     if (!zug.captured && !zug.promotion && hatFreibauer(nachher, zug.to, farbe)) {
       const rest = farbe === 'w' ? 8 - reihe(zug.to) : reihe(zug.to) - 1
-      if (rest <= 4) dazu('freibauer', 34 + (4 - rest) * 8, `rückt den Freibauern vor, noch ${rest === 1 ? 'ein Feld' : `${rest} Felder`} bis zur Umwandlung`)
+      if (rest <= 4) dazu('freibauer', 34 + (4 - rest) * 8, `rückt den Freibauern vor (noch ${rest === 1 ? 'ein Feld' : `${rest} Felder`} bis zur Umwandlung)`)
     }
     // Nimmt der Bauer einer gegnerischen Leichtfigur ein Feld weg, auf das sie wollte?
     const gegnerAmZug = mitZugrecht(vorher, gegner)
@@ -233,7 +265,7 @@ export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captu
       const besucher = vorher.attackers(feld, gegner).map((a) => vorher.get(a)?.type).find((t) => t === 'b' || t === 'n')
       const inDerNaehe = farbe === 'w' ? reihe(feld) <= 5 : reihe(feld) >= 4
       if (besucher && inDerNaehe) {
-        dazu('verhindert', 26, `nimmt ${DEM[besucher]} des Gegners das Feld ${feld}`)
+        dazu('verhindert', 26, `nimmt ${sie.gegnerZieht ? DEINEM[besucher] : `${DEM[besucher]} des Gegners`} das Feld ${feld}`)
         break
       }
     }
@@ -268,8 +300,11 @@ export function zugFakten(vorher: Chess, zug: Move, vorzug?: { to: string; captu
     if (schwere <= 4 && abstand(zug.to) < abstand(zug.from)) dazu('koenig', 30, 'aktiviert den König für das Endspiel')
   }
 
-  // --- Nichts davon: vorausschauend weggezogen, bessere Reichweite oder ruhiger Zug ---
-  if (fakten.length === 0 && (zug.piece === 'q' || zug.piece === 'r')) {
+  const stille = stilleFakten(vorher, nachher, zug, sie)
+  for (const f of stille) if (!fakten.some((x) => x.art === f.art)) fakten.push(f)
+
+  // --- Nichts Greifbares: vorausschauend weggezogen, bessere Reichweite oder ruhiger Zug ---
+  if (fakten.every((f) => f.art === 'schusslinie') && (zug.piece === 'q' || zug.piece === 'r')) {
     const angriff = angriffAuf(vorher, zug.from as Square, gegner)
     const nochmal = angriff && mitZugrecht(nachher, gegner)?.moves({ verbose: true }).find((m) => m.lan === angriff.lan)
     if (angriff && !(nochmal && new Chess(nochmal.after).attackers(zug.to as Square, gegner).includes(nochmal.to as Square))) {
@@ -304,7 +339,12 @@ export function faktenSatz(fakten: Fakt[], anzahlMax = 2): string {
     gewaehlt.push(f)
   }
   const rang = (f: Fakt) => (HANDLUNG.has(f.art) ? 0 : 1)
-  return liste(gewaehlt.sort((a, b) => rang(a) - rang(b)).map((f) => f.text))
+  const teile = gewaehlt.sort((a, b) => rang(a) - rang(b)).map((f) => f.text)
+  // Zwei Ziele, ein Verb: „greift den Springer auf c6 und den Bauern auf e5 an“.
+  const ziele = teile.map((t) => /^greift (?!gleichzeitig)([^,]+) an(, .+)?$/.exec(t))
+  if (teile.length === 2 && ziele[0] && ziele[1] && !ziele[0][2]) return `greift ${ziele[0][1]} und ${ziele[1][1]} an${ziele[1][2] ?? ''}`
+  // „schlägt … und opfert … und gibt Schach“ liest sich besser als Aufzählung.
+  return liste(teile.length > 1 ? teile.flatMap((t) => t.split(/ und (?=gleicht |opfert )/)) : teile)
 }
 
 /** Dieselbe Aussage als eigener Satz: „Entwickelt den Springer und greift den Bauern auf e5 an.“ */

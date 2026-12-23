@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { analyseEngine, gegnerZug } from '../engine/engines'
 import { stufeZu } from '../engine/stufen'
+import { ladeBuch, theorieZug } from '../eroeffnung/buch'
 import { erstellePgn } from '../game/pgn'
 import { uciVon } from '../game/notation'
 import { einstellung, setzeEinstellung } from '../speicher/einstellungen'
@@ -14,11 +15,14 @@ const GRENZEN = {
   gruendlich: { ms: 25_000, tiefe: 28 },
 }
 
+void ladeBuch()
+
 export const partie = new PartieSteuerung({
   analyse: (auftrag) => analyseEngine.suche(auftrag),
   gegnerZug: (zuege, stufe) => gegnerZug(zuege, stufe),
   grenzen: () => GRENZEN[einstellung('engine').gruendlichkeit],
   warte: (ms) => new Promise((r) => setTimeout(r, ms)),
+  theorie: theorieZug,
   sichere: (p) => setzeEinstellung('laufendePartie', p),
   beendet: (z) => {
     // Ohne einen einzigen Zug gibt es nichts aufzuheben.

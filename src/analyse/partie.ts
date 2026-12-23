@@ -4,32 +4,26 @@ import { Chess, type Move } from 'chess.js'
 import type { Ergebnis } from '../engine/EngineClient'
 import { gewinnVon, genauigkeitPartie } from '../engine/gewinn'
 import { spieleUci } from '../game/notation'
-import { beurteile, SCHLECHT, type Bewertung } from '../coach/einstufung'
+import { beurteile, SCHLECHT, type Zugurteil } from '../coach/einstufung'
 
 /** Bewertet die Stellung nach den ersten `halbzug` Zügen. null, wenn die Engine ausfällt. */
 export type Auswerter = (halbzug: number, fen: string) => Promise<Ergebnis | null>
 
-export interface ZugAnalyse {
+/** Das Urteil über einen Zug, dazu Stellung und Schreibweise. */
+export interface ZugAnalyse extends Zugurteil {
   halbzug: number
   /** Stellung vor dem Zug. */
   fen: string
   farbe: 'w' | 'b'
   uci: string
   san: string
-  bestzug: string | null
-  /** Verlorene Gewinnchance in Prozentpunkten. */
-  verlust: number
-  bewertung: Bewertung
-  /** Beste Fortsetzung vor dem Zug und Antwort des Gegners danach. */
-  besteFolge: string[]
-  folge: string[]
-  mattVorher: number | null
-  mattNachher: number | null
-  gewinnVorher: number
-  gewinnNachher: number
 }
 
+/** Steigt, wenn sich die Bewertung der Züge ändert. Ältere Auswertungen werden dann neu gerechnet. */
+export const FASSUNG = 3
+
 export interface PartieAnalyse {
+  fassung?: number
   /** Gewinnchance von Weiß in Prozent, vor dem ersten Zug und nach jedem Halbzug. */
   kurve: number[]
   zuege: ZugAnalyse[]
@@ -41,7 +35,12 @@ export interface PartieAnalyse {
 export async function analysierePartie(
   uciZuege: string[],
   auswerter: Auswerter,
-  optionen: { farbe?: 'w' | 'b'; fortschritt?: (erledigt: number, gesamt: number) => void; abbruch?: () => boolean } = {},
+  optionen: {
+    farbe?: 'w' | 'b'
+    fortschritt?: (erledigt: number, gesamt: number) => void
+    abbruch?: () => boolean
+    theorie?: (fenVorher: string, fenNachher: string) => string | null
+  } = {},
 ): Promise<PartieAnalyse | null> {
   const farbe = optionen.farbe ?? 'w'
   const spiel = new Chess()
@@ -59,7 +58,7 @@ export async function analysierePartie(
     if (optionen.abbruch?.()) return null
     const zuEnde = stellungen[i].isCheckmate() || stellungen[i].isStalemate() || stellungen[i].isInsufficientMaterial()
     const ergebnis = zuEnde ? null : await auswerter(i, stellungen[i].fen())
-    if (!zuEnde && !ergebnis) throw new Error('Die Engine hat nicht geantwortet.')
+    if (!zuEnde && !ergebnis?.varianten[0]) throw new Error('Die Engine hat nicht geantwortet.')
     roh.push(ergebnis)
     optionen.fortschritt?.(i + 1, stellungen.length)
   }
@@ -73,12 +72,14 @@ export async function analysierePartie(
   })
 
   const analyse: ZugAnalyse[] = zuege.map((z, i) => {
-    const u = beurteile({ fenVorher: z.before, uci: uciZuege[i], vorher: roh[i]!, nachher: roh[i + 1], vorzug: zuege[i - 1] })
-    return {
-      halbzug: i, fen: z.before, farbe: z.color, uci: uciZuege[i], san: z.san, bestzug: u.bestzug,
-      verlust: u.verlust, bewertung: u.bewertung, besteFolge: u.besteFolge.slice(0, 10), folge: u.folge.slice(0, 8),
-      mattVorher: u.mattVorher, mattNachher: u.mattNachher, gewinnVorher: u.gewinnVorher, gewinnNachher: u.gewinnNachher,
-    }
+    const davor = roh[i - 1]?.varianten[0]
+    const u = beurteile({
+      fenVorher: z.before, uci: uciZuege[i], vorher: roh[i]!, nachher: roh[i + 1], vorzug: zuege[i - 1],
+      theorie: optionen.theorie?.(z.before, z.after),
+      gewinnDavor: davor ? 100 - gewinnVon(davor) : undefined,
+    })
+    if (!u) throw new Error('Die Engine hat nicht geantwortet.')
+    return { ...u, halbzug: i, fen: z.before, farbe: z.color, uci: uciZuege[i], san: z.san, besteFolge: u.besteFolge.slice(0, 10), folge: u.folge.slice(0, 8) }
   })
 
   const fehler = analyse
@@ -87,5 +88,5 @@ export async function analysierePartie(
     .slice(0, 3)
     .map((z) => z.halbzug)
 
-  return { kurve, zuege: analyse, genauigkeit: genauigkeitPartie(kurve), fehler }
+  return { fassung: FASSUNG, kurve, zuege: analyse, genauigkeit: genauigkeitPartie(kurve), fehler }
 }
