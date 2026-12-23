@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Move } from 'chess.js'
+import { Zugsymbol } from '../brett/Zugsymbol'
 import type { Bewertung } from '../coach/einstufung'
 import { ZUG_SYMBOLE } from '../coach/symbole'
 import { sanDeutsch, zugInWorten } from '../game/notation'
@@ -10,7 +11,7 @@ export interface LeistenZug {
   bewertung?: Bewertung
 }
 
-/** Diese Einstufungen sind der Normalfall und bekommen in der Leiste keinen Punkt. */
+/** Diese Einstufungen sind der Normalfall und bekommen in der Leiste kein Zeichen. */
 const UNAUFFAELLIG: Bewertung[] = ['gut', 'ausgezeichnet', 'theorie', 'erzwungen']
 
 function Blaettern({ richtung, onClick, disabled }: { richtung: 'vor' | 'zurueck'; onClick: () => void; disabled: boolean }) {
@@ -57,8 +58,8 @@ export function Zugleiste({ zuege, gezeigt, onZeige, name, leer }: {
                 onClick={() => onZeige(i + 1)}
                 className={`flex h-9 items-center gap-1 rounded-[6px] px-1.5 ${aktiv ? 'bg-karte-hoch font-semibold text-text' : 'text-text hover:bg-karte'}`}
               >
+                {bewertung && symbol && <Zugsymbol art={bewertung} stumm className="size-4 shrink-0" />}
                 {sanDeutsch(zug.san)}
-                {symbol && <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: symbol.farbe }} />}
               </button>
             </span>
           )
