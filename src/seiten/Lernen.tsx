@@ -4,6 +4,7 @@ import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { MiniBrett } from '../brett/MiniBrett'
 import { KURSE, LINIEN } from '../eroeffnung/kurse'
+import { ausKursen } from '../eroeffnung/lernstand'
 import { KAPITEL, LEKTIONEN, type Lektion } from '../lektionen/daten'
 import { gehe } from '../navigation'
 import { useEinstellung } from '../speicher/einstellungen'
@@ -17,7 +18,7 @@ function geschafft(l: Lektion, geloest: string[]): number {
 
 export function Lernen() {
   const geloest = useEinstellung('lektionen')
-  const linien = useEinstellung('eroeffnungen').length
+  const linien = ausKursen(useEinstellung('eroeffnungen')).length
   const fertig = LEKTIONEN.filter((l) => geschafft(l, geloest) === l.aufgaben.length)
   const naechste = LEKTIONEN.find((l) => !fertig.includes(l))
   return (

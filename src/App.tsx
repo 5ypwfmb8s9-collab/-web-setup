@@ -6,12 +6,15 @@ import { Start } from './seiten/Start'
 import { StrategieSeite } from './seiten/Strategie'
 import { PartieNeu } from './seiten/PartieNeu'
 import { PartieSeite } from './seiten/Partie'
+import { AufgabenEroeffnungen } from './seiten/AufgabenEroeffnungen'
 import { AufgabenListe } from './seiten/AufgabenListe'
 import { AufgabeSeite } from './seiten/Aufgabe'
 import { AufgabenUebersicht } from './seiten/AufgabenUebersicht'
 import { AufgabenVerlauf } from './seiten/AufgabenVerlauf'
 import { AnalyseSeite } from './seiten/Analyse'
-import { EroeffnungSeite, Eroeffnungen } from './seiten/Eroeffnungen'
+import { Erkunden } from './seiten/Erkunden'
+import { Eroeffnungen } from './seiten/Eroeffnungen'
+import { EroeffnungSeite, LinieSeite } from './seiten/EroeffnungUeben'
 import { MeineFehler, MeineFehlerUeben } from './seiten/MeineFehler'
 import { AllePartien, Fortschritt } from './seiten/Fortschritt'
 import { LektionSeite } from './seiten/Lektion'
@@ -21,6 +24,7 @@ import { MehrInstallieren, MehrUeber } from './seiten/MehrApp'
 import { MehrKi } from './seiten/MehrKi'
 import { MehrStockfish } from './seiten/MehrStockfish'
 import { Sturm } from './seiten/Sturm'
+import { VerzeichnisSeite } from './seiten/Verzeichnis'
 
 function Seite({ ort }: { ort: Ort }): ReactNode {
   const [a, b, c] = ort.teile
@@ -34,12 +38,17 @@ function Seite({ ort }: { ort: Ort }): ReactNode {
     if (b === 'meine') return c === 'ueben' ? <MeineFehlerUeben /> : <MeineFehler />
     if (b === 'uebersicht') return <AufgabenUebersicht />
     if (b === 'verlauf') return <AufgabenVerlauf />
-    if (b === 't' || b === 'tag' || b === 'id' || b === 'fehler') return <AufgabeSeite />
+    if (b === 'eroeffnungen') return <AufgabenEroeffnungen />
+    if (b === 't' || b === 'e' || b === 'tag' || b === 'id' || b === 'fehler') return <AufgabeSeite />
   }
   if (a === 'lernen') {
     if (b === undefined) return <Lernen />
     if (b === 'eroeffnungen') return <Eroeffnungen />
-    return b === 'eroeffnung' ? <EroeffnungSeite /> : <LektionSeite />
+    if (b === 'eroeffnung') return <EroeffnungSeite />
+    if (b === 'verzeichnis') return <VerzeichnisSeite />
+    if (b === 'linie') return <LinieSeite />
+    if (b === 'erkunden') return <Erkunden />
+    return <LektionSeite />
   }
   if (a === 'fortschritt') return b === 'partien' ? <AllePartien /> : <Fortschritt />
   if (a === 'analyse' && b !== undefined) return <AnalyseSeite />

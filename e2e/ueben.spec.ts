@@ -1,6 +1,6 @@
 // Eigene Fehler als Aufgaben, Eröffnungen von Anfang an und Weiterspielen aus einer früheren Stellung.
 import type { Page } from '@playwright/test'
-import { anDerReihe, brett, expect, knopf, oeffne, starte, test, tippe, wechsle } from './hilfe'
+import { anDerReihe, brett, expect, knopf, oeffne, starte, test, tippe, wechsle, ziehe } from './hilfe'
 
 const amZug = (page: Page, zug: number) => expect(brett(page)).toHaveAttribute('data-fen', new RegExp(` w .* ${zug}$`), { timeout: 20_000 })
 
@@ -38,7 +38,9 @@ test('Ein Fehler gegen Stockfish wird zur eigenen Aufgabe', async ({ page }) => 
 
 test('Eine Eröffnung lernen und aus dem Kopf spielen', async ({ page }) => {
   await oeffne(page, '/lernen/eroeffnungen')
+  await page.getByRole('radio', { name: 'Mit Schwarz' }).click()
   await expect(page.getByRole('link', { name: /Sizilianische Verteidigung/ })).toBeVisible()
+  await page.getByRole('radio', { name: 'Mit Weiß' }).click()
   await page.getByRole('link', { name: /Londoner System/ }).click()
   await wechsle(page, '/lernen/eroeffnung/london/1')
   const seite = page.getByRole('region', { name: 'Eröffnung' })
@@ -62,5 +64,73 @@ test('Eine Eröffnung lernen und aus dem Kopf spielen', async ({ page }) => {
   }
   await expect(seite).toContainText('Aus dem Kopf gespielt.')
   await wechsle(page, '/lernen/eroeffnungen')
-  await expect(page.getByLabel('1 von 2 Varianten gelernt')).toBeVisible()
+  await expect(page.getByLabel(/^1 von \d+ Varianten gelernt$/)).toBeVisible()
+  // Beim nächsten Mal schlägt die App vor, sie zu wiederholen.
+  await expect(page.getByRole('link', { name: /Wiederholen.*Londoner System/ })).toHaveAttribute('href', '#/lernen/eroeffnung/london/1')
+})
+
+test('Von der Grundstellung aus erkunden, üben und gegen Stockfish weiterspielen', async ({ page, isMobile }) => {
+  await oeffne(page, '/lernen/eroeffnungen')
+  await page.getByRole('link', { name: /Von der Grundstellung aus/ }).click()
+  const kopf = page.getByRole('heading', { level: 1 })
+  const seite = page.getByRole('region', { name: 'Eröffnung' })
+  await expect(kopf).toHaveText('Grundstellung')
+
+  // Mit einem Tipp in die Liste und mit einem Zug auf dem Brett.
+  await seite.getByRole('button', { name: /Königsbauernspiel/ }).click()
+  await expect(kopf).toHaveText('Königsbauernspiel')
+  await tippe(page, 'c7', 'c5')
+  await expect(kopf).toHaveText('Sizilianische Verteidigung')
+  await expect(seite).toContainText('So geht es für Weiß meistens weiter')
+  await ziehe(page, 'e4', 'e6', isMobile)
+  await expect(page.getByRole('alert')).toBeVisible()
+
+  // Zurückblättern behält die Züge.
+  await knopf(page, 'Einen Zug zurückblättern').click()
+  await expect(kopf).toHaveText('Königsbauernspiel')
+  await knopf(page, 'Einen Zug weiter').click()
+  await expect(kopf).toHaveText('Sizilianische Verteidigung')
+  const stellung = await brett(page).getAttribute('data-fen')
+
+  // Nach dem Üben geht es genau hier weiter, auch wenn man dazwischen neu lädt.
+  await knopf(page, 'Üben').click()
+  await expect(seite).toContainText('Deine Idee:')
+  await knopf(page, 'Zurück').click()
+  await expect(brett(page)).toHaveAttribute('data-fen', stellung!)
+  await page.reload()
+  await expect(kopf).toHaveText('Sizilianische Verteidigung')
+
+  await knopf(page, 'Spielen').click()
+  await page.getByRole('radio', { name: 'Du spielst Schwarz' }).click()
+  await knopf(page, 'Partie starten').click()
+  const zuege = page.getByRole('group', { name: 'Züge der Partie' })
+  await expect(zuege.getByRole('button', { name: /^Zug 1, Schwarz: Bauer nach c5/ })).toBeVisible()
+  // Weiß ist am Zug, also fängt Stockfish an.
+  await expect(zuege.getByRole('button', { name: /^Zug 2, Weiß/ })).toBeVisible({ timeout: 20_000 })
+  await anDerReihe(page)
+})
+
+test('Eröffnungen nach Namen und nach Zügen suchen', async ({ page }) => {
+  await oeffne(page, '/lernen/eroeffnungen')
+  const suche = page.getByRole('searchbox', { name: 'Eröffnung suchen' })
+  // Auf der Übersicht stehen die Kurse zuerst, auch wenn nur eine ihrer Varianten passt.
+  await suche.fill('leningrad')
+  await expect(page.getByRole('link', { name: /Holländische Verteidigung/ }).first()).toHaveAttribute('href', /^#\/lernen\/eroeffnung\/hollaendisch\/\d$/)
+  await wechsle(page, '/lernen/verzeichnis')
+  await suche.fill('ruy lopez')
+  await expect(page.getByRole('link', { name: /^Spanische Partie/ }).first()).toBeVisible()
+  await suche.fill('gibt es nicht')
+  await expect(page.getByRole('status')).toContainText('Nichts gefunden')
+  await suche.fill('1. e4 e5 2. Sf3 f6')
+  await page.getByRole('link', { name: /Damiano/ }).first().click()
+  // Damiano ist riskant. Deshalb lernt man, wie Weiß das ausnutzt, und die App sagt es dazu.
+  await expect(page.getByText('Damiano-Verteidigung, mit Weiß')).toBeVisible()
+  await expect(page.getByText(/Stockfish sieht Schwarz hier etwa \d,\d Bauern im Nachteil/)).toBeVisible()
+  // Zurück steht die Suche noch da.
+  await knopf(page, 'Zurück').click()
+  await expect(suche).toHaveValue('1. e4 e5 2. Sf3 f6')
+  await knopf(page, 'Suche leeren').click()
+  await page.getByRole('radio', { name: '1. d4' }).click()
+  await page.getByRole('link', { name: /^Holländische Verteidigung/ }).click()
+  await expect(page.getByRole('link', { name: /^Staunton-Gambit/ }).first()).toBeVisible()
 })

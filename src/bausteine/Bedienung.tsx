@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { Check, X } from 'lucide-react'
+import { Check, Search, X } from 'lucide-react'
 import { useHaptik, vibriere } from '../haptik/haptik'
 import { Tipphaptik } from '../haptik/Tipphaptik'
 
@@ -50,6 +50,36 @@ export function Schalter({ an, onChange, titel, text }: { an: boolean; onChange:
         <span aria-hidden="true" className="relative h-[30px] w-[54px] shrink-0 rounded-[8px] bg-karte-hoch transition-colors peer-checked:bg-weg peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-weg after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-[6px] after:bg-leise after:transition-[transform,background-color] peer-checked:after:translate-x-6 peer-checked:after:bg-tinte" />
       </span>
     </label>
+  )
+}
+
+/** Suchfeld über einer Liste. */
+export function Suchfeld({ wert, onChange, name, platzhalter }: { wert: string; onChange: (w: string) => void; name: string; platzhalter: string }) {
+  const ref = useRef<HTMLInputElement>(null)
+  return (
+    <div role="search" className="relative">
+      <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-leise" strokeWidth={2.1} />
+      <input
+        ref={ref}
+        type="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        aria-label={name}
+        placeholder={platzhalter}
+        value={wert}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') ref.current?.blur() }}
+        className="h-12 w-full rounded-[10px] bg-karte pr-12 pl-11 text-[17px] placeholder:text-leise [&::-webkit-search-cancel-button]:hidden"
+      />
+      {wert && (
+        <button type="button" aria-label="Suche leeren" onClick={() => { onChange(''); ref.current?.focus() }} className="absolute top-0.5 right-0.5 flex size-11 items-center justify-center rounded-full text-leise hover:text-text">
+          <X aria-hidden="true" className="size-5" />
+        </button>
+      )}
+    </div>
   )
 }
 

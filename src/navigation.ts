@@ -113,6 +113,15 @@ export function gehe(pfad: string, { ersetzen = false, art }: { ersetzen?: boole
   uebergang(neu, art ?? wechselArt(ziel, neu, false))
 }
 
+/** Schreibt den Stand einer Seite in die Adresse, ohne sie zu wechseln. So ist er nach „Zurück“ und nach dem Neuladen noch da. */
+export function merkeStand(pfad: string): void {
+  // Geht es schon woandershin, gehört die Adresse nicht mehr dieser Seite.
+  if (ziel !== ort || pfad === ort.pfad) return
+  history.replaceState({ tiefe }, '', `#${pfad}`)
+  ort = ziel = deute(pfad)
+  for (const f of hoerer) f()
+}
+
 /** Eine Seite zurück. Kam man direkt hierher (Link, neue Sitzung), geht es zur übergeordneten Seite. */
 export function zurueck(oben: string): void {
   if (tiefe === 0) return gehe(oben, { ersetzen: true, art: 'zurueck' })
@@ -138,11 +147,11 @@ export function tabVon(o: Ort): Tab {
   return 'start'
 }
 
-/** Seiten, die den ganzen Bildschirm brauchen: Partie, Aufgabe, Lektion, Analyse. */
+/** Seiten, die den ganzen Bildschirm brauchen: Partie, Aufgabe, Lektion, Eröffnung, Analyse. */
 export function istVollbild(o: Ort): boolean {
   const [a, b, c] = o.teile
   if (a === 'partie' && b === undefined) return true
   if (a === 'analyse') return true
-  if (a === 'aufgaben') return b === 't' || b === 'plan' || b === 'tag' || b === 'id' || b === 'sturm' || b === 'fehler' || (b === 'meine' && c === 'ueben')
-  return a === 'lernen' && b !== undefined && b !== 'eroeffnungen'
+  if (a === 'aufgaben') return b === 't' || b === 'e' || b === 'plan' || b === 'tag' || b === 'id' || b === 'sturm' || b === 'fehler' || (b === 'meine' && c === 'ueben')
+  return a === 'lernen' && b !== undefined && b !== 'eroeffnungen' && b !== 'verzeichnis'
 }

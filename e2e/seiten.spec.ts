@@ -3,8 +3,10 @@ import { anDerReihe, brett, expect, feld, knopf, oeffne, schalte, test, tippe, u
 
 const SEITEN = [
   '/', '/partie/neu', '/partie', '/aufgaben', '/aufgaben/t/mix', '/aufgaben/tag', '/aufgaben/sturm', '/aufgaben/uebersicht', '/aufgaben/verlauf', '/aufgaben/strategie', '/aufgaben/plan/mix',
+  '/aufgaben/eroeffnungen', '/aufgaben/e/sizilianische-verteidigung',
   '/lernen', '/lernen/1', '/lernen/20', '/fortschritt', '/fortschritt/partien', '/analyse/seiten-test',
-  '/lernen/eroeffnungen', '/lernen/eroeffnung/italienisch', '/aufgaben/meine', '/mehr', '/mehr/ki', '/mehr/stockfish', '/mehr/installieren', '/mehr/ueber',
+  '/lernen/eroeffnungen', '/lernen/eroeffnung/italienisch', '/lernen/verzeichnis', '/lernen/verzeichnis/sizilianische-verteidigung', '/lernen/linie/e4_c5', '/lernen/erkunden', '/lernen/erkunden/e4_e5_Nf3_Nc6_Bc4_Nf6_Ng5',
+  '/aufgaben/meine', '/mehr', '/mehr/ki', '/mehr/stockfish', '/mehr/installieren', '/mehr/ueber',
 ]
 const HANDY = [[360, 640], [375, 667], [440, 956], [844, 390]]
 const RECHNER = [[768, 1024], [1280, 800], [1920, 1080]]

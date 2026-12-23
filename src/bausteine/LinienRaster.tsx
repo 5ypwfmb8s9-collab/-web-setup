@@ -15,6 +15,12 @@ export function ZugBild({ san, farbe, className, bild = 'size-[23px]' }: { san: 
   )
 }
 
+/** Zug für das Feld am Rand einer Liste. Lange Züge wie „exd5“ stehen kleiner da, damit sie hineinpassen. */
+export function Randzug({ san, farbe }: { san: string; farbe: Color }) {
+  const lang = sanTeile(san).rest.length > 3 && !san.startsWith('O')
+  return <ZugBild san={san} farbe={farbe} className={`font-semibold ${lang ? 'text-[14px]' : 'text-[16px]'}`} bild={lang ? 'size-[17px]' : 'size-[20px]'} />
+}
+
 /** Die nächsten Züge als Tabelle: oben du, unten der Gegner, von links nach rechts. Jeder Zug lässt sich antippen. */
 export function LinienRaster({ folge, ich, schritt, onSchritt, spalten = 5 }: {
   folge: Folgezug[]

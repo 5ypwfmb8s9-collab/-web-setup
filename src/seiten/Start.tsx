@@ -5,6 +5,7 @@ import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { figurBild } from '../brett/figuren'
 import { KURSE, LINIEN } from '../eroeffnung/kurse'
+import { ausKursen } from '../eroeffnung/lernstand'
 import { faellige } from '../fehler/gedaechtnis'
 import { naechsteUebung, tagesSerie, themenStand } from '../fortschritt/statistik'
 import { LEKTIONEN } from '../lektionen/daten'
@@ -41,7 +42,7 @@ export function Start() {
   const plan = useMemo(() => naechsterPlan(aktivitaeten), [aktivitaeten])
   const lektion = LEKTIONEN.find((l) => l.aufgaben.some((_, i) => !geloest.includes(`${l.id}:${i}`)))
   const eigene = faellige(useEinstellung('eigeneFehler'), heute).length
-  const varianten = useEinstellung('eroeffnungen').length
+  const varianten = ausKursen(useEinstellung('eroeffnungen')).length
   const offen = laufend && !laufend.ende ? laufend : null
 
   return (

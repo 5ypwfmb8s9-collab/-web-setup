@@ -65,3 +65,8 @@ export function zugMitGrund(zug: Move, grund: string): { zug: string; grund: str
   if (zug.captured && !zug.promotion && /^(Schlägt (auf|den|die) |Gewinnt (den|die) \S+ auf )/.test(grund)) return { zug: FIGUR_NAME[zug.piece], grund: grund[0].toLowerCase() + grund.slice(1) }
   return { zug: `${zugInWorten(zug)}.`, grund }
 }
+
+/** Zugfolge ab der Grundstellung, z. B. „1. e4 c5 2. Sf3“. Nummer und Zug bleiben beim Umbruch zusammen. */
+export function zugfolge(sans: string[]): string {
+  return sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}.\u00a0` : '') + sanDeutsch(san)).join(' ')
+}
