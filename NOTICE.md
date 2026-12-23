@@ -7,6 +7,9 @@
 - **Lichess-Puzzle-Datenbank** (`lichess_db_puzzle.csv.zst`, https://database.lichess.org/#puzzles):
   Lizenz CC0 (gemeinfrei). Die Taktikaufgaben in `src/taktik/aufgaben.json` stammen daraus.
   Die Auswahl trifft `scripts/build_puzzles.py`. Die vollständige Datenbank liegt nicht im Repository.
+- **Eröffnungsnamen** (`src/eroeffnung/buch.json`): Sammlung „chess-openings“ von Lichess,
+  https://github.com/lichess-org/chess-openings. Lizenz CC0 (gemeinfrei). `scripts/eroeffnungen.mjs`
+  rechnet daraus das Eröffnungsbuch der App, `scripts/eroeffnungsnamen.mjs` überträgt die Namen ins Deutsche.
 - **Schachfiguren** (`public/pieces/`): Grafiken „Chess Pieces“ von Cburnett, Wikimedia Commons.
   Lizenz: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0). Die Dateien sind umbenannt
   (`wk.svg` = weißer König usw.). Quelle: https://commons.wikimedia.org/wiki/File:Chess_klt45.svg
