@@ -69,6 +69,16 @@ test('Eine Eröffnung lernen und aus dem Kopf spielen', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Wiederholen.*Londoner System/ })).toHaveAttribute('href', '#/lernen/eroeffnung/london/1')
 })
 
+test('Eine neue Partie kann mit einer Eröffnung beginnen, auch mit Schwarz', async ({ page }) => {
+  await oeffne(page, '/partie/neu')
+  await page.getByRole('radio', { name: 'Schwarz' }).click()
+  await page.getByRole('link', { name: /Mit einer Eröffnung beginnen/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Grundstellung')
+  await expect(page.getByRole('grid', { name: 'Schachbrett, Schwarz unten' })).toBeVisible()
+  await knopf(page, 'Zurück').click()
+  await expect(page.getByRole('radio', { name: 'Schwarz' })).toBeChecked()
+})
+
 test('Von der Grundstellung aus erkunden, üben und gegen Stockfish weiterspielen', async ({ page, isMobile }) => {
   await oeffne(page, '/lernen/eroeffnungen')
   await page.getByRole('link', { name: /Von der Grundstellung aus/ }).click()
