@@ -17,3 +17,22 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # Dieselben Tests wie auf dem eigenen Rechner: Desktop, Handy und der fertige Build.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3]
+    name: Browsertests ${{ matrix.teil }} von 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --shard=${{ matrix.teil }}/3

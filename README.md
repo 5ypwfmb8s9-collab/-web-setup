@@ -1,49 +1,102 @@
 # Zentrum – Schach lernen wie starke Spieler denken
 
-Zentrum ist eine Schach-Lern-App für Anfänger. Sie spielen Weiß gegen Stockfish und lernen dabei
-Zentrum, Entwicklung, schwache Felder, Bauernstruktur, Pläne und Angriffe. Lernen steht vor Spielen.
+Zentrum ist eine Schach-Lern-App für Anfänger. Du spielst gegen Stockfish, und ein Coach erklärt dir nach
+jedem Zug, welche Idee dahintersteckt, warum ein anderer Zug besser war und wie es weitergehen kann.
+Lernen steht vor Spielen.
 
-**Status:** Phase 7 (Installation als App, Offline-Betrieb). Partie mit acht Spielstärken, Coach, Felder-Ansicht, Lernmodus, 20 Lektionen, Taktik-Aufgaben, Partie-Analyse und Fortschritt.
+**Öffnen:** https://5ypwfmb8s9-collab.github.io/-web-setup/
 
-Taktik-Aufgaben stammen aus der Lichess-Puzzle-Datenbank (Lizenz CC0). Quellen stehen in [NOTICE.md](NOTICE.md).
+## Was die App kann
 
-## Technik
+- **Partie** auf einer eigenen Vollbild-Seite: acht Spielstärken, Weiß oder Schwarz, Ziehen oder Antippen,
+  gleitende Figuren und Töne, Zug zurück, Zugliste zum Zurückblättern, PGN-Export.
+- **Coach:** bewertet jeden Zug mit einem Symbol und erklärt ihn. „Nächste Züge“ zeigt die drei besten Ideen
+  mit Plan und den folgenden Zügen, auch als Vorschau auf dem Brett.
+- **Lernmodus:** stellt vor jedem Zug eine Frage und gibt Tipps in drei Stufen.
+- **Felder-Ansicht:** schwache Felder, Außenposten, offene Diagonalen, gute und schlechte Läufer, Zentrum.
+- **20 Lektionen** mit Aufgaben zum Mitspielen.
+- **2094 Taktikaufgaben** nach Themen, passend zu deiner Wertung, dazu Aufgabe des Tages und Aufgaben-Sturm.
+- **Partie-Analyse:** Kurve, Genauigkeit und die drei wichtigsten Fehler als Übung.
+- **Fortschritt:** Tagesserie, Wertung, Stärken und Schwächen, Vorschlag für die nächste Übung.
 
-- React, TypeScript, Vite, Tailwind CSS
-- chess.js für alle Regeln
-- Stockfish (npm-Paket `stockfish`, Variante `lite-single`) im Web Worker
-- Kein Backend: Fortschritt und Partien lokal in IndexedDB
-- Mobile first, ab 360 px Breite, später installierbar als PWA
+## Als App installieren
+
+- **iPhone:** Seite in Safari öffnen, „Teilen“, „Zum Home-Bildschirm“.
+- **Android:** in Chrome „App installieren“.
+
+Danach läuft alles auch ohne Internet, nur die Erklärungen von Claude brauchen eine Verbindung.
+Eine neue Fassung kommt beim nächsten Öffnen von selbst an.
+
+## Stockfish
+
+Alle Vorschläge und Bewertungen berechnet Stockfish 19 in voller Stärke, getrennt vom gedrosselten Gegner.
+
+- Das kleine Netz (2 MB) ist immer dabei.
+- Das große Netz (95 MB) lädst du auf Wunsch unter „Mehr“, „Stockfish“. Es bleibt auf dem Gerät.
+  Bis es bereit ist, rechnet das kleine. Startet es auf einem Gerät nicht, bleibt es dabei.
+
+GitHub Pages erlaubt die Seitenköpfe nicht, die Stockfish für mehrere Prozessorkerne braucht. Deshalb rechnet
+die App auf einem Kern.
+
+## Erklärungen von Claude (freiwillig)
+
+Ohne weitere Einrichtung schreibt die App ihre Erklärungen selbst. Wer möchte, lässt sie von Claude schreiben:
+
+1. In der [Claude Console](https://platform.claude.com) einen API-Schlüssel anlegen und dort ein Ausgabenlimit setzen.
+2. In der App unter „Mehr“, „Erklärungen von Claude“ eintragen.
+
+- Die Nutzung kostet Geld und ist getrennt von einem Claude-Abo. Die App zählt mit, was sie verbraucht hat.
+- Der Schlüssel liegt nur auf dem Gerät und geht nur an Anthropic. **Er gehört nie in dieses Repository.**
+- Claude bekommt die Züge, die Stellung und die Werte von Stockfish, sonst nichts.
+- Jeder Satz wird mit der Stellung verglichen. Passt er nicht, bleibt die eigene Erklärung der App stehen.
 
 ## Entwicklung
 
 Voraussetzung: Node.js 22 oder neuer.
 
 ```bash
-cd schachtrainer
 npm install
 npm run dev        # lokaler Server
 npm run lint       # Prüfung mit oxlint
-npm test           # Vitest
-npm run build      # Typprüfung und Produktions-Build
+npm test           # Unit-Tests mit Vitest
+npm run build      # Typprüfung und fertiger Build in dist/
+npm run test:e2e   # Browsertests mit Playwright: Desktop, Handy und fertiger Build
 ```
 
-## Ordnerstruktur
+| Ordner | Inhalt |
+| --- | --- |
+| `src/seiten` | die einzelnen Seiten |
+| `src/partie` | laufende Partie, Coach-Bereich, nächste Züge |
+| `src/brett` | Brett, Figuren, Zugsymbole |
+| `src/coach` | Einstufung der Züge und die Texte aus Stellung und Stockfish-Daten |
+| `src/ki` | Erklärungen von Claude und ihre Prüfung an der Stellung |
+| `src/engine` | Stockfish im Web Worker, Netze, Spielstärken |
+| `src/taktik` | Aufgaben, Wertung, Auswahl |
+| `src/lektionen`, `src/lernen` | Lektionen, Felder-Ansicht, Lernfragen |
+| `src/analyse`, `src/fortschritt` | Partie-Analyse und Statistik |
+| `src/bausteine`, `src/ton`, `src/speicher` | Oberfläche, Töne, IndexedDB |
+| `e2e` | Browsertests |
 
-Die Projektregeln stehen in [CLAUDE.md](CLAUDE.md). Quellen und Lizenzen stehen in [NOTICE.md](NOTICE.md).
+Technik: React, TypeScript, Vite, Tailwind CSS, chess.js für alle Regeln. Es gibt keinen Server: Partien und
+Fortschritt liegen in IndexedDB auf dem Gerät. Die Projektregeln stehen in [CLAUDE.md](CLAUDE.md).
 
-## Als App installieren
+Die Tests zu Claude benutzen eine nachgestellte Schnittstelle. Sie prüfen, was die App sendet und wie sie
+Antworten behandelt, nicht die Güte der Texte.
 
-Die Seite läuft als PWA. Im Browser unter „Zum Home-Bildschirm“ (iPhone, Safari) oder „App installieren“ (Android, Chrome) hinzufügen. Danach startet sie wie eine App, auch ohne Netz. Die Schach-Engine ist mit gespeichert.
+Die Aufgaben wählt `scripts/build_puzzles.py` aus der Datenbank von Lichess aus:
+
+```bash
+pip install zstandard
+python3 scripts/build_puzzles.py lichess_db_puzzle.csv.zst src/taktik/aufgaben.json
+```
+
+## Veröffentlichung
+
+Jeder Push auf `claude/schachtrainer-zentrum` baut die App und stellt sie auf GitHub Pages
+(`.github/workflows/pages.yml`).
 
 ## Lizenz
 
-Dieses Projekt steht unter der **GNU General Public License v3.0**, siehe [LICENSE](LICENSE).
-Stockfish steht ebenfalls unter GPLv3. Details und Quellen: [NOTICE.md](NOTICE.md).
-
-## Tests
-
-```bash
-npm test           # Vitest: Regeln, UCI-Ausgabe, Coach
-npm run test:e2e   # Playwright: Partie, KI-Antwort, illegaler Zug (Desktop und Handy)
-```
+Dieses Projekt steht unter der **GNU General Public License v3.0**, siehe [LICENSE](LICENSE), ebenso Stockfish.
+Die Taktikaufgaben stammen aus der [Lichess-Puzzle-Datenbank](https://database.lichess.org/#puzzles) (CC0).
+Alle Quellen und Lizenzen: [NOTICE.md](NOTICE.md).
