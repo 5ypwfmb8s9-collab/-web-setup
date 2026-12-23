@@ -4,3 +4,5 @@ dist
 public/engine/
 test-results/
 playwright-report/
+.claude/worktrees/
+.claude/settings.local.json

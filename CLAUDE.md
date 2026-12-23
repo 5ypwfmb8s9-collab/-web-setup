@@ -23,6 +23,23 @@
   Playwright für Desktop und Handy (Partie, KI-Antwort, illegaler Zug, Zug zurück, Lernmodus, Lektion)
   und für den fertigen Build (offline, neue Fassung, großes Netz).
 - Ein Test, der fehlschlägt, wird geklärt und nicht entfernt.
-- Vor jedem Commit: `npm run lint`, `npm test`, `npm run build` müssen grün sein.
+- Vor jedem Commit muss `npm run pruefen` grün sein (Lint, Unit-Tests, Build).
 - Kleine, verständliche Commits auf Deutsch.
 - Nichts öffentlich machen (GitHub Pages) ohne ausdrückliche Freigabe.
+
+## Aufgabenverteilung
+
+Qualität geht vor Kosten. Was ein Werkzeug sicher prüft, prüft kein Modell.
+
+| Aufgabe | Wer | Prüfung |
+|---|---|---|
+| Einfach: README, Kommentare, Beschriftungen, Umbenennen, Testdaten | Agent `helfer` | `npm run pruefen`, Hauptsitzung liest den Diff |
+| Mittel: neue Tests, kleine Umbauten in einem Ordner | Hauptsitzung oder `helfer` mit genauem Auftrag | dazu passende Browsertests |
+| Komplex: Architektur, Oberfläche, neue Funktionen | Hauptsitzung | dazu passende Browsertests |
+| Kritisch: `src/coach`, `src/engine`, `src/partie/steuerung.ts`, `src/speicher`, `src/ki`, `public/sw.js`, `vite.config.ts`, `.github` | Hauptsitzung | dazu Agent `pruefer` und alle Browsertests |
+
+- Einen Agenten nur starten, wenn der Auftrag mehrere Dateien betrifft. Kleine Änderungen gehen direkt schneller.
+- Kein Agent committet, pusht oder ändert Tests, damit sie grün werden.
+- Browsertests gezielt: `npx playwright test <datei> --project handy --trace off --reporter=line`. Alle laufen auf GitHub.
+- Externe KI-Dienste und neue Pakete nur nach Freigabe des Nutzers.
+- Dateien ausschnittsweise lesen, Ausgaben kürzen, Bekanntes nicht noch einmal prüfen.

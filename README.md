@@ -60,6 +60,8 @@ npm run dev        # lokaler Server
 npm run lint       # Prüfung mit oxlint
 npm test           # Unit-Tests mit Vitest
 npm run build      # Typprüfung und fertiger Build in dist/
+npm run pruefen    # Lint, Unit-Tests und Build zugleich, zeigt nur Fehler
+npm run verbrauch  # Claude-Verbrauch der Sitzungen auf diesem Rechner, je Modell
 npm run test:e2e   # Browsertests mit Playwright: Desktop, Handy und fertiger Build
 ```
 
@@ -92,8 +94,8 @@ python3 scripts/build_puzzles.py lichess_db_puzzle.csv.zst src/taktik/aufgaben.j
 
 ## Veröffentlichung
 
-Jeder Push auf `claude/schachtrainer-zentrum` baut die App und stellt sie auf GitHub Pages
-(`.github/workflows/pages.yml`).
+Jeder Push auf `claude/schachtrainer-zentrum` prüft und baut die App. Erst wenn auch alle Browsertests
+bestanden sind, geht sie auf GitHub Pages online (`.github/workflows/schachtrainer.yml`).
 
 ## Lizenz
 

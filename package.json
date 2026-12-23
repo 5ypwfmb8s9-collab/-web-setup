@@ -12,7 +12,9 @@
     "test": "vitest run",
     "pretest": "node scripts/copy-engine.mjs",
     "preview": "vite preview",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "pruefen": "node scripts/pruefen.mjs",
+    "verbrauch": "node scripts/verbrauch.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

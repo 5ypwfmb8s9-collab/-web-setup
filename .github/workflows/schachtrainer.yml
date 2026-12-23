@@ -3,6 +3,15 @@ name: Zentrum CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Ein neuer Push macht den alten Lauf überflüssig.
+concurrency:
+  group: zentrum-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -14,9 +23,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/claude/schachtrainer-zentrum'
+        with:
+          path: dist
 
   # Dieselben Tests wie auf dem eigenen Rechner: Desktop, Handy und der fertige Build.
   browser:
@@ -36,3 +50,18 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- --shard=${{ matrix.teil }}/3
+
+  # Online geht nur, was alle Prüfungen bestanden hat.
+  veroeffentlichen:
+    needs: [check, browser]
+    if: github.ref == 'refs/heads/claude/schachtrainer-zentrum' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
