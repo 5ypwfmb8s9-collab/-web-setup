@@ -102,6 +102,8 @@ export interface Bilanz {
   wert: number
   /** Änderung je Figurenart: eigene Figuren minus gegnerische Figuren. */
   arten: Bestand
+  /** Index des Halbzugs, nach dem gezählt wurde. Fehlt, wenn keine Stelle ruhig war. */
+  bis?: number
 }
 
 /**
@@ -127,13 +129,30 @@ export function materialbilanz(fen: string, zuege: string[], farbe: Color, maxim
       arten[a] = ich[a] - start.ich[a] - (er[a] - start.er[a])
       wert += arten[a] * WERT[a]
     }
-    ruhig = { wert, arten }
+    ruhig = { wert, arten, bis: i }
   }
   return ruhig
 }
 
+/** Läufer und Springer sind etwa gleich viel wert: Steht einer gegen den anderen, hebt sich das auf. */
+export function ohneLeichtfigurentausch(arten: Bestand): Bestand {
+  if (arten.n * arten.b >= 0) return arten
+  const paare = Math.min(Math.abs(arten.n), Math.abs(arten.b))
+  return { ...arten, n: arten.n - Math.sign(arten.n) * paare, b: arten.b - Math.sign(arten.b) * paare }
+}
+
+/** Für „gewinnst du …“ und „verlierst du …“: nennt auch den Gegenwert, z. B. „einen Springer für zwei Bauern“. */
+export function tauschText(roh: Bestand): string {
+  const arten = ohneLeichtfigurentausch(roh)
+  const plus = ARTEN.filter((a) => arten[a] > 0)
+  const minus = ARTEN.filter((a) => arten[a] < 0)
+  if (plus.length !== 1 || minus.length !== 1 || materialText(arten).startsWith('die Qualität')) return materialText(arten)
+  return `${anzahl(plus[0], arten[plus[0]])} für ${anzahl(minus[0], -arten[minus[0]])}`
+}
+
 /** Beschreibt Material: „einen Springer“, „die Qualität“, „zwei Bauern“. Positiv gezählt. */
-export function materialText(arten: Bestand): string {
+export function materialText(roh: Bestand): string {
+  const arten = ohneLeichtfigurentausch(roh)
   const plus = ARTEN.filter((a) => arten[a] > 0)
   const minus = ARTEN.filter((a) => arten[a] < 0)
   const wert = ARTEN.reduce((s, a) => s + arten[a] * WERT[a], 0)

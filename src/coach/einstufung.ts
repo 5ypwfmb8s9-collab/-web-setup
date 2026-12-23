@@ -45,6 +45,8 @@ export interface Zugurteil {
   zweiter?: { uci: string; gewinn: number } | null
   /** Name der Eröffnung, wenn der Zug zur Theorie gehört. */
   theorie?: string | null
+  /** Bei einer verpassten Chance: Der Zug des Gegners davor war nachweislich ein Fehler. */
+  geschenk?: true
 }
 
 /** Kann `farbe` nach dem Schlag des Gegners sofort anderswo mindestens gleich viel gewinnen? */
@@ -176,5 +178,6 @@ export function beurteile({ fenVorher, uci, vorher, nachher, vorzug, theorie, ge
     mattNachher: danach.isCheckmate() ? 0 : mattNachher,
     zweiter,
     ...(theorie && verlust <= THEORIE_VERLUST ? { theorie } : {}),
+    ...(bewertung === 'verpasst' && gewinnDavor !== undefined && gewinnVorher - gewinnDavor > 10 ? { geschenk: true as const } : {}),
   }
 }

@@ -12,6 +12,9 @@ function texte(zuege: string[], zug: string): string[] {
 describe('Nachteile eines Zugs', () => {
   it('frühe Dame, mit einem echten Angriff des Gegners', () => {
     expect(texte(['e4', 'c5'], 'Qh5')).toEqual(['Die Dame kommt früh heraus, und vier Leichtfiguren stehen noch auf der Grundreihe. Der Gegner kann sie mit Sf6 angreifen.'])
+    // Ein Schach abwehren oder die Damen tauschen ist etwas anderes.
+    expect(texte(['e4', 'd6', 'Bb5+'], 'Qd7').join(' ')).not.toContain('früh heraus')
+    expect(texte(['e4', 'e5', 'Qg4'], 'Qg5').join(' ')).not.toContain('früh heraus')
   })
   it('übersehener Angriff', () => {
     expect(texte(['e4', 'Nf6'], 'a3')).toContain('Der Bauer auf e4 war schon vorher angegriffen und bleibt es.')

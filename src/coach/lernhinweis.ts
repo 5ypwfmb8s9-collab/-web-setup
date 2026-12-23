@@ -4,6 +4,7 @@ import type { Move } from 'chess.js'
 import type { Zugurteil } from './einstufung'
 import type { Fakt, FaktArt } from './fakten'
 import type { Nachteil } from './nachteile'
+import type { Verlustgrund } from './verlust'
 import type { Thema } from './vergleich'
 
 /** Je Grund ein Merksatz oder mehrere, damit nicht in jeder Partie dieselben stehen. */
@@ -70,10 +71,23 @@ const NACHTEIL: Record<Nachteil['art'], string> = {
   verstellt: 'Halt den Mittelbauern den Weg frei, damit auch die Läufer herauskommen.',
 }
 
+/** Eine Figur ist sofort weg. Der Merksatz gehört zu dem, was den Verlust möglich gemacht hat. */
+const VERLUST: Record<Verlustgrund, string> = {
+  selbst: 'Prüf vor dem Loslassen: Kann der Gegner das Feld schlagen, auf das du ziehst?',
+  geschlagen: 'Zähl vor jedem Schlagen: Wer deckt das Feld, und was ist deine Figur wert?',
+  uebersehen: 'Prüf vor jedem Zug: Ist eine deiner Figuren angegriffen und nicht genug gedeckt?',
+  deckung: 'Bevor eine Figur wegzieht, frag dich: Was hat sie bisher gedeckt?',
+  linie: 'Schau vor jedem Zug, welche Linie oder Diagonale du damit öffnest.',
+  imweg: 'Achte darauf, dass deine Figuren sich nicht gegenseitig die Deckung nehmen.',
+  direkt: 'Prüf vor dem Loslassen: Was kann der Gegner nach diesem Zug schlagen?',
+}
+
 const ANTWORT: Partial<Record<FaktArt, string>> = {
+  zurueck: 'Zähl vor jedem Schlagen: Wer deckt das Feld, und was ist deine Figur wert?',
   gabel: 'Achte auf Felder, von denen der Gegner zwei deiner Figuren zugleich angreifen kann.',
   fesselung: 'Stell wertvolle Figuren nicht auf dieselbe Linie oder Diagonale hintereinander.',
   gewinnt: 'Prüf vor dem Loslassen: Was kann der Gegner nach diesem Zug schlagen?',
+  tausch: 'Rechne einen Abtausch immer zu Ende: Wer schlägt zuletzt, und was bleibt übrig?',
   abzug: 'Schau auch, was hinter der Figur steht, die der Gegner wegziehen kann.',
   mattdrohung: 'Frag dich vor jedem Zug, wo dein König angreifbar ist.',
   schach: 'Prüf nach jedem deiner Züge, welche Schachs der Gegner geben kann.',
@@ -100,7 +114,7 @@ export function hinweisGut(fakten: Fakt[], urteil: Zugurteil, zug: Move): string
   return merksatz(wichtig ?? fakten[0], zug)
 }
 
-export function hinweisSchlecht({ zug, mattDroht, mattVertan, nichtZurueck, nachteil, antwort, entgangen, thema }: {
+export function hinweisSchlecht({ zug, mattDroht, mattVertan, nichtZurueck, verlust, nachteil, antwort, entgangen, kostet, thema }: {
   zug: Move
   /** Nach dem Zug kann der Gegner matt setzen. */
   mattDroht: boolean
@@ -108,18 +122,24 @@ export function hinweisSchlecht({ zug, mattDroht, mattVertan, nichtZurueck, nach
   mattVertan: boolean
   /** Der Gegner hat geschlagen, und Zurückschlagen wäre der beste Zug gewesen. */
   nichtZurueck: boolean
+  /** Der Gegner schlägt sofort etwas, und zwar aus diesem Grund. */
+  verlust: Verlustgrund | null
   nachteil: Nachteil | undefined
   antwort: Fakt | undefined
   /** Material, das der beste Zug gewonnen hätte. */
   entgangen: boolean
+  /** Der Zug verliert Material, aber erst nach mehreren Zügen. */
+  kostet: boolean
   thema: Thema | undefined
 }): string {
   if (mattDroht) return 'Frag dich vor jedem Zug zuerst: Welche Schachs kann der Gegner geben?'
   if (mattVertan) return 'Prüf in jeder Stellung zuerst alle Schachgebote. Matt geht vor Materialgewinn.'
   if (nichtZurueck) return 'Schlägt der Gegner etwas, prüf zuerst, ob du zurückschlagen kannst.'
+  if (verlust) return VERLUST[verlust]
   if (nachteil) return NACHTEIL[nachteil.art]
   if (entgangen) return 'Prüf vor jedem Zug alle Schlagzüge, auch die unscheinbaren.'
   if (antwort && ANTWORT[antwort.art]) return ANTWORT[antwort.art]!
+  if (kostet) return 'Rechne einen Zug weiter: Was ist die stärkste Antwort des Gegners, und was droht danach?'
   if (thema) return LANGFRISTIG[thema]
   return zug.piece === 'p'
     ? LANGFRISTIG.bauern

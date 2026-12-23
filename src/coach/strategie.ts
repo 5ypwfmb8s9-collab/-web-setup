@@ -6,7 +6,7 @@ import { gewinnVon } from '../engine/gewinn'
 import type { Analysezeile } from '../engine/uci'
 import { sanDeutsch, zugInWorten } from '../game/notation'
 import { folgezuege } from './folge'
-import { WERT, beute, materialText, materialbilanz, tauschgewinn, umgekehrt, vorsprung } from './material'
+import { WERT, beute, materialText, materialbilanz, tauschText, tauschgewinn, umgekehrt, vorsprung } from './material'
 import {
   ZENTRUM, andere, bauernVon, eigeneReihe, feldAus, koenigszone, linieVon, profil, reiheVon, schwacheBauern, verbundeneTuerme, vonBauernAngreifbar,
   type Profil, type Seite,
@@ -583,7 +583,7 @@ function dringendes(l: Lage): Anlass | null {
     const ungedeckt = l.spiel.attackers(haengt.feld, l.gegner).length === 0
     return {
       ...sofort, art: 'material', bedarf: 3, titel: `${gross(DEN[haengt.figur])} auf ${haengt.feld} schlagen`,
-      warum: `${SEIN[haengt.figur]} ist ${ungedeckt ? 'nicht gedeckt' : 'nicht genug gedeckt'}. Damit gewinnst du ${materialText(gewinn.arten)}.`,
+      warum: `${SEIN[haengt.figur]} ist ${ungedeckt ? 'nicht gedeckt' : 'nicht genug gedeckt'}. Damit gewinnst du ${tauschText(gewinn.arten)}.`,
       merke: 'Schau vor jedem Zug, welche Figuren des Gegners ungedeckt sind.', felder: [haengt.feld],
     }
   }
@@ -597,7 +597,7 @@ function dringendes(l: Lage): Anlass | null {
   // Ein Bauer am Ende einer langen Variante ist noch kein Grund, alles andere stehen zu lassen.
   if (gewinn.wert >= 2) {
     return {
-      ...sofort, art: 'material', bedarf: 3, titel: `${gross(materialText(gewinn.arten))} gewinnen`,
+      ...sofort, art: 'material', bedarf: 3, titel: `${gross(tauschText(gewinn.arten))} gewinnen`,
       warum: `Mit ${sanDeutsch(erster.zug.san)} beginnt eine Folge, an deren Ende du ${materialText(gewinn.arten)} mehr hast.`,
       merke: 'Rechne Schachs, Schlagzüge und Drohungen bis zum Ende durch.', felder: [], schritte: () => l.haupt.slice(0, 3).map(zugSchritt),
     }
@@ -721,8 +721,8 @@ export function aussicht(fen: string, pv: string[], ich: Color, vorzug: Move | n
   // Von vor dem letzten Zug aus gezählt: Zurückschlagen gleicht nur aus.
   const zurueck = holtZurueck(vorzug, folge[0].zug)
   const bilanz = zurueck ? materialbilanz(vorzug!.before, [vorzug!.lan, ...pv], ich, folge.length + 1) : materialbilanz(fen, pv, ich, folge.length)
-  if (bilanz.wert >= 1) dazu(10, `Du hast ${materialText(bilanz.arten)} gewonnen`)
-  else if (bilanz.wert <= -1) dazu(9, `Du hast ${materialText(umgekehrt(bilanz.arten))} verloren`)
+  if (bilanz.wert >= 1) dazu(10, `Du hast ${tauschText(bilanz.arten)} gewonnen`)
+  else if (bilanz.wert <= -1) dazu(9, `Du hast ${tauschText(umgekehrt(bilanz.arten))} verloren`)
   if (!s.koenigSicher && t.koenigSicher) dazu(8, 'Dein König steht sicher')
   if (s.daheim.length > 0 && t.daheim.length === 0) dazu(7, 'Alle deine Springer und Läufer sind im Spiel')
   else if (s.daheim.length > t.daheim.length) dazu(6, `${gross(ZAHL[s.daheim.length - t.daheim.length])} ${s.daheim.length - t.daheim.length === 1 ? 'Figur' : 'Figuren'} mehr von dir ${s.daheim.length - t.daheim.length === 1 ? 'ist' : 'sind'} im Spiel`)

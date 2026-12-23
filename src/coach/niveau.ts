@@ -1,5 +1,6 @@
 // Passt die Sprache des Coachs an die Spielstärke an: Anfänger bekommen Fachwörter erklärt,
 // starke Spieler zusätzlich die Bewertung in Bauerneinheiten.
+import { cpAusGewinn } from '../engine/gewinn'
 import { STUFEN } from '../engine/stufen'
 import { formatBauern } from './sprache'
 
@@ -19,9 +20,12 @@ export function niveauAusStufe(stufe: number | undefined): Niveau {
   return stufe <= 3 ? 'einfach' : stufe <= 6 ? 'mittel' : 'stark'
 }
 
+/** Namen, die in älteren gespeicherten Partien stehen. */
+const FRUEHER: Record<string, number> = { 'Mittel leicht': 3, 'Mittel schwer': 5 }
+
 /** Aus dem Namen der Stufe, wie er bei gespeicherten Partien steht. */
 export function niveauAusStufenname(name: string): Niveau {
-  return niveauAusStufe(STUFEN.find((s) => s.name === name)?.nummer)
+  return niveauAusStufe(STUFEN.find((s) => s.name === name)?.nummer ?? FRUEHER[name])
 }
 
 /** Aus der Wertung bei Taktikaufgaben. */
@@ -48,8 +52,7 @@ export function begriff(saetze: string[], niveau: Niveau): string | null {
   return BEGRIFFE.find(([muster]) => muster.test(text))?.[1] ?? null
 }
 
-/** Bauernwert zu einer Gewinnchance (Umkehrung von gewinnAusCp). */
+/** Bauernwert zu einer Gewinnchance, z. B. „+1,2“. */
 export function bauernAus(gewinn: number): string {
-  const g = Math.min(97.5, Math.max(2.5, gewinn))
-  return formatBauern(Math.log(g / (100 - g)) / 0.00368208)
+  return formatBauern(cpAusGewinn(gewinn))
 }

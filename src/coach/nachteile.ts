@@ -8,6 +8,10 @@ import { DEN, DER, gross } from './sprache'
 export interface Nachteil {
   art: 'uebersehen' | 'dame-frueh' | 'rochade-verloren' | 'koenigsschutz' | 'zweimal' | 'verstellt'
   text: string
+  /** Bei „uebersehen“: das Feld der angegriffenen Figur. */
+  feld?: Square
+  /** Bei „dame-frueh“: der Angriff, den der Text nennt, und der Text ohne ihn. */
+  angriff?: { lan: string; ohne: string }
 }
 
 const ZAHL = ['', 'eine Leichtfigur steht', 'zwei Leichtfiguren stehen', 'drei Leichtfiguren stehen', 'vier Leichtfiguren stehen']
@@ -41,19 +45,23 @@ export function nachteile(vorher: Chess, zug: Move): Nachteil[] {
   const gegner: Color = farbe === 'w' ? 'b' : 'w'
   const nachher = new Chess(zug.after)
   const eroeffnung = vorher.moveNumber() <= 9
-  const dazu = (art: Nachteil['art'], text: string) => liste.push({ art, text })
+  const dazu = (art: Nachteil['art'], text: string, mehr?: Pick<Nachteil, 'feld' | 'angriff'>) => liste.push({ art, text, ...mehr })
 
   // Schon vorher angegriffen und immer noch zu haben.
   if (!vorher.isCheck() && !nachher.isCheck()) {
     const danach = beute(nachher, gegner)
-    const vergessen = beute(vorher, gegner).find((b) => b.feld !== zug.from && danach.some((d) => d.feld === b.feld && d.gewinn >= b.gewinn))
-    if (vergessen) dazu('uebersehen', `${gross(DER[vergessen.figur])} auf ${vergessen.feld} war schon vorher angegriffen und bleibt es.`)
+    const vergessen = beute(vorher, gegner).filter((b) => b.feld !== zug.from && danach.some((d) => d.feld === b.feld && d.gewinn >= b.gewinn))
+    for (const v of vergessen.slice(0, 2)) dazu('uebersehen', `${gross(DER[v.figur])} auf ${v.feld} war schon vorher angegriffen und bleibt es.`, { feld: v.feld })
   }
 
   const daheim = zuhause(nachher, farbe)
-  if (eroeffnung && zug.piece === 'q' && !zug.captured && daheim >= 3 && zug.to[1] !== GRUND[farbe]) {
+  // Ein Schach abzuwehren oder den Damentausch anzubieten ist kein verfrühter Ausflug.
+  const mussOderTauscht = vorher.isCheck() || nachher.attackers(zug.to, gegner).some((f) => nachher.get(f)?.type === 'q')
+  if (eroeffnung && zug.piece === 'q' && !zug.captured && !mussOderTauscht && daheim >= 3 && zug.to[1] !== GRUND[farbe]) {
     const angriff = angriffAuf(nachher, zug.to as Square, gegner, ['n', 'b', 'p'])
-    dazu('dame-frueh', `Die Dame kommt früh heraus, und ${ZAHL[daheim]} noch auf der Grundreihe.${angriff ? ` Der Gegner kann sie mit ${sanDeutsch(angriff.san)} angreifen.` : ''}`)
+    const ohne = `Die Dame kommt früh heraus, und ${ZAHL[daheim]} noch auf der Grundreihe.`
+    if (angriff) dazu('dame-frueh', `${ohne} Der Gegner kann sie mit ${sanDeutsch(angriff.san)} angreifen.`, { angriff: { lan: angriff.lan, ohne } })
+    else dazu('dame-frueh', ohne)
   }
 
   const rechte = vorher.getCastlingRights(farbe)

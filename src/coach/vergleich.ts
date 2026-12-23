@@ -24,7 +24,8 @@ export function stellungNach(fen: string, folge: string[], anzahl: number): stri
   return spiel.fen()
 }
 
-const neu = (a: Square[], b: Square[]) => a.filter((x) => !b.includes(x))
+/** Bauern aus `a`, die es in `b` auf ihrer Linie nicht gibt. Ein Bauer, der nur weiter vorn steht, ist nicht neu. */
+const neu = (a: Square[], b: Square[]) => a.filter((x) => !b.some((y) => y[0] === x[0]))
 
 /** Alle nennenswerten Unterschiede aus Sicht von `farbe`, der größte zuerst. */
 export function unterschiede(besser: Profil, gespielt: Profil, farbe: Color, warSicher = false, spaeterSicher = false): Unterschied[] {
@@ -62,7 +63,8 @@ export function unterschiede(besser: Profil, gespielt: Profil, farbe: Color, war
   const mitte = (b.zentrum - bg.zentrum) - (g.zentrum - gg.zentrum)
   if (mitte >= 3) dazu('zentrum', 1.4 + mitte * 0.35, 'gibt dir mehr Einfluss im Zentrum', 'Du überlässt dem Gegner mehr Einfluss im Zentrum.')
   const raum = (b.aktivitaet - bg.aktivitaet) - (g.aktivitaet - gg.aktivitaet)
-  if (raum >= 7) {
+  // Steht eine Seite gerade im Schach, lassen sich ihre Felder nicht zählen.
+  if (raum >= 7 && [b, bg, g, gg].every((s) => s.reichweite.size > 0)) {
     dazu('aktivitaet', 1 + raum * 0.12, 'gibt deinen Figuren mehr Felder',
       g.aktivitaet < b.aktivitaet ? `Deine Figuren haben danach weniger Platz: ${g.aktivitaet} statt ${b.aktivitaet} Felder.` : 'Der Gegner bekommt für seine Figuren mehr Platz.')
   }

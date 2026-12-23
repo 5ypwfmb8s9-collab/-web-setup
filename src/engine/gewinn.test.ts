@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gewinnAusCp, gewinnVon, genauigkeitPartie, genauigkeitZug } from './gewinn'
+import { cpAusGewinn, gewinnAusCp, gewinnVon, genauigkeitPartie, genauigkeitZug } from './gewinn'
 
 describe('Gewinnchancen', () => {
   it('ist bei Gleichstand 50 Prozent und symmetrisch', () => {
@@ -38,4 +38,11 @@ describe('Genauigkeit', () => {
     expect(genauigkeitPartie([50, 40]).w).toBeLessThan(75)
     expect(genauigkeitPartie([50, 40]).b).toBe(100)
   })
+})
+
+it('rechnet eine Gewinnchance zurück in Bauernwerte', () => {
+  for (const cp of [-600, -120, 0, 35, 400]) expect(cpAusGewinn(gewinnAusCp(cp))).toBeCloseTo(cp, 5)
+  // An den Rändern begrenzt, sonst käme unendlich heraus.
+  expect(cpAusGewinn(100)).toBeLessThan(1000)
+  expect(cpAusGewinn(0)).toBeGreaterThan(-1000)
 })

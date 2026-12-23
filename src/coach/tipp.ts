@@ -3,7 +3,8 @@
 import { Chess, type Move } from 'chess.js'
 import type { Ergebnis } from '../engine/EngineClient'
 import { findeUci, sanDeutsch } from '../game/notation'
-import { alsSatz, zugFakten, type FaktArt } from './fakten'
+import { alsSatz, type FaktArt } from './fakten'
+import { gepruefteFakten } from './folge'
 import { DEINEN } from './sprache'
 
 export interface Tipp {
@@ -64,7 +65,7 @@ export function tipps(fen: string, analyse: Ergebnis, vorzug?: Move | null): Tip
   const uci = beste?.pv[0] ?? analyse.bestzug
   const zug = uci ? findeUci(spiel, uci) : null
   if (!zug) return []
-  const fakten = zugFakten(spiel, zug, vorzug)
+  const fakten = gepruefteFakten(zug, beste?.pv.slice(1) ?? [], vorzug)
   const matt = beste?.matt !== undefined && beste.matt > 1 ? `Du kannst in ${beste.matt} Zügen matt setzen. Such zuerst nach einem Schach.` : null
   // Gibt der Mattzug kein Schach, wäre „such nach einem Schach“ falsch.
   const idee = matt && !zug.san.includes('+') ? matt.replace(' Such zuerst nach einem Schach.', '') : matt

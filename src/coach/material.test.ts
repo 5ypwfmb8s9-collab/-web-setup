@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { beute, materialText, materialbilanz, tauschgewinn, umgekehrt, vorsprung } from './material'
+import { beute, materialText, materialbilanz, tauschText, tauschgewinn, umgekehrt, vorsprung } from './material'
 
 describe('Tauschgewinn', () => {
   it('rechnet die Schlagfolge zu Ende', () => {
@@ -44,5 +44,18 @@ describe('Vorsprung an Material', () => {
     const fen = '4k3/pp4b1/8/8/8/8/P7/R3K3 w - - 0 1'
     expect(vorsprung(fen, 'w')).toEqual({ figuren: ['r'], wert: 1 })
     expect(vorsprung(fen, 'b')).toEqual({ figuren: ['b', 'p'], wert: 0 })
+  })
+})
+
+describe('Material beim Namen nennen', () => {
+  const nichts = { p: 0, n: 0, b: 0, r: 0, q: 0 }
+  it('nennt bei Gewinn und Verlust den Gegenwert', () => {
+    expect(tauschText({ ...nichts, n: 1, p: -2 })).toBe('einen Springer für zwei Bauern')
+    expect(tauschText({ ...nichts, q: 1, r: -1 })).toBe('die Dame für einen Turm')
+    expect(tauschText({ ...nichts, n: 1 })).toBe('einen Springer')
+  })
+  it('Läufer gegen Springer zählt nicht als Gewinn', () => {
+    expect(materialText({ ...nichts, n: 1, b: -1, p: 1 })).toBe('einen Bauern')
+    expect(tauschText({ ...nichts, n: -1, b: 1, p: 2 })).toBe('zwei Bauern')
   })
 })

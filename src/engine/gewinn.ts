@@ -56,3 +56,9 @@ export function genauigkeitPartie(gewinnWeiss: number[], startFarbe: 'w' | 'b' =
   }
   return { w: seite('w'), b: seite('b') }
 }
+
+/** Umkehrung von gewinnAusCp. An den Rändern begrenzt, dort sagt die Gewinnchance kaum noch etwas über das Material. */
+export function cpAusGewinn(gewinn: number): number {
+  const g = Math.min(97.5, Math.max(2.5, gewinn))
+  return Math.log(g / (100 - g)) / 0.00368208
+}

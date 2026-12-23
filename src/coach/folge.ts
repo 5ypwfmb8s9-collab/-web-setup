@@ -3,7 +3,7 @@ import { Chess, type Color, type Move, type PieceSymbol } from 'chess.js'
 import type { Analysezeile } from '../engine/uci'
 import { sanDeutsch, spieleUci } from '../game/notation'
 import { alsSatz, zugFakten, type Fakt } from './fakten'
-import { materialText, materialbilanz } from './material'
+import { materialbilanz, tauschText } from './material'
 import { DEM, DEN, NAME, gross, liste } from './sprache'
 
 export interface Folgezug {
@@ -81,8 +81,10 @@ export interface Umstaende {
 export function gepruefteFakten(zug: Move, folge: string[], vorzug?: { to: string; captured?: string } | null, { gegnerZieht = false, gewinn = 50 }: Umstaende = {}): Fakt[] {
   const roh = zugFakten(new Chess(zug.before), zug, vorzug, gegnerZieht)
   const bleibt = !roh.some((f) => f.art === 'gewinnt') || folge.length < 2 || materialbilanz(zug.before, [zug.lan, ...folge], zug.color).wert > 0
-  const fakten = roh.map((f) => {
-    if (f.art === 'opfer' && gewinn < 35) return { ...f, gewicht: 5 }
+  // Ein Bauer, den sich der Gegner nicht holen kann oder der gleich zurückkommt, ist kein Opfer.
+  const kostet = zug.piece !== 'p' || Boolean(zug.promotion) || folge.length < 2 || materialbilanz(zug.before, [zug.lan, ...folge], zug.color).wert < 0
+  const fakten = roh.filter((f) => f.art !== 'opfer' || roh.length === 1 || kostet).map((f) => {
+    if (f.art === 'opfer' && gewinn < 35) return { ...f, gewicht: 5, text: f.text.replace(/^stellt (.+) zum Schlagen hin$/, `erlaubt ${gegnerZieht ? 'dir' : 'dem Gegner'}, $1 zu schlagen`) }
     // Ein guter Zug „stellt“ seine Figur nicht hin, er „bietet sie an“.
     if (f.art === 'opfer') return { ...f, text: f.text.replace(/^stellt (.+) zum Schlagen hin$/, 'bietet $1 als Opfer an') }
     if (f.art !== 'gewinnt' || bleibt) return f
@@ -124,7 +126,7 @@ export function plan(folge: Folgezug[], zeile: Pick<Analysezeile, 'matt'> | unde
     // Zurückschlagen versteht sich von selbst und ist kein Plan.
     if (arten.has('zurueck')) continue
     if (arten.has('gewinnt') && gewinn.wert > 0) {
-      if (!tausch) nimm(`gewinn mit ${san} ${materialText(gewinn.arten)}`)
+      if (!tausch) nimm(`gewinn mit ${san} ${tauschText(gewinn.arten)}`)
       tausch = true
     } else if (arten.has('gabel')) nimm(`nutze die Gabel ${san}`)
     else if (arten.has('rochade')) nimm('bring den König mit der Rochade in Sicherheit')

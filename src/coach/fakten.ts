@@ -272,7 +272,8 @@ function berechne(vorher: Chess, zug: Move, vorzug: { to: string; captured?: str
     const kontrolliert = [linie(zug.to) - 1, linie(zug.to) + 1].map((l) => feldAus(l, reihe(zug.to) + (farbe === 'w' ? 1 : -1)))
     for (const feld of kontrolliert) {
       if (!feld || !gegnerAmZug || vorher.get(feld) || vorher.attackers(feld, farbe).some((a) => vorher.get(a)?.type === 'p')) continue
-      const besucher = vorher.attackers(feld, gegner).map((a) => vorher.get(a)?.type).find((t) => t === 'b' || t === 'n')
+      // Eine Figur, die dieser Bauer gerade schlägt, will nirgends mehr hin.
+      const besucher = vorher.attackers(feld, gegner).filter((a) => a !== zug.to).map((a) => vorher.get(a)?.type).find((t) => t === 'b' || t === 'n')
       const inDerNaehe = farbe === 'w' ? reihe(feld) <= 5 : reihe(feld) >= 4
       if (besucher && inDerNaehe) {
         dazu('verhindert', 26, `nimmt ${sie.gegnerZieht ? DEINEM[besucher] : `${DEM[besucher]} des Gegners`} das Feld ${feld}`)
@@ -358,7 +359,8 @@ export function faktenSatz(fakten: Fakt[], anzahlMax = 2): string {
     if (gewaehlt[0] && gewaehlt[0].gewicht >= 70 && f.gewicht < 30) continue
     gewaehlt.push(f)
   }
-  const rang = (f: Fakt) => (HANDLUNG.has(f.art) ? 0 : 1)
+  // „… und erlaubt dem Gegner, den Turm auf h8 zu schlagen“ gehört ans Ende.
+  const rang = (f: Fakt) => (HANDLUNG.has(f.art) && !f.text.startsWith('erlaubt') ? 0 : 1)
   const teile = gewaehlt.sort((a, b) => rang(a) - rang(b)).map((f) => f.text)
   // Zwei Ziele, ein Verb: „greift den Springer auf c6 und den Bauern auf e5 an“.
   const ziele = teile.map((t) => /^greift (?!gleichzeitig)([^,]+) an(, .+)?$/.exec(t))

@@ -9,6 +9,10 @@ export const DEN: Record<PieceSymbol, string> = {
 export const DER: Record<PieceSymbol, string> = {
   p: 'der Bauer', n: 'der Springer', b: 'der Läufer', r: 'der Turm', q: 'die Dame', k: 'der König',
 }
+/** „dein Springer“ */
+export const DEIN: Record<PieceSymbol, string> = {
+  p: 'dein Bauer', n: 'dein Springer', b: 'dein Läufer', r: 'dein Turm', q: 'deine Dame', k: 'dein König',
+}
 /** „dem Springer“ */
 export const DEM: Record<PieceSymbol, string> = {
   p: 'dem Bauern', n: 'dem Springer', b: 'dem Läufer', r: 'dem Turm', q: 'der Dame', k: 'dem König',

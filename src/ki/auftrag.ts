@@ -3,7 +3,7 @@ import { Chess, DEFAULT_POSITION, type Color, type Move, type PieceSymbol } from
 import { besterZug, type Absicht } from '../coach/bester'
 import { SCHLECHT, type Zugurteil } from '../coach/einstufung'
 import { zugFakten } from '../coach/fakten'
-import { beute, materialText, materialbilanz, umgekehrt } from '../coach/material'
+import { beute, materialbilanz, tauschText, umgekehrt } from '../coach/material'
 import { nachteile } from '../coach/nachteile'
 import type { Niveau } from '../coach/niveau'
 import { aussicht, type Kurs } from '../coach/strategie'
@@ -147,7 +147,7 @@ class Akte {
     if (bilanz.wert === 0) this.schreibe('Material am Ende dieser Folge: unverändert.')
     else {
       const gewinnt = bilanz.wert > 0
-      this.schreibe(`Material am Ende dieser Folge: Der ${gewinnt ? 'Spieler' : 'Gegner'} gewinnt ${materialText(gewinnt ? bilanz.arten : umgekehrt(bilanz.arten))}.`)
+      this.schreibe(`Material am Ende dieser Folge: Der ${gewinnt ? 'Spieler' : 'Gegner'} gewinnt ${tauschText(gewinnt ? bilanz.arten : umgekehrt(bilanz.arten))}.`)
       for (const [art, n] of Object.entries(bilanz.arten)) if (n !== 0) this.beute.add(art as PieceSymbol)
       for (const f of teil) if (f.zug.captured) this.beute.add(f.zug.captured)
     }
