@@ -12,7 +12,8 @@ Lernen steht vor Spielen.
   gleitende Figuren, Holzklang und Vibration, Zug zurück, Weiterspielen ab jeder früheren Stellung, PGN-Export.
 - **Coach:** bewertet jeden Zug in elf Kategorien und erklärt ihn. „Dein Plan“ zeigt, wohin es geht und warum,
   die drei besten Züge mit ihrer Fortsetzung auf dem Brett und was der Gegner vorhat.
-- **Zeichnen:** Pfeile und Felder auf jedem Brett, mit der Maus wie bei chess.com, am Handy mit dem Stift.
+- **Zeichnen:** Pfeile und Felder auf jedem Brett, am Handy durch doppeltes Tippen (beim
+  zweiten Mal ziehen gibt einen Pfeil) oder mit dem Stift, mit der Maus wie bei chess.com.
 - **Lernmodus:** stellt vor jedem Zug eine Frage und gibt Tipps in drei Stufen.
 - **Felder-Ansicht:** schwache Felder, Außenposten, offene Diagonalen, gute und schlechte Läufer, Zentrum.
 - **20 Lektionen** mit einem Beispiel auf dem Brett und Aufgaben zum Mitspielen.

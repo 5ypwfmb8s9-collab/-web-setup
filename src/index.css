@@ -136,6 +136,8 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  /* Doppeltes Tippen zeichnet und soll nicht vergrößern. */
+  touch-action: manipulation;
   contain: layout style;
 }
 .brett[data-aktiv],

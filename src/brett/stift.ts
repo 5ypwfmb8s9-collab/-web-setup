@@ -1,5 +1,6 @@
 // Zeichnen auf dem Brett: Pfeile und farbige Felder wie bei chess.com. Mit der Maus geht es immer
-// über die rechte Taste, auf dem Handy über den Stift in der Werkzeugleiste.
+// über die rechte Taste. Doppeltes Tippen zeichnet überall, ohne etwas einzuschalten: Es markiert das
+// Feld, und wer beim zweiten Mal weiterzieht, bekommt einen Pfeil. Farben gibt es über den Stift.
 import { useMemo, useState } from 'react'
 
 export type Zeichenfarbe = 'orange' | 'rot' | 'gruen' | 'blau'

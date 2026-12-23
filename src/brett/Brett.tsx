@@ -37,9 +37,9 @@ interface Props {
   markierungen?: Map<string, Markierung>
   /** Zugsymbole oben rechts an den Figuren. */
   symbole?: { feld: string; art: SymbolArt }[]
-  /** Damit teilt das Brett die Zeichnung mit der Leiste darunter. Ohne geht nur die rechte Maustaste. */
+  /** Damit teilt das Brett die Zeichnung mit der Leiste darunter. Ohne gibt es keine Farbwahl. */
   stift?: Stift
-  /** Gewöhnliches Antippen, also kein Zeichnen. Gemeldet wird es, bevor das Brett selbst reagiert. */
+  /** Gewöhnliches Antippen, also kein Zeichnen. Gemeldet wird es erst, wenn kein zweites Tippen mehr folgt. */
   onAntippen?: () => void
 }
 
@@ -50,6 +50,8 @@ const WAHL: { art: Umwandlung; name: string }[] = [
 ]
 /** Ab dieser Strecke in Pixeln wird aus einem Antippen ein Ziehen. */
 const ZIEHSCHWELLE = 5
+/** So schnell muss das zweite Tippen auf dasselbe Feld folgen, damit es eine Zeichnung beginnt. */
+const DOPPELT_MS = 350
 const SYMBOL_GROESSE = 5.4
 const IST_MAC = /Mac/.test(navigator.platform)
 /** So nah am Bildschirmrand deutet iOS eine Berührung als „zurück“. */
@@ -89,8 +91,11 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   const getippt = useRef<Square | null>(null)
   const eigenerStift = useStift(fen)
   const stift = vonAussen ?? eigenerStift
-  /** Hier hat das Zeichnen begonnen: mit der rechten Maustaste, am Mac auch mit Strg und Klick, oder mit dem Stift. */
-  const ansatz = useRef<{ von: Square; rect: DOMRect; art: 'rechts' | 'strgklick' | 'stift'; zeiger: number } | null>(null)
+  /** Hier hat das Zeichnen begonnen: mit der rechten Maustaste, am Mac auch mit Strg und Klick, mit dem Stift oder durch doppeltes Tippen. */
+  const ansatz = useRef<{ von: Square; rect: DOMRect; art: 'rechts' | 'strgklick' | 'stift' | 'doppelt'; zeiger: number } | null>(null)
+  /** Das letzte Tippen, solange noch ein zweites folgen kann. Erst danach räumt es die Zeichnung weg. */
+  const tipp = useRef<{ feld: Square | null; fen: string; uhr: ReturnType<typeof setTimeout>; raeume: () => void } | null>(null)
+  useEffect(() => () => clearTimeout(tipp.current?.uhr), [])
   const [entwurf, setEntwurf] = useState<{ fen: string; strich: Strich } | null>(null)
 
   // Die Auswahl gilt nur für die Stellung, in der sie getroffen wurde.
@@ -145,9 +150,11 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   // iOS deutet eine Berührung am Rand sonst als „zurück“. Auf dem Brett heißt sie „ziehen“.
   useEffect(() => {
     const el = brettRef.current
-    if (!el || !beruehrbar) return
+    if (!el) return
     const halt = (e: TouchEvent) => {
       if (!e.cancelable || (e.target as Element).closest('button')) return
+      // Ein Brett nur zum Ansehen lässt die Seite rollen, außer das zweite Tippen beginnt gerade einen Pfeil.
+      if (!beruehrbar && !ansatz.current) return
       // Abseits vom Rand braucht der Schalter die Berührung selbst, sonst klopft er nicht.
       const x = e.touches[0]?.clientX ?? 0
       if (mitTastbrett && x > WISCHRAND && x < innerWidth - WISCHRAND) return
@@ -186,7 +193,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     const nach = a && feldAn(e, a.rect)
     if (!a || !nach) return null
     const { shiftKey, altKey, ctrlKey } = e
-    return { von: a.von, nach, farbe: a.art === 'stift' ? stift.farbe : mausfarbe({ shiftKey, altKey, ctrlKey: ctrlKey && a.art === 'rechts' }, nach === a.von) }
+    return { von: a.von, nach, farbe: a.art === 'stift' || a.art === 'doppelt' ? stift.farbe : mausfarbe({ shiftKey, altKey, ctrlKey: ctrlKey && a.art === 'rechts' }, nach === a.von) }
   }
 
   function zeigeEntwurf(e: PointerEvent) {
@@ -194,23 +201,38 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     setEntwurf((alt) => (alt && strich && alt.fen === fen && alt.strich.nach === strich.nach && alt.strich.farbe === strich.farbe ? alt : strich && { fen, strich }))
   }
 
+  /** Nimmt das letzte Tippen aus der Wartezeit. Zählt es als einfaches, räumt es jetzt auf. */
+  function beendeTipp(einfach: boolean) {
+    const t = tipp.current
+    tipp.current = null
+    clearTimeout(t?.uhr)
+    if (einfach) t?.raeume()
+  }
+
   function druecken(e: PointerEvent<HTMLDivElement>) {
     if (offeneWahl || griff.current) return
     const rect = e.currentTarget.getBoundingClientRect()
     const feld = feldAn(e, rect)
-    const art = e.button === 2 ? 'rechts' : IST_MAC && e.button === 0 && e.ctrlKey ? 'strgklick' : stift.an && e.button === 0 ? 'stift' : null
+    const doppelt = e.button === 0 && feld !== null && tipp.current?.feld === feld && tipp.current.fen === fen
+    beendeTipp(!doppelt)
+    const art = e.button === 2 ? 'rechts' : IST_MAC && e.button === 0 && e.ctrlKey ? 'strgklick' : stift.an && e.button === 0 ? 'stift' : doppelt ? 'doppelt' : null
     if (art) {
       if (!feld || ansatz.current) return
       setWahl(null)
+      getippt.current = null
       e.currentTarget.setPointerCapture(e.pointerId)
       ansatz.current = { von: feld, rect, art, zeiger: e.pointerId }
       zeigeEntwurf(e)
       return
     }
     if (e.button !== 0) return
-    // Wie bei chess.com räumt ein normaler Klick die Zeichnung weg.
-    stift.leere()
-    onAntippen?.()
+    // Wie bei chess.com räumt ein normaler Klick die Zeichnung weg. Folgt gleich ein zweiter auf dasselbe
+    // Feld, wird gezeichnet, und was schon da ist, bleibt stehen.
+    const raeume = () => {
+      stift.leere()
+      onAntippen?.()
+    }
+    tipp.current = { feld, fen, raeume, uhr: setTimeout(() => beendeTipp(true), DOPPELT_MS) }
     if (!kannZiehen || !feld) return
     const figur = bild.figuren.find((f) => f.feld === feld)
     if (figur?.farbe === amZug) {
@@ -237,6 +259,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     if (!g.zieht) {
       if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < ZIEHSCHWELLE) return
       g.zieht = true
+      beendeTipp(true)
       tastbrett.current?.klopfe()
       g.el.style.transition = 'none'
       g.el.setAttribute('data-zieht', '')
@@ -308,6 +331,8 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   }
 
   function abbrechen() {
+    // Die Seite rollt: Das war kein Tippen.
+    beendeTipp(false)
     const g = griff.current
     griff.current = null
     ansatz.current = null

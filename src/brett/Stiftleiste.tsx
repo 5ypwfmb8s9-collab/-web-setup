@@ -9,7 +9,7 @@ export function Stiftleiste({ stift }: { stift: Stift }) {
   return (
     <div role="toolbar" aria-label="Zeichnen" className="shrink-0 border-t border-linie bg-grund px-2 pt-2 pb-[max(6px,calc(var(--unten)*0.75))]">
       <p className="px-2 text-[14px] leading-[18px] text-leise">
-        Wische für einen Pfeil, tippe für ein Feld.
+        Wische für einen Pfeil, tippe für ein Feld. Ohne Stift geht es auch: doppelt tippen, für einen Pfeil dabei ziehen.
         <span className="hidden mausgeraet:inline"> Mit der Maus geht es auch ohne Stift: rechte Taste, dazu Umschalt, Alt oder Strg für andere Farben.</span>
       </p>
       <div className="mt-1 flex items-center">
