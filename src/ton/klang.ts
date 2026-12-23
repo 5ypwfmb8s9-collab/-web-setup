@@ -1,4 +1,4 @@
-// Klänge der App, vollständig berechnet. Es gibt keine Tondateien: Holzklopfen aus Rauschen
+// Klänge der App, vollständig berechnet. Es gibt keine Tondateien: Holzfiguren aus Rauschen
 // und gedämpften Schwingungen, Signale aus weichen Einzeltönen. So entsteht kein Lizenzproblem
 // und die Töne funktionieren ohne Netz.
 
@@ -55,12 +55,42 @@ function stoss(ctx: Ctx, ziel: AudioNode, o: { t: number; f: number; guete: numb
   quelle.stop(o.t + o.dauer + 0.02)
 }
 
-/** Holzfigur auf Holzbrett: heller Anschlag, kurzer hohler Körper, etwas Tiefe. */
-function klopfen(ctx: Ctx, ziel: AudioNode, t: number, laut = 1, hoehe = 1) {
-  stoss(ctx, ziel, { t, f: 2300 * hoehe, guete: 0.9, laut: 1.15 * laut, dauer: 0.022 })
-  stoss(ctx, ziel, { t, f: 780 * hoehe, guete: 2.4, laut: 1.3 * laut, dauer: 0.05 })
-  schwingung(ctx, ziel, { t, f: 330 * hoehe, f2: 250 * hoehe, laut: 0.5 * laut, dauer: 0.07 })
-  schwingung(ctx, ziel, { t, f: 155 * hoehe, f2: 110 * hoehe, laut: 0.55 * laut, dauer: 0.1 })
+/** So lange gleitet die Figur, bevor sie aufsetzt. */
+const GLEITEN = 0.07
+
+/**
+ * Schwere Holzfigur setzt auf dem Brett auf. Holz klingt in unharmonischen Teiltönen, die hohen
+ * verstummen zuerst. Dazu kommen der trockene Anschlag und der tiefe Körper des Bretts.
+ */
+function aufsetzen(ctx: Ctx, ziel: AudioNode, t: number, laut = 1, hoehe = 1) {
+  stoss(ctx, ziel, { t, f: 1500 * hoehe, guete: 0.7, laut: 0.75 * laut, dauer: 0.012 })
+  stoss(ctx, ziel, { t, f: 520 * hoehe, guete: 1.6, laut: 1.5 * laut, dauer: 0.045 })
+  ;[[1, 0.42, 0.075], [2.42, 0.2, 0.042], [4.1, 0.08, 0.022]].forEach(([n, l, d]) => schwingung(ctx, ziel, { t, f: 410 * n * hoehe, laut: l * laut, dauer: d, anschlag: 0.001 }))
+  schwingung(ctx, ziel, { t, f: 175 * hoehe, f2: 120 * hoehe, laut: 0.6 * laut, dauer: 0.11, anschlag: 0.002 })
+}
+
+/** Filz auf Holz: leises Reiben, das bis zum Aufsetzen anschwillt. */
+function gleiten(ctx: Ctx, ziel: AudioNode, t: number, laut = 1, dauer = GLEITEN) {
+  const quelle = ctx.createBufferSource()
+  quelle.buffer = rauschPuffer(ctx)
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'bandpass'
+  filter.Q.value = 0.8
+  filter.frequency.setValueAtTime(700, t)
+  filter.frequency.linearRampToValueAtTime(1250, t + dauer)
+  const huelle = ctx.createGain()
+  huelle.gain.setValueAtTime(0.0001, t)
+  huelle.gain.exponentialRampToValueAtTime(0.16 * laut, t + dauer * 0.75)
+  huelle.gain.exponentialRampToValueAtTime(0.0001, t + dauer + 0.015)
+  quelle.connect(filter).connect(huelle).connect(ziel)
+  quelle.start(t)
+  quelle.stop(t + dauer + 0.02)
+}
+
+/** Ein ganzer Zug: gleiten und aufsetzen. */
+function ziehen(ctx: Ctx, ziel: AudioNode, t: number, laut = 0.7, hoehe = 1) {
+  gleiten(ctx, ziel, t, laut)
+  aufsetzen(ctx, ziel, t + GLEITEN, laut, hoehe)
 }
 
 /** Weicher Ton mit etwas Oberton, wie ein Glockenspiel. */
@@ -77,24 +107,25 @@ function dumpf(ctx: Ctx, ziel: AudioNode, t: number, f: number, laut: number, da
 }
 
 const REZEPTE: Record<Klang, (ctx: Ctx, z: AudioNode, t: number) => void> = {
-  zug: (c, z, t) => klopfen(c, z, t, 0.62),
+  zug: (c, z, t) => ziehen(c, z, t),
+  // Figur trifft Figur, die geschlagene kippt zur Seite.
   schlagen: (c, z, t) => {
-    klopfen(c, z, t, 0.5, 1.35)
-    klopfen(c, z, t + 0.042, 0.85, 0.86)
-    stoss(c, z, { t: t + 0.04, f: 3600, guete: 0.7, laut: 0.55, dauer: 0.03 })
+    gleiten(c, z, t, 0.7, 0.04)
+    aufsetzen(c, z, t + 0.04, 0.55, 1.6)
+    aufsetzen(c, z, t + 0.085, 0.85, 0.92)
+    aufsetzen(c, z, t + 0.17, 0.16, 1.9)
   },
   rochade: (c, z, t) => {
-    klopfen(c, z, t, 0.62)
-    klopfen(c, z, t + 0.12, 0.55, 0.9)
+    ziehen(c, z, t, 0.68)
+    ziehen(c, z, t + 0.13, 0.6, 0.88)
   },
   schach: (c, z, t) => {
-    klopfen(c, z, t, 0.62)
-    glocke(c, z, t + 0.03, 880, 0.17, 0.2)
-    glocke(c, z, t + 0.12, 1174.7, 0.17, 0.28)
+    ziehen(c, z, t)
+    glocke(c, z, t + GLEITEN + 0.02, 784, 0.12, 0.26)
   },
   umwandlung: (c, z, t) => {
-    klopfen(c, z, t, 0.6)
-    ;[659.3, 784, 1046.5].forEach((f, i) => glocke(c, z, t + 0.06 + i * 0.07, f, 0.16, 0.3))
+    ziehen(c, z, t)
+    ;[659.3, 784, 1046.5].forEach((f, i) => glocke(c, z, t + 0.13 + i * 0.07, f, 0.14, 0.3))
   },
   // Handy-Lautsprecher geben unter 300 Hz kaum etwas wieder. Tiefe Signale brauchen Obertöne.
   unerlaubt: (c, z, t) => {
