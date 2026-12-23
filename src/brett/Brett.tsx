@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Chess, type Color, type Square } from 'chess.js'
 import { ZUG_SYMBOLE, type SymbolArt } from '../coach/symbole'
 import { NAME } from '../coach/sprache'
@@ -9,6 +9,7 @@ import { useEinstellung } from '../speicher/einstellungen'
 import { ersterAbgleich, gleicheAb } from './abgleich'
 import { figurBild } from './figuren'
 import { feldBei, pfeilPfad, punktVon } from './geometrie'
+import { gleitSchweif, ziehSchweif, type Ziehschweif } from './schweif'
 import { ZEICHENFARBEN, mausfarbe, useStift, type Stift, type Strich } from './stift'
 import { Zugsymbol } from './Zugsymbol'
 
@@ -39,6 +40,8 @@ interface Props {
   symbole?: { feld: string; art: SymbolArt }[]
   /** Damit teilt das Brett die Zeichnung mit der Leiste darunter. Ohne gibt es keine Farbwahl. */
   stift?: Stift
+  /** Dieser König hat verloren und liegt. */
+  gefallen?: Color | null
   /** Gewöhnliches Antippen, also kein Zeichnen. Gemeldet wird es erst, wenn kein zweites Tippen mehr folgt. */
   onAntippen?: () => void
 }
@@ -59,7 +62,7 @@ const WISCHRAND = 32
 
 interface Griff {
   feld: Square
-  el: HTMLElement
+  el: HTMLImageElement
   rect: DOMRect
   startX: number
   startY: number
@@ -68,6 +71,7 @@ interface Griff {
   finger: boolean
   /** Über diesem Feld schwebt die Figur gerade. */
   ueber: Square | null
+  schweif?: Ziehschweif | null
 }
 
 function lage(feld: string, unten: Color): string {
@@ -82,11 +86,12 @@ function feldName(spiel: Chess, feld: Square): string {
   return `${feld}, ${f.color === 'w' ? 'weiße' : 'schwarze'}${endung} ${NAME[f.type]}`
 }
 
-export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerlaubt, pfeile, markierungen, symbole, stift: vonAussen, onAntippen }: Props) {
+export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerlaubt, pfeile, markierungen, symbole, stift: vonAussen, gefallen, onAntippen }: Props) {
   const optionen = useEinstellung('brett')
   const spiel = useMemo(() => new Chess(fen), [fen])
   const brettRef = useRef<HTMLDivElement>(null)
   const zielRef = useRef<HTMLDivElement>(null)
+  const schweifRef = useRef<HTMLDivElement>(null)
   const griff = useRef<Griff | null>(null)
   const getippt = useRef<Square | null>(null)
   const eigenerStift = useStift(fen)
@@ -95,7 +100,10 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   const ansatz = useRef<{ von: Square; rect: DOMRect; art: 'rechts' | 'strgklick' | 'stift' | 'doppelt'; zeiger: number } | null>(null)
   /** Das letzte Tippen, solange noch ein zweites folgen kann. Erst danach räumt es die Zeichnung weg. */
   const tipp = useRef<{ feld: Square | null; fen: string; uhr: ReturnType<typeof setTimeout>; raeume: () => void } | null>(null)
-  useEffect(() => () => clearTimeout(tipp.current?.uhr), [])
+  useEffect(() => () => {
+    clearTimeout(tipp.current?.uhr)
+    griff.current?.schweif?.ende()
+  }, [])
   const [entwurf, setEntwurf] = useState<{ fen: string; strich: Strich } | null>(null)
 
   // Die Auswahl gilt nur für die Stellung, in der sie getroffen wurde.
@@ -122,9 +130,29 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     return spiel.board().flat().find((f) => f?.type === 'k' && f.color === spiel.turn())?.square ?? null
   }, [spiel])
 
+  // Bewegungsunschärfe für alles, was von selbst gleitet. Eine von Hand abgesetzte Figur ist schon am Ziel.
+  const vorher = useRef({ unten, figuren: bild.figuren })
+  useLayoutEffect(() => {
+    const alt = vorher.current
+    vorher.current = { unten, figuren: bild.figuren }
+    const ebene = schweifRef.current
+    if (!ebene || alt.unten !== unten) return
+    const felder = new Map(alt.figuren.map((f) => [f.id, f.feld]))
+    const gezogen = bild.figuren.filter((f) => felder.has(f.id) && felder.get(f.id) !== f.feld)
+    // Mehr als König und Turm bewegt kein Zug. Dann springt die Stellung, und Schweife wären nur Unruhe.
+    if (gezogen.length > 2) return
+    for (const f of gezogen) {
+      const el = brettRef.current?.querySelector<HTMLImageElement>(`[data-figur="${f.id}"]`)
+      if (!el || el.style.transition === 'none') continue
+      const [a, b] = [punktVon(felder.get(f.id)!, unten), punktVon(f.feld, unten)]
+      gleitSchweif(ebene, el, lage(felder.get(f.id)!, unten), lage(f.feld, unten), Math.hypot(a.s - b.s, a.z - b.z))
+    }
+  }, [bild.figuren, unten])
+
   // Ein laufender Griff ist nach einem Stellungswechsel hinfällig.
   useEffect(() => {
     const g = griff.current
+    g?.schweif?.ende()
     if (g && g.el.isConnected) {
       g.el.style.transition = ''
       g.el.removeAttribute('data-zieht')
@@ -236,7 +264,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     if (!kannZiehen || !feld) return
     const figur = bild.figuren.find((f) => f.feld === feld)
     if (figur?.farbe === amZug) {
-      const el = e.currentTarget.querySelector<HTMLElement>(`[data-figur="${figur.id}"]`)
+      const el = e.currentTarget.querySelector<HTMLImageElement>(`[data-figur="${figur.id}"]`)
       if (!el) return
       e.currentTarget.setPointerCapture(e.pointerId)
       griff.current = {
@@ -256,6 +284,8 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     if (!g) return
     // Die rechte Taste bricht einen Zug ab, solange die Figur noch in der Luft ist.
     if (e.buttons & 2) return abbrechen()
+    const q = g.rect.width / 8
+    const groesse = g.finger ? 1.75 : 1.08
     if (!g.zieht) {
       if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < ZIEHSCHWELLE) return
       g.zieht = true
@@ -263,12 +293,13 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       tastbrett.current?.klopfe()
       g.el.style.transition = 'none'
       g.el.setAttribute('data-zieht', '')
+      if (schweifRef.current) g.schweif = ziehSchweif(schweifRef.current, g.el, q, groesse)
     }
-    const q = g.rect.width / 8
     const x = e.clientX - g.rect.left - q / 2
     // Unter dem Finger sieht man nichts. Deshalb schwebt die Figur größer darüber.
     const y = e.clientY - g.rect.top - q / 2 - (g.finger ? q * 0.85 : 0)
-    g.el.style.transform = `translate(${x}px, ${y}px) scale(${g.finger ? 1.75 : 1.08})`
+    g.el.style.transform = `translate(${x}px, ${y}px) scale(${groesse})`
+    g.schweif?.bewege(x, y)
     const ziel = feldAn(e, g.rect)
     if (ziel !== g.ueber) {
       g.ueber = ziel
@@ -300,6 +331,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     }
     const g = griff.current
     griff.current = null
+    g?.schweif?.ende()
     zielRef.current?.removeAttribute('data-sichtbar')
     if (!g) {
       const feld = getippt.current
@@ -335,6 +367,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     beendeTipp(false)
     const g = griff.current
     griff.current = null
+    g?.schweif?.ende()
     ansatz.current = null
     setEntwurf(null)
     zielRef.current?.removeAttribute('data-sichtbar')
@@ -427,6 +460,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
 
       {/* Neue Drehung, neue Ebene: Beim Umdrehen sollen nicht alle Figuren quer übers Brett fliegen. */}
       <div key={unten} aria-hidden="true" className="figuren">
+        <div ref={schweifRef} />
         {bild.geschlagen.map((f) => (
           <img key={`x${f.id}`} src={figurBild(f.farbe, f.art)} alt="" draggable={false} className="figur geschlagen" style={{ transform: lage(f.feld, unten) }} />
         ))}
@@ -439,8 +473,9 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
             src={figurBild(f.farbe, f.art)}
             alt=""
             draggable={false}
+            data-gefallen={f.art === 'k' && f.farbe === gefallen ? '' : undefined}
             className="figur"
-            style={{ transform: lage(f.feld, unten) }}
+            style={{ transform: lage(f.feld, unten) + (f.art === 'k' && f.farbe === gefallen ? ' translateY(3%) rotate(84deg)' : '') }}
           />
         ))}
         <div ref={zielRef} className="ziehziel" />

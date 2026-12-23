@@ -98,6 +98,15 @@
   button:disabled {
     cursor: default;
   }
+  /* Langes Drücken öffnet auf dem Handy sonst eine Vorschau des Links oder markiert die Beschriftung. */
+  a, button, label, nav, h1 {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  img {
+    -webkit-user-drag: none;
+  }
   /* Auf dem iPhone liegt über wichtigen Knöpfen eine unsichtbare Beschriftung, die sie klopfen lässt. */
   button:has(> .tipphaptik) {
     position: relative;
@@ -247,9 +256,27 @@
   will-change: transform;
   transition: transform 210ms cubic-bezier(0.3, 0.1, 0.25, 1);
 }
+/* Der besiegte König legt sich hin. */
+.figur[data-gefallen] {
+  transition: transform 520ms 420ms cubic-bezier(0.5, 0, 0.75, 1.25);
+}
 .figur[data-zieht] {
   z-index: 5;
-  filter: drop-shadow(0 6px 7px rgb(0 0 0 / 0.45));
+  filter: blur(var(--unschaerfe, 0px)) drop-shadow(0 6px 7px rgb(0 0 0 / 0.45));
+}
+/* Bewegungsunschärfe: unscharfe Kopien, die der Figur auf ihrem Weg folgen (src/brett/schweif.ts). */
+.schweif {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+  opacity: 0;
+  filter: blur(var(--unschaerfe));
+  will-change: transform, opacity;
+}
+.schweif[data-hand] {
+  z-index: 4;
 }
 .figur.geschlagen {
   animation: geschlagen 210ms linear forwards;
@@ -348,6 +375,25 @@
 }
 
 /* ---------- Oberfläche ---------- */
+.taste {
+  box-shadow: 0 3px 0 var(--kante);
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out, background-color 150ms, filter 150ms;
+}
+.taste:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--kante);
+}
+.taste:disabled {
+  box-shadow: none;
+}
+/* Beim Start löst die App das Startbild weich ab. */
+.auftritt {
+  animation: grund-rein 220ms ease-out;
+}
+/* Ein Ergebnis, das gerade erst entstanden ist. */
+.frisch {
+  animation: aufpoppen 260ms cubic-bezier(0.2, 1.5, 0.45, 1) backwards;
+}
 /* Listen sind Brettränder: Ihre Symbole stehen auf hellen und dunklen Feldern im Wechsel. */
 .randfeld {
   background-color: var(--color-dunkel);
@@ -418,8 +464,18 @@ html[data-wechsel="gleich"]::view-transition-old(root) {
   animation: gutschrift 1.6s ease-out both;
 }
 
+/* Neue Figur in der Aufstellung: Die Meldung kommt von oben und geht von selbst. */
+@keyframes meldung-oben {
+  0%, 100% { opacity: 0; transform: translateY(-120%); }
+  6%, 93% { opacity: 1; transform: none; }
+}
+.meldung-oben {
+  animation: meldung-oben 4.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .figur { transition: none; }
+  .figur, .figur[data-gefallen], .taste { transition: none; }
+  .frisch, .auftritt, .meldung-oben { animation: none; }
   .figur.geschlagen { animation: none; display: none; }
   .brett-symbol, .blatt, .blatt-grund { animation: none; }
   ::view-transition-group(*),
