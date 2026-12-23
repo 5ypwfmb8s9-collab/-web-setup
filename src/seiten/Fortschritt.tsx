@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChartNoAxesColumn, GraduationCap, History, Repeat, Target, Timer } from 'lucide-react'
+import { useHeute } from '../fortschritt/heute'
 import { Kurve } from '../bausteine/Kurve'
+import { Leer } from '../bausteine/Leer'
 import { Karte, Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite, Unterseite } from '../bausteine/Rahmen'
-import { Knopf } from '../bausteine/Bedienung'
 import { figurBild } from '../brett/figuren'
 import { faellige } from '../fehler/gedaechtnis'
 import { tagName } from '../fortschritt/datum'
 import { naechsteUebung, naechsterSchritt, staerkenUndSchwaechen, tagVon, tagesSerie, themenStand, uebungenProTag, type Schritt } from '../fortschritt/statistik'
 import { LEKTIONEN } from '../lektionen/daten'
-import { gehe } from '../navigation'
 import { useAktivitaeten } from '../speicher/aktivitaeten'
 import { useEinstellung } from '../speicher/einstellungen'
 import { partienLesen, type GespeichertePartie } from '../speicher/partien'
@@ -17,6 +17,7 @@ import { usePlanaufgaben } from '../strategie/nutzung'
 import { planStand } from '../strategie/training'
 import { THEMA_ICON } from '../taktik/symbole'
 import { LERNFOLGE, THEMEN, type Thema } from '../taktik/themen'
+import { Aufstellung } from './Aufstellung'
 import { PartieZeile } from './PartieZeile'
 import { ThemenBalken } from './ThemenStand'
 
@@ -38,7 +39,7 @@ export function Fortschritt() {
   const partien = usePartien()
   const { alle: plaene } = usePlanaufgaben()
   const plaeneGeschafft = [...planStand(aktivitaeten).values()].reduce((s, p) => s + p.geschafft.size, 0)
-  const [heute] = useState(() => new Date())
+  const heute = useHeute()
   const serie = tagesSerie(aktivitaeten, heute)
   const heuteGeuebt = aktivitaeten.some((a) => tagVon(a.zeit) === tagVon(heute))
   const tage = uebungenProTag(aktivitaeten, heute)
@@ -53,6 +54,8 @@ export function Fortschritt() {
       <h2 className="text-[25px] leading-[30px] font-semibold">{serie === 0 ? 'Noch keine Serie' : `${serie} ${serie === 1 ? 'Tag' : 'Tage'} in Folge`}</h2>
       <p className="mt-0.5 text-[16px] leading-[22px] text-leise">{heuteGeuebt ? 'Für heute ist die Serie sicher.' : serie > 0 ? 'Übe heute, damit die Serie weitergeht.' : 'Löse eine Aufgabe, dann beginnt deine Serie.'}</p>
       <Woche tage={tage} heute={heute} />
+
+      <Aufstellung />
 
       <Ueberschrift>Dein nächster Schritt</Ueberschrift>
       <Liste>
@@ -150,10 +153,9 @@ export function AllePartien() {
   return (
     <Unterseite titel="Deine Partien" ziel="/fortschritt">
       {partien?.length === 0 && (
-        <div className="pt-8 text-center">
-          <p className="text-[17px] leading-6">Hier findest du jede beendete Partie wieder und kannst sie analysieren.</p>
-          <Knopf art="haupt" className="mt-5 w-full" onClick={() => gehe('/partie/neu')}>Neue Partie</Knopf>
-        </div>
+        <Leer figuren={[{ s: 1, z: 0, farbe: 'b', art: 'k' }, { s: 1, z: 2, farbe: 'w', art: 'k' }, { s: 3, z: 0, farbe: 'w', art: 'r' }]} weg={[[2, 0], [1, 0]]} titel="Noch keine Partie" knopf="Neue Partie" zu="/partie/neu">
+          <p>Hier findest du jede beendete Partie wieder. Stockfish zeigt dir dann, wo sie sich entschieden hat.</p>
+        </Leer>
       )}
       {partien && partien.length > 0 && <Liste className="mt-1">{partien.map((p) => <PartieZeile key={p.id} p={p} />)}</Liste>}
     </Unterseite>

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Fehlergrenze, SeiteKaputt } from './bausteine/Fehlergrenze'
 import { TabLeiste } from './bausteine/Rahmen'
+import { NeueFigur } from './fortschritt/NeueFigur'
 import { gehe, istVollbild, useOrt, type Ort } from './navigation'
 import { Start } from './seiten/Start'
 import { StrategieSeite } from './seiten/Strategie'
@@ -72,7 +73,8 @@ export default function App() {
   const ort = useOrt()
   const voll = istVollbild(ort)
   return (
-    <div className={voll ? '' : 'breit:pl-[212px]'}>
+    <div className={`auftritt ${voll ? '' : 'breit:pl-[212px]'}`}>
+      <NeueFigur />
       <Fehlergrenze neuBei={ort.pfad} ersatz={<SeiteKaputt />}><Seite ort={ort} /></Fehlergrenze>
       {!voll && <TabLeiste />}
     </div>

@@ -32,6 +32,7 @@ import { THEMEN, THEMEN_GRUPPEN, istThema, motive, type Thema } from '../taktik/
 import { SIGNAL, ursachen, type Ursache } from '../taktik/ursache'
 import { bereiteVor, erklaereFehler, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
+import { HeuteReihe } from './HeuteReihe'
 
 /** Wartezeiten, damit jeder Zug zu sehen ist. */
 const TAKT: Partial<Record<Phase, { ms: number; ereignis: Ereignis }>> = {
@@ -267,7 +268,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
                 )}
               </Geschafft>
             ) : (
-              <>
+              <div className="flex min-h-full flex-col">
                 <Lage
                   phase={stand.phase}
                   fehler={stand.letzterFehler !== null}
@@ -288,7 +289,8 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
                     <b className="font-semibold text-weg">Tipp {stand.tippJetzt} von 3: </b>{tipp.text}
                   </p>
                 )}
-              </>
+                <HeuteReihe typ="taktik" />
+              </div>
             )}
           </section>
         )}
@@ -361,14 +363,14 @@ function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrun
   return (
     <div className="flex flex-col gap-3">
       <div role="status" className="flex items-center gap-3.5">
-        {aufgedeckt ? <Eye aria-hidden="true" className="size-11 shrink-0 text-leise" strokeWidth={1.6} /> : <CircleCheck aria-hidden="true" className={`size-11 shrink-0 ${sauber ? 'text-gut' : 'text-leise'}`} strokeWidth={1.6} />}
+        {aufgedeckt ? <Eye aria-hidden="true" className="size-11 shrink-0 text-leise" strokeWidth={1.6} /> : <CircleCheck aria-hidden="true" className={`frisch size-11 shrink-0 ${sauber ? 'text-gut' : 'text-leise'}`} strokeWidth={1.6} />}
         <div className="flex-1">
           <h2 className="text-[19px] leading-6 font-semibold">{aufgedeckt ? 'Das war die Lösung' : sauber ? 'Gelöst' : 'Am Ende gefunden'}</h2>
           <p className="text-[14px] leading-[18px] text-leise">
             {gewertet?.ergebnis === 'hilfe' ? 'Mit Tipp gelöst, deine Wertung bleibt gleich.' : r.eigen ? `Aus einer echten Partie, geprüft von Stockfish. Schwierigkeit geschätzt: ${r.wertung}` : `Aufgabe mit Wertung ${r.wertung}, ${r.gespielt.toLocaleString('de-DE')} mal gespielt`}
           </p>
         </div>
-        {aenderung !== null && <span aria-label={`Wertung ${aenderung >= 0 ? 'plus' : 'minus'} ${Math.abs(aenderung)}`} className={`text-[22px] font-semibold tabular-nums ${aenderung >= 0 ? 'text-gut' : 'text-schlecht'}`}>{aenderung >= 0 ? '+' : '−'}{Math.abs(aenderung)}</span>}
+        {aenderung !== null && <span aria-label={`Wertung ${aenderung >= 0 ? 'plus' : 'minus'} ${Math.abs(aenderung)}`} className={`frisch text-[22px] font-semibold tabular-nums ${aenderung >= 0 ? 'text-gut' : 'text-schlecht'}`}>{aenderung >= 0 ? '+' : '−'}{Math.abs(aenderung)}</span>}
       </div>
       {children}
       {ki.text?.idee && <p className="ki-text text-[16px] leading-[22px]"><b className="font-semibold">Warum es klappt: </b>{ki.text.idee}</p>}

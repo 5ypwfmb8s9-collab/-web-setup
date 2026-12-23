@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Color, PieceSymbol } from 'chess.js'
-import { BookOpen, CalendarDays, Cpu, Flag, Repeat, Swords, Timer } from 'lucide-react'
+import { BookOpen, CalendarDays, Cpu, Flag, Flame, Repeat, Swords, Timer } from 'lucide-react'
+import { useHeute } from '../fortschritt/heute'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
+import { Tagesbauer } from '../bausteine/Tagesbauer'
 import { figurBild } from '../brett/figuren'
 import { KURSE, LINIEN } from '../eroeffnung/kurse'
 import { ausKursen } from '../eroeffnung/lernstand'
 import { faellige } from '../fehler/gedaechtnis'
-import { naechsteUebung, tagesSerie, themenStand } from '../fortschritt/statistik'
+import { naechsteUebung, tagesSerie, themenStand, uebungenProTag } from '../fortschritt/statistik'
 import { LEKTIONEN } from '../lektionen/daten'
 import { gehe } from '../navigation'
 import { usePartie } from '../partie/laufend'
@@ -20,6 +22,9 @@ import { amZugText, aufgabeDesTages, loeserFarbe } from '../taktik/aufgaben'
 import { useAufgaben } from '../taktik/nutzung'
 import { LERNFOLGE, THEMEN, type Thema } from '../taktik/themen'
 
+/** Die jüngste Partie vom letzten Besuch der Seite. So springt die Liste beim Zurückkommen nicht. */
+let bekannt: GespeichertePartie | null = null
+
 export function Start() {
   const laufend = usePartie()
   const aktivitaeten = useAktivitaeten()
@@ -27,15 +32,19 @@ export function Start() {
   const geloest = useEinstellung('lektionen')
   const { rekord } = useEinstellung('sturm')
   const { alle } = useAufgaben()
-  const [heute] = useState(() => new Date())
-  const [letzte, setLetzte] = useState<GespeichertePartie | null>(null)
+  const heute = useHeute()
+  const [letzte, setLetzte] = useState(bekannt)
   useEffect(() => {
     let da = true
-    void partienLesen().then((p) => da && setLetzte(p[0] ?? null))
+    void partienLesen().then((p) => {
+      bekannt = p[0] ?? null
+      if (da) setLetzte(bekannt)
+    })
     return () => { da = false }
   }, [])
 
   const serie = useMemo(() => tagesSerie(aktivitaeten, heute), [aktivitaeten, heute])
+  const uebungen = useMemo(() => uebungenProTag(aktivitaeten, heute, 1)[0].anzahl, [aktivitaeten, heute])
   const tag = useMemo(() => (alle ? aufgabeDesTages(alle, heute) : null), [alle, heute])
   const uebung = useMemo(() => naechsteUebung(themenStand(aktivitaeten), LERNFOLGE), [aktivitaeten])
   const thema = uebung.thema as Thema
@@ -46,14 +55,22 @@ export function Start() {
   const offen = laufend && !laufend.ende ? laufend : null
 
   return (
-    <TabSeite titel="Zentrum" weit neben={serie > 0 && <span className="text-[16px] text-leise">{serie} {serie === 1 ? 'Tag' : 'Tage'} in Folge</span>}>
+    <TabSeite titel="Zentrum" weit neben={serie > 0 && (
+      <span className="flex items-center gap-1.5 text-[16px] text-leise">
+        <Flame aria-hidden="true" className={`size-[19px] ${uebungen > 0 ? 'text-weg' : 'text-matt'}`} fill={uebungen > 0 ? 'currentColor' : 'none'} strokeWidth={1.9} />
+        {serie} {serie === 1 ? 'Tag' : 'Tage'} in Folge
+      </span>
+    )}>
       <div className="breit:grid breit:grid-cols-[min(44%,500px)_minmax(0,1fr)] breit:items-start breit:gap-7 lg:gap-11">
-        {/* Die vier Felder in der Mitte des Bretts, hell und dunkel wie d5, e5, d4 und e4. */}
-        <div className="-mx-4 grid grid-cols-2 breit:mx-0">
-          <Mittelfeld zu="/partie/neu" titel="Spielen" text="Neue Partie gegen Stockfish" farbe="b" figur="k" hell />
-          <Mittelfeld zu={`/aufgaben/t/${thema}`} titel="Taktik" text={uebung.stand ? `${THEMEN[thema].name}, ${uebung.stand.richtig} von ${uebung.stand.gesamt} gelöst` : THEMEN[thema].name} farbe="w" figur="n" />
-          <Mittelfeld zu={`/aufgaben/plan/${plan}`} titel="Strategie" text={PLAENE[plan].name} farbe="w" figur="b" />
-          <Mittelfeld zu={lektion ? `/lernen/${lektion.id}` : '/lernen'} titel="Lernen" text={lektion ? `Lektion ${lektion.id}: ${lektion.titel}` : 'Alle Lektionen geschafft'} farbe="b" figur="p" hell />
+        <div>
+          <Tagesbauer uebungen={uebungen} />
+          {/* Die vier Felder in der Mitte des Bretts, hell und dunkel wie d5, e5, d4 und e4. */}
+          <div className="-mx-4 grid grid-cols-2 breit:mx-0">
+            <Mittelfeld zu="/partie/neu" titel="Spielen" text="Neue Partie gegen Stockfish" farbe="b" figur="k" hell />
+            <Mittelfeld zu={`/aufgaben/t/${thema}`} titel="Taktik" text={uebung.stand ? `${THEMEN[thema].name}, ${uebung.stand.richtig} von ${uebung.stand.gesamt} gelöst` : THEMEN[thema].name} farbe="w" figur="n" />
+            <Mittelfeld zu={`/aufgaben/plan/${plan}`} titel="Strategie" text={PLAENE[plan].name} farbe="w" figur="b" />
+            <Mittelfeld zu={lektion ? `/lernen/${lektion.id}` : '/lernen'} titel="Lernen" text={lektion ? `Lektion ${lektion.id}: ${lektion.titel}` : 'Alle Lektionen geschafft'} farbe="b" figur="p" hell />
+          </div>
         </div>
 
         <div className="breit:-mt-8">
@@ -69,7 +86,7 @@ export function Start() {
               />
             )}
             {eigene > 0 && <Zeile icon={Repeat} titel="Meine Fehler" text={eigene === 1 ? 'Eine Stellung aus deinen Partien steht an' : `${eigene} Stellungen aus deinen Partien stehen an`} aktion="Üben" zu="/aufgaben/meine/ueben" />}
-            {tag && <Zeile icon={CalendarDays} titel="Aufgabe des Tages" text={gesehen.has(tag.id) ? 'Schon gelöst, morgen kommt eine neue' : amZugText(loeserFarbe(tag))} aktion={gesehen.has(tag.id) ? 'Ansehen' : 'Lösen'} zu="/aufgaben/tag" />}
+            <Zeile icon={CalendarDays} titel="Aufgabe des Tages" text={!tag ? 'Jeden Tag eine andere' : gesehen.has(tag.id) ? 'Schon versucht, morgen kommt eine neue' : amZugText(loeserFarbe(tag))} aktion={tag && gesehen.has(tag.id) ? 'Ansehen' : 'Lösen'} zu="/aufgaben/tag" />
             <Zeile icon={BookOpen} titel="Eröffnungen" text={varianten > 0 ? `${varianten} von ${LINIEN} Varianten gelernt` : `${KURSE.length} Eröffnungen, Zug für Zug erklärt`} aktion="Lernen" zu="/lernen/eroeffnungen" />
             {letzte && <LetztePartie p={letzte} />}
             <Zeile icon={Timer} titel="Aufgaben-Sturm" text={rekord > 0 ? `3 Minuten, dein Rekord liegt bei ${rekord}` : '3 Minuten, so viele Aufgaben wie möglich'} aktion="Starten" zu="/aufgaben/sturm" />

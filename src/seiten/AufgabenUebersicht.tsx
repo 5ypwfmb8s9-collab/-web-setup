@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Knopf } from '../bausteine/Bedienung'
+import { useHeute } from '../fortschritt/heute'
+import { Leer } from '../bausteine/Leer'
 import { Kurve } from '../bausteine/Kurve'
 import { Karte, Ueberschrift } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
 import { tagName } from '../fortschritt/datum'
 import { MINDEST_VERSUCHE, staerkenUndSchwaechen, themenStand } from '../fortschritt/statistik'
-import { gehe } from '../navigation'
 import { useAktivitaeten } from '../speicher/aktivitaeten'
 import { useEinstellung } from '../speicher/einstellungen'
 import { THEMEN, istThema } from '../taktik/themen'
@@ -15,7 +15,7 @@ export function AufgabenUebersicht() {
   const aktivitaeten = useAktivitaeten()
   const { wertung } = useEinstellung('taktikWertung')
   const { rekord } = useEinstellung('sturm')
-  const [heute] = useState(() => new Date())
+  const heute = useHeute()
   const versuche = useMemo(() => aktivitaeten.filter((a) => a.typ === 'taktik'), [aktivitaeten])
   const gewertet = useMemo(() => versuche.filter((a) => a.wertung !== undefined && !a.hilfe && !a.wiederholt), [versuche])
   const stand = useMemo(() => themenStand(aktivitaeten), [aktivitaeten])
@@ -28,10 +28,9 @@ export function AufgabenUebersicht() {
   if (versuche.length === 0) {
     return (
       <Unterseite titel="Aufgabenübersicht" ziel="/aufgaben">
-        <div className="pt-8 text-center">
-          <p className="text-[17px] leading-6">Löse ein paar Aufgaben, dann siehst du hier deine Wertung, deine Stärken und deine Schwächen.</p>
-          <Knopf art="haupt" className="mt-5 w-full" onClick={() => gehe('/aufgaben/t/mix')}>Erste Aufgabe lösen</Knopf>
-        </div>
+        <Leer figuren={[{ s: 0, z: 0, farbe: 'b', art: 'k' }, { s: 2, z: 0, farbe: 'b', art: 'q' }, { s: 1, z: 2, farbe: 'w', art: 'n' }]} weg={[[0, 0], [2, 0]]} titel="Wo stehst du?" knopf="Erste Aufgabe lösen" zu="/aufgaben/t/mix">
+          <p>Löse ein paar Aufgaben, dann siehst du hier deine Wertung, deine Stärken und deine Schwächen.</p>
+        </Leer>
       </Unterseite>
     )
   }

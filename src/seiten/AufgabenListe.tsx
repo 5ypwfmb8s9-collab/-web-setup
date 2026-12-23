@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { BookOpen, ChartNoAxesColumn, History, Repeat, Timer } from 'lucide-react'
+import { useHeute } from '../fortschritt/heute'
 import { Knopf, Reiter } from '../bausteine/Bedienung'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
@@ -50,7 +51,7 @@ function Taktik() {
   }
   return (
     <>
-      {alle ? <TagesAufgabe alle={alle} /> : !fehler && <p className="mt-6 text-leise">Aufgaben werden geladen …</p>}
+      {alle ? <TagesAufgabe alle={alle} /> : !fehler && <Platzhalter />}
       {fehler && (
         <div className="mt-6 rounded-[10px] bg-karte p-4">
           <p>Die Aufgaben konnten nicht geladen werden. Prüf deine Verbindung und versuch es noch einmal.</p>
@@ -77,9 +78,21 @@ function Taktik() {
 }
 
 /** Eine Stellung für heute, für alle dieselbe. Das Brett steht am Rand wie die Felder der Listen darunter. */
+/** Hält den Platz der Aufgabe des Tages frei, bis die Aufgaben da sind. */
+function Platzhalter() {
+  return (
+    <div role="status" aria-label="Aufgaben werden geladen" className="-mx-4 mt-5 flex items-stretch bg-karte breit:mx-0">
+      <MiniBrett fen="8/8/8/8/8/8/8/8 w - - 0 1" className="w-[47%] max-w-[250px] shrink-0 opacity-60" />
+      <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col gap-2.5 p-4 pt-5">
+        {['w-4/5 h-5', 'w-full h-3.5', 'w-2/3 h-3.5'].map((b) => <span key={b} className={`rounded-[4px] bg-karte-hoch ${b}`} />)}
+      </span>
+    </div>
+  )
+}
+
 function TagesAufgabe({ alle }: { alle: Raetsel[] }) {
   const gesehen = useGesehen()
-  const [heute] = useState(() => new Date())
+  const heute = useHeute()
   const r = useMemo(() => aufgabeDesTages(alle, heute), [alle, heute])
   if (!r) return null
   const s = aufgabenStellung(r)

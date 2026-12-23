@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from 'react'
 import { Check, Search, X } from 'lucide-react'
 import { useHaptik, vibriere } from '../haptik/haptik'
 import { Tipphaptik } from '../haptik/Tipphaptik'
@@ -14,10 +14,11 @@ export function Knopf({ children, onClick, art = 'normal', disabled, className, 
   'aria-expanded'?: boolean
 }) {
   const farbe = {
-    haupt: 'bg-text text-tinte font-semibold hover:bg-white active:brightness-90',
-    normal: 'bg-karte-hoch text-text font-medium hover:brightness-112 active:brightness-90',
+    // Die Kante unten lässt sich wie eine Taste eindrücken.
+    haupt: 'taste bg-text text-tinte font-semibold [--kante:#b5ae9d] hover:bg-white',
+    normal: 'taste bg-karte-hoch text-text font-medium [--kante:#222b50] hover:brightness-112',
     leise: 'text-weg font-medium hover:bg-karte active:bg-karte-hoch',
-    gefahr: 'bg-karte-hoch text-schlecht font-medium hover:brightness-112 active:brightness-90',
+    gefahr: 'taste bg-karte-hoch text-schlecht font-medium [--kante:#222b50] hover:brightness-112',
   }[art]
   return (
     <button
@@ -136,7 +137,11 @@ export function Reiter<T extends string>({ wert, onChange, wahl, name }: {
   )
 }
 
-/** Blatt, das von unten hereinfährt. Schließt mit Escape, Tippen daneben oder dem Kreuz. */
+/** Ab dieser Strecke in Pixeln oder diesem Tempo in Pixeln je Millisekunde schließt das Wischen nach unten ein Blatt. */
+const WISCH_WEG = 90
+const WISCH_TEMPO = 0.5
+
+/** Blatt, das von unten hereinfährt. Schließt mit Escape, Tippen daneben, dem Kreuz oder, auf dem Handy, durch Wischen nach unten. */
 export function Blatt({ titel, offen, onZu, children }: { titel: string; offen: boolean; onZu: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -145,18 +150,52 @@ export function Blatt({ titel, offen, onZu, children }: { titel: string; offen: 
     if (offen && !d.open) d.showModal()
     if (!offen && d.open) d.close()
   }, [offen])
+  const wisch = useRef<{ y: number; zeit: number } | null>(null)
   if (!offen) return null
+
+  /** Fährt hinaus und schließt dann. */
+  function raus() {
+    const d = ref.current
+    if (!d || matchMedia('(prefers-reduced-motion: reduce)').matches) return onZu()
+    d.animate([{ transform: 'translateY(100%)' }], { duration: 170, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.then(onZu, onZu)
+  }
+  function wische(e: PointerEvent) {
+    const d = ref.current
+    if (!d || !wisch.current) return
+    const strecke = Math.max(0, e.clientY - wisch.current.y)
+    if (e.type === 'pointermove') {
+      d.style.transform = `translateY(${strecke}px)`
+      return
+    }
+    const tempo = strecke / Math.max(1, e.timeStamp - wisch.current.zeit)
+    wisch.current = null
+    if (e.type === 'pointerup' && (strecke > WISCH_WEG || (strecke > 24 && tempo > WISCH_TEMPO))) return raus()
+    d.style.transform = ''
+    if (strecke > 0) d.animate([{ transform: `translateY(${strecke}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' })
+  }
+
   return (
     <dialog
       ref={ref}
       aria-label={titel}
       onClose={onZu}
-      onClick={(e) => { if (e.target === ref.current) onZu() }}
+      onClick={(e) => { if (e.target === ref.current) raus() }}
       className="blatt fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[86dvh] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-t-[14px] bg-grund px-4 pt-3 pb-[calc(var(--unten)+18px)] text-text shadow-[0_-1px_0_var(--color-linie)] backdrop:bg-tief/75 breit:top-1/2 breit:bottom-auto breit:-translate-y-1/2 breit:rounded-[14px] breit:shadow-[0_0_0_1px_var(--color-linie)]"
     >
-      <div className="mb-3 flex items-center justify-between">
+      <div
+        className="-mx-4 -mt-3 mb-3 flex touch-none items-center justify-between px-4 pt-5 breit:touch-auto breit:pt-3"
+        onPointerDown={(e) => {
+          if (e.pointerType === 'mouse' || (e.target as Element).closest('button')) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          wisch.current = { y: e.clientY, zeit: e.timeStamp }
+        }}
+        onPointerMove={wische}
+        onPointerUp={wische}
+        onPointerCancel={wische}
+      >
+        <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-matt/60 breit:hidden" />
         <h2 className="text-[22px] leading-7 font-semibold">{titel}</h2>
-        <button type="button" onClick={onZu} aria-label="Schließen" className="-mr-2 flex size-11 items-center justify-center rounded-full text-leise hover:bg-karte">
+        <button type="button" onClick={raus} aria-label="Schließen" className="-mr-2 flex size-11 items-center justify-center rounded-full text-leise hover:bg-karte">
           <X className="size-6" aria-hidden="true" />
         </button>
       </div>

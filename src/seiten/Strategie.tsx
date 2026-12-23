@@ -28,6 +28,7 @@ import { SPIELRAUM, bekannterZug, dientZiel, naechstePlanaufgabe, planfrageZu, v
 import { usePlanaufgaben } from '../strategie/nutzung'
 import { beurteileVersuch, bereiteVor, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
+import { HeuteReihe } from './HeuteReihe'
 
 const GEGNERZUG_MS = 650
 const FALSCH_MS = 1000
@@ -255,12 +256,13 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
                 <p className="mt-2 text-[14.5px] leading-[18px] text-matt">Aus einer Partie zweier Spieler mit etwa {Math.round(a.elo / 50) * 50} Wertungspunkten auf Lichess.</p>
               </>
             ) : phase === 'gegner' || phase === 'plan' ? (
-              <>
+              <div className="flex min-h-full flex-col">
                 <h2 className="mb-2.5 text-[18px] leading-6 font-semibold">Welcher Plan passt hier?</h2>
                 <Antworten optionen={frage.optionen} richtig={frage.richtig} antwort={null} onAntwort={(i) => { setMeldung(null); setAntwort(i); setPhase('zug') }} />
                 {blick && <p role="status" className="mt-3 rounded-[10px] bg-karte px-3 py-2.5 text-[16px] leading-[22px]"><b className="font-semibold text-weg">Tipp: </b>{frage.blick}</p>}
                 {meldung && <p role="alert" className="mt-2.5 text-[16px] leading-[22px] text-leise">{meldung}</p>}
-              </>
+                <HeuteReihe typ="strategie" />
+              </div>
             ) : (
               <>
                 {versuch ? (

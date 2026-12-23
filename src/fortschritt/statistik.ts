@@ -129,3 +129,24 @@ export function naechsterSchritt(eigeneFehler: number, uebung: Uebung, lektion: 
   if (uebung.grund !== 'schwach' && lektion !== null) return { art: 'lektion', id: lektion }
   return { art: 'uebung', uebung }
 }
+
+/** Längste Tagesserie, die es je gab. */
+export function besteSerie(aktivitaeten: Aktivitaet[]): number {
+  const tage = [...new Set(aktivitaeten.map((a) => tagVon(a.zeit)))].sort()
+  let beste = 0
+  let serie = 0
+  let davor: string | null = null
+  for (const t of tage) {
+    const [j, m, d] = t.split('-').map(Number)
+    serie = davor === tagVon(new Date(j, m - 1, d - 1, 12)) ? serie + 1 : 1
+    beste = Math.max(beste, serie)
+    davor = t
+  }
+  return beste
+}
+
+/** So viele Übungen bringen den Tagesbauer von der zweiten auf die achte Reihe. */
+export const TAGESZIEL = 6
+
+/** Auf welcher Reihe der Tagesbauer steht: Er beginnt auf der zweiten und geht mit jeder Übung ein Feld weiter. */
+export const bauernReihe = (uebungen: number) => 2 + Math.min(TAGESZIEL, uebungen)

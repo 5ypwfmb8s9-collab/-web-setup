@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { CircleCheck, CircleX, Lightbulb, RotateCcw } from 'lucide-react'
+import { useHeute } from '../fortschritt/heute'
 import { Knopf } from '../bausteine/Bedienung'
+import { Leer } from '../bausteine/Leer'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
 import { tagName } from '../fortschritt/datum'
 import { offeneFehler, tagVon, type Aktivitaet } from '../fortschritt/statistik'
-import { gehe } from '../navigation'
 import { useAktivitaeten } from '../speicher/aktivitaeten'
 import type { Raetsel } from '../taktik/aufgaben'
 import { useAufgaben } from '../taktik/nutzung'
@@ -17,7 +18,7 @@ const SEITE = 36
 export function AufgabenVerlauf() {
   const { alle } = useAufgaben()
   const aktivitaeten = useAktivitaeten()
-  const [heute] = useState(() => new Date())
+  const heute = useHeute()
   const [anzahl, setAnzahl] = useState(SEITE)
   const nachId = useMemo(() => new Map(alle?.map((r) => [r.id, r])), [alle])
   const versuche = useMemo(() => aktivitaeten.filter((a) => a.typ === 'taktik' && a.raetselId).sort((a, b) => b.zeit.localeCompare(a.zeit)), [aktivitaeten])
@@ -37,10 +38,9 @@ export function AufgabenVerlauf() {
   return (
     <Unterseite titel="Aufgabenverlauf" ziel="/aufgaben">
       {versuche.length === 0 && (
-        <div className="pt-8 text-center">
-          <p className="text-[17px] leading-6">Hier findest du jede Aufgabe wieder, die du versucht hast.</p>
-          <Knopf art="haupt" className="mt-5 w-full" onClick={() => gehe('/aufgaben/t/mix')}>Erste Aufgabe lösen</Knopf>
-        </div>
+        <Leer figuren={[{ s: 0, z: 2, farbe: 'w', art: 'r', blass: true }, { s: 3, z: 2, farbe: 'w', art: 'r' }]} weg={[[0, 2], [1, 2], [2, 2], [3, 2]]} titel="Noch keine Versuche" knopf="Erste Aufgabe lösen" zu="/aufgaben/t/mix">
+          <p>Hier findest du jede Aufgabe wieder, die du versucht hast, und kannst sie noch einmal lösen.</p>
+        </Leer>
       )}
       {offen.length > 0 && (
         <Liste className="mt-1">

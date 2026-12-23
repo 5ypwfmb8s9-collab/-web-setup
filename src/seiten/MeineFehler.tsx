@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Chess } from 'chess.js'
 import { Knopf } from '../bausteine/Bedienung'
+import { Leer } from '../bausteine/Leer'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
 import { MiniBrett } from '../brett/MiniBrett'
@@ -29,9 +30,10 @@ export function MeineFehler() {
   if (liste.length === 0) {
     return (
       <Unterseite titel="Meine Fehler" ziel="/aufgaben">
-        <p className="text-[16px] leading-[23px]">Hier entstehen Aufgaben aus deinen eigenen Partien. Machst du gegen Stockfish einen Fehler, merkt sich die App die Stellung und legt sie dir später wieder vor.</p>
-        <p className="mt-2.5 text-[16px] leading-[23px] text-leise">Ältere Partien kommen dazu, wenn du ihre Analyse öffnest. Alles bleibt auf diesem Gerät.</p>
-        <Knopf art="haupt" className="mt-5 w-full" onClick={() => gehe('/partie/neu')}>Partie spielen</Knopf>
+        <Leer figuren={[{ s: 0, z: 0, farbe: 'b', art: 'b' }, { s: 2, z: 2, farbe: 'w', art: 'q' }]} weg={[[0, 0], [1, 1], [2, 2]]} titel="Aus Fehlern werden Aufgaben" knopf="Partie spielen" zu="/partie/neu">
+          <p>Machst du gegen Stockfish einen Fehler, merkt sich die App die Stellung und legt sie dir später wieder vor.</p>
+          <p>Ältere Partien kommen dazu, wenn du ihre Analyse öffnest. Alles bleibt auf diesem Gerät.</p>
+        </Leer>
       </Unterseite>
     )
   }

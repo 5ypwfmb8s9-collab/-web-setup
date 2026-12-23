@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Check, CircleCheck, CircleX, Flame, Timer, X } from 'lucide-react'
+import { Check, CircleX, Flame, Timer, Trophy, X } from 'lucide-react'
 import { Knopf } from '../bausteine/Bedienung'
 import { BrettSeite, Unterseite } from '../bausteine/Rahmen'
 import { Ueberschrift } from '../bausteine/Liste'
@@ -57,10 +57,21 @@ export function Sturm() {
   return (
     <Unterseite titel="Aufgaben-Sturm" ziel="/aufgaben">
       {abschluss ? <Bilanz a={abschluss} /> : (
-        <div className="flex flex-col items-center gap-1 pt-6 pb-2 text-center">
-          <Timer aria-hidden="true" className="size-16 text-weg" strokeWidth={1.5} />
-          <p className="mt-2 text-[17px] leading-6">Löse in 3 Minuten so viele Aufgaben, wie du schaffst. Sie werden immer schwerer.</p>
-        </div>
+        <>
+          <div className="-mx-4 grid grid-cols-2 text-tinte breit:mx-0">
+            <div className="flex aspect-[4/3] flex-col justify-end bg-hell p-4">
+              <Timer aria-hidden="true" className="mb-auto size-8" strokeWidth={1.8} />
+              <p className="font-titel text-[52px] leading-[52px] font-semibold tabular-nums">3:00</p>
+              <p className="text-[15px] leading-[19px]">Minuten auf der Uhr</p>
+            </div>
+            <div className="flex aspect-[4/3] flex-col justify-end bg-dunkel p-4">
+              <Trophy aria-hidden="true" className="mb-auto size-8" strokeWidth={1.8} />
+              <p className="font-titel text-[52px] leading-[52px] font-semibold tabular-nums">{rekord}</p>
+              <p className="text-[15px] leading-[19px]">{rekord > 0 ? 'Dein Rekord' : 'Noch kein Rekord'}</p>
+            </div>
+          </div>
+          <p className="mt-5 text-[17px] leading-6">Löse so viele Aufgaben, wie du schaffst. Sie werden immer schwerer.</p>
+        </>
       )}
       {fehler ? (
         <div className="mt-4">
@@ -72,7 +83,6 @@ export function Sturm() {
         <ul className="mt-6 flex flex-col gap-3 text-[16px] leading-[22px]">
           <li className="flex gap-3"><Flame aria-hidden="true" className="size-6 shrink-0 text-weg" strokeWidth={1.8} />Richtige Züge in Folge bringen dir zusätzliche Sekunden.</li>
           <li className="flex gap-3"><CircleX aria-hidden="true" className="size-6 shrink-0 text-schlecht" strokeWidth={1.8} />Ein Fehler kostet 10 Sekunden, und die Serie beginnt von vorn.</li>
-          {rekord > 0 && <li className="flex gap-3"><CircleCheck aria-hidden="true" className="size-6 shrink-0 text-gut" strokeWidth={1.8} />Dein Rekord liegt bei {rekord}.</li>}
         </ul>
       )}
       {abschluss && abschluss.fehler.length > 0 && (

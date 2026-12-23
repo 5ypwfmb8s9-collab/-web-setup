@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Chess } from 'chess.js'
-import { CircleCheck, CircleEqual, CircleX, Ellipsis, Grid2x2, Lightbulb, Pencil, Undo2, type LucideIcon } from 'lucide-react'
+import { Chess, type Color } from 'chess.js'
+import { Ellipsis, Grid2x2, Lightbulb, Pencil, Undo2 } from 'lucide-react'
 import { Knopf, Reiter } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
+import { figurBild } from '../brett/figuren'
 import { useStift } from '../brett/stift'
 import { Stiftleiste } from '../brett/Stiftleiste'
+import { Zugsymbol } from '../brett/Zugsymbol'
 import { absicht as absichtZu, stellungFuerDrohung } from '../coach/bester'
-import type { Bewertung } from '../coach/einstufung'
+import { BEWERTUNGEN, type Bewertung } from '../coach/einstufung'
 import { niveauAusStufe } from '../coach/niveau'
+import { ZUG_SYMBOLE } from '../coach/symbole'
 import { tipps, type Tipp } from '../coach/tipp'
 import { gewinnVon } from '../engine/gewinn'
 import { stufeZu } from '../engine/stufen'
@@ -271,6 +274,9 @@ function Partie({ z }: { z: PartieZustand }) {
   if (gewinnJetzt !== null && gewinnJetzt !== bekannterGewinn) setBekannterGewinn(gewinnJetzt)
   const gewinn = gewinnJetzt ?? bekannterGewinn
 
+  /** Der König der Seite, die verloren hat, legt sich am Ende hin. */
+  const besiegt: Color | null = !live || v || !z.ende || z.ende.ergebnis === 'remis' ? null : (z.ende.ergebnis === 'niederlage') === (ich === 'w') ? 'w' : 'b'
+
   let status: ReactNode
   if (z.stoerung) status = <button type="button" className="text-weg underline underline-offset-2" onClick={() => partie.erneut()}>Stockfish antwortet nicht. Erneut versuchen</button>
   else if (v) status = `Vorschau, Zug ${v.schritt} von ${v.folge.length}`
@@ -288,6 +294,7 @@ function Partie({ z }: { z: PartieZustand }) {
       <BrettSeite
         kopf={(
           <Kopf
+            bild={<Spielerbild farbe={ich === 'w' ? 'b' : 'w'} dran={live && !v && !z.ende && !amZug} />}
             titel={`Stockfish, Stufe ${stufe.nummer}`}
             unter={<span role="status" className="flex items-center">{status}{live && !v && !z.ende && amZug && anzahl > 1 && <span className="hidden min-[400px]:inline">{`, ${lageKurz(gewinn)}`}</span>}</span>}
             ziel="/"
@@ -316,6 +323,7 @@ function Partie({ z }: { z: PartieZustand }) {
             markierungen={flaechen}
             symbole={symbole}
             stift={stift}
+            gefallen={besiegt}
           />
         )}
         unter={(
@@ -356,7 +364,7 @@ function Partie({ z }: { z: PartieZustand }) {
               </div>
             )}
             <div key={tippStufe > 0 ? `tipp${tippStufe}` : reiter === 'zug' ? `zug${besprochen}` : reiter} className="rollen min-h-0 flex-1 px-4 pt-3.5 pb-5 knapp:pt-2.5">
-              {z.ende && live && !v && <Ergebnis ende={z.ende} id={z.id} zuege={anzahl - z.vorgabe} eroeffnung={z.start.length > 0} />}
+              {z.ende && live && !v && <Ergebnis z={z} ende={z.ende} />}
               {tippStufe > 0 ? (
                 <TippKarte
                   stufe={tippStufe}
@@ -446,26 +454,45 @@ export function TippKarte({ stufe, text, onWeiter, onZu }: { stufe: number; text
   )
 }
 
-const ENDE: Record<PartieEnde['ergebnis'], { icon: LucideIcon; titel: string; farbe: string }> = {
-  sieg: { icon: CircleCheck, titel: 'Du hast gewonnen', farbe: 'var(--color-gut)' },
-  niederlage: { icon: CircleX, titel: 'Stockfish hat gewonnen', farbe: 'var(--color-schlecht)' },
-  remis: { icon: CircleEqual, titel: 'Remis', farbe: 'var(--color-leise)' },
+/** Der Gegner als Figur auf einem Feld. Ein violetter Rand zeigt, dass er am Zug ist. */
+function Spielerbild({ farbe, dran }: { farbe: Color; dran: boolean }) {
+  return (
+    <span aria-hidden="true" className={`mr-1.5 flex size-9 shrink-0 items-center justify-center rounded-[7px] transition-shadow knapp:size-8 ${farbe === 'w' ? 'bg-dunkel' : 'bg-hell'} ${dran ? 'shadow-[0_0_0_2.5px_var(--color-weg)]' : ''}`}>
+      <img src={figurBild(farbe, 'k')} alt="" className="size-8 knapp:size-7" />
+    </span>
+  )
 }
 
-function Ergebnis({ ende, id, zuege, eroeffnung }: { ende: PartieEnde; id: string; zuege: number; eroeffnung: boolean }) {
-  const { icon: Icon, titel, farbe } = ENDE[ende.ergebnis]
+const ENDE: Record<PartieEnde['ergebnis'], string> = { sieg: 'Du hast gewonnen', niederlage: 'Stockfish hat gewonnen', remis: 'Remis' }
+
+function Ergebnis({ z, ende }: { z: PartieZustand; ende: PartieEnde }) {
+  const gegner: Color = z.farbe === 'w' ? 'b' : 'w'
+  const eigene = z.urteile.filter((u, i) => u && i >= z.vorgabe && z.zuege[i].color === z.farbe).map((u) => u!.bewertung)
+  const bilanz = BEWERTUNGEN.map((art) => ({ art, zahl: eigene.filter((b) => b === art).length })).filter((b) => b.zahl > 0)
   return (
-    <section aria-label="Ergebnis" className="mb-4">
-      <div className="flex items-center gap-3">
-        <Icon aria-hidden="true" className="size-11 shrink-0" strokeWidth={1.7} style={{ color: farbe }} />
+    <section aria-label="Ergebnis" className="mb-5">
+      <div className="flex items-center gap-3.5">
+        <span aria-hidden="true" className={`frisch flex h-14 shrink-0 items-center justify-center rounded-[9px] ${ende.ergebnis === 'remis' ? 'w-[88px]' : 'w-14'} ${(ende.ergebnis === 'niederlage' ? gegner : z.farbe) === 'w' || ende.ergebnis === 'remis' ? 'bg-dunkel' : 'bg-hell'}`}>
+          {ende.ergebnis !== 'niederlage' && <img src={figurBild(z.farbe, 'k')} alt="" className="size-12" />}
+          {ende.ergebnis !== 'sieg' && <img src={figurBild(gegner, 'k')} alt="" className={ende.ergebnis === 'remis' ? '-ml-3 size-12' : 'size-12'} />}
+        </span>
         <div>
-          <h2 className="text-[24px] leading-7 font-semibold">{titel}</h2>
+          <h2 className="text-[24px] leading-7 font-semibold">{ENDE[ende.ergebnis]}</h2>
           <p className="text-[15px] leading-5 text-leise">{ende.text}</p>
         </div>
       </div>
-      <div className="mt-3 flex gap-2">
-        {zuege > 0 && <Knopf art="haupt" className="flex-1" onClick={() => gehe(`/analyse/${id}`)}>Partie analysieren</Knopf>}
-        <Knopf className="flex-1" onClick={() => { partie.neustart(); spiele('start') }}>{eroeffnung ? 'Noch einmal' : 'Neue Partie'}</Knopf>
+      {bilanz.length > 0 && (
+        <ul aria-label="Deine Züge" className="mt-3.5 flex flex-wrap gap-x-4 gap-y-2">
+          {bilanz.map(({ art, zahl }) => (
+            <li key={art} aria-label={`${ZUG_SYMBOLE[art].titel}: ${zahl}`} className="flex items-center gap-1.5 text-[17px] font-medium tabular-nums">
+              <Zugsymbol art={art} stumm className="size-[22px]" />{zahl}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3.5 flex gap-2">
+        {z.zuege.length > z.vorgabe && <Knopf art="haupt" className="flex-1" onClick={() => gehe(`/analyse/${z.id}`)}>Partie analysieren</Knopf>}
+        <Knopf className="flex-1" onClick={() => { partie.neustart(); spiele('start') }}>{z.start.length > 0 ? 'Noch einmal' : 'Neue Partie'}</Knopf>
       </div>
     </section>
   )
