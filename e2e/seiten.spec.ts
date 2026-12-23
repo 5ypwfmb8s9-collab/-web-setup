@@ -47,7 +47,7 @@ test('Hauptmenü und Zurück', async ({ page }) => {
   }
   // „Zurück“ führt dorthin, wo man herkam, an dieselbe Stelle der Liste.
   await menue.getByRole('link', { name: 'Lernen' }).click()
-  const lektion = page.getByRole('link', { name: /^12\. / })
+  const lektion = page.getByRole('link', { name: new RegExp(`^${LEKTIONEN[11].titel}`) })
   // „trial“ rollt schon so weit, wie es zum Antippen nötig ist.
   await lektion.click({ trial: true })
   const stelle = await page.evaluate(() => scrollY)
@@ -62,7 +62,7 @@ test('Hauptmenü und Zurück', async ({ page }) => {
 test('Zurück-Geste, schnelles Tippen, Links und Neuladen führen nie auf eine falsche Seite', async ({ page }) => {
   await oeffne(page, '/lernen')
   const titel = (name: string) => page.getByRole('heading', { level: 1, name })
-  const lektion = page.getByRole('link', { name: /^12\. / })
+  const lektion = page.getByRole('link', { name: new RegExp(`^${LEKTIONEN[11].titel}`) })
   await lektion.click()
   await expect(titel(LEKTIONEN[11].titel)).toBeVisible()
   await page.goBack()

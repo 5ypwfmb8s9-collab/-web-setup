@@ -28,7 +28,7 @@ test('Lektion: lesen, falscher Zug, Tipp, Lösung, nächste Aufgabe', async ({ p
   // Der Fortschritt bleibt auch nach dem Schließen der App.
   await page.goto('/')
   await page.goto('/#/lernen')
-  await expect(page.getByRole('link', { name: /^1\. / })).toContainText(LEKTIONEN[0].aufgaben.length === 1 ? 'Geschafft' : `1 von ${LEKTIONEN[0].aufgaben.length} Aufgaben gelöst`)
+  await expect(page.getByRole('link', { name: /^Das Brett und die Felder/ })).toContainText(LEKTIONEN[0].aufgaben.length === 1 ? 'Geschafft' : `1 von ${LEKTIONEN[0].aufgaben.length} Aufgaben gelöst`)
 })
 
 for (const kapitel of KAPITEL) {

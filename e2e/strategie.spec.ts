@@ -95,7 +95,7 @@ test('Falscher Plan und falscher Zug werden erklärt, Tipps führen zur Lösung'
 
 test('Lösung zeigen, nochmal versuchen und den Plan wechseln', async ({ page }) => {
   await oeffne(page, '/')
-  await page.getByRole('link', { name: /^Figuren entwickeln/ }).click()
+  await page.getByRole('link', { name: /^Strategie/ }).click()
   const a = await aufgabe(page)
   const frage = planfrageZu(a)!
   await seite(page).getByRole('button', { name: frage.optionen[frage.richtig], exact: true }).click()

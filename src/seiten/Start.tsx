@@ -42,7 +42,7 @@ export function Start() {
 
   return (
     <TabSeite titel="Zentrum" weit neben={serie > 0 && <span className="text-[16px] text-leise">{serie} {serie === 1 ? 'Tag' : 'Tage'} in Folge</span>}>
-      <div className="breit:grid breit:grid-cols-[minmax(0,500px)_minmax(0,1fr)] breit:items-start breit:gap-11">
+      <div className="breit:grid breit:grid-cols-[min(44%,500px)_minmax(0,1fr)] breit:items-start breit:gap-7 lg:gap-11">
         {/* Die vier Felder in der Mitte des Bretts, hell und dunkel wie d5, e5, d4 und e4. */}
         <div className="-mx-4 grid grid-cols-2 breit:mx-0">
           <Mittelfeld zu="/partie/neu" titel="Spielen" text="Neue Partie gegen Stockfish" farbe="b" figur="k" hell />
@@ -80,11 +80,11 @@ function Mittelfeld({ zu, titel, text, farbe, figur, hell }: { zu: string; titel
     <a
       href={`#${zu}`}
       onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); gehe(zu) } }}
-      className={`group relative flex aspect-square flex-col justify-end overflow-hidden p-4 text-tinte transition-[filter] hover:brightness-105 active:brightness-93 focus-visible:z-1 ${hell ? 'bg-hell' : 'bg-dunkel'}`}
+      className={`group @container relative flex aspect-square flex-col justify-end overflow-hidden p-4 text-tinte transition-[filter] hover:brightness-105 active:brightness-93 focus-visible:z-1 ${hell ? 'bg-hell' : 'bg-dunkel'}`}
     >
-      <img src={figurBild(farbe, figur)} alt="" className="absolute top-[6%] right-[5%] w-[60%] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:transform-none" />
+      <img src={figurBild(farbe, figur)} alt="" className="absolute top-[6%] right-[5%] w-[min(60%,100cqw-100px)] @max-[130px]:w-[46px] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:transform-none" />
       <span className="font-titel text-[26px] leading-[30px] font-semibold">{titel}</span>
-      <span className="mt-0.5 line-clamp-2 min-h-[38px] text-[15px] leading-[19px]">{text}</span>
+      <span className="mt-0.5 line-clamp-2 min-h-[38px] text-[15px] leading-[19px] @max-[130px]:line-clamp-1 @max-[130px]:min-h-0">{text}</span>
     </a>
   )
 }
