@@ -70,6 +70,14 @@ test('Schwacher Zug: Bewertung, bessere Alternative zum Nachspielen und Erkläru
   }
 })
 
+test('Ein korrektes Damenopfer bekommt das Zeichen für brillant', async ({ page }) => {
+  // Seekadettenmatt: Schlägt Schwarz die Dame, folgt Lxf7+ und Sd5 matt.
+  await setzeFort(page, 'e2e4 e7e5 g1f3 d7d6 f1c4 c8g4 b1c3 g7g6')
+  await tippe(page, 'f3', 'e5')
+  await expect(coach(page).getByRole('region', { name: 'Dein Zug' }).getByRole('heading', { level: 2 })).toHaveText('Brillant', { timeout: 25_000 })
+  await expect(page.locator('.brett [data-symbol-feld="e5"]')).toBeVisible()
+})
+
 test('Figuren gleiten zum Ziel, statt zu springen', async ({ page }) => {
   await starte(page)
   const id = await figurAuf(page, 'e2').getAttribute('data-figur')

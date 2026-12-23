@@ -11,8 +11,11 @@ const seite = (page: Page) => page.getByRole('region', { name: 'Strategie', exac
 /** Die Aufgabe, die gerade auf dem Brett steht, sobald die Frage zu sehen ist. */
 async function aufgabe(page: Page): Promise<Planaufgabe> {
   await expect(page.getByRole('heading', { name: 'Welcher Plan passt hier?' })).toBeVisible()
-  await expect.poll(async () => nachStellung.has(await fen(page))).toBe(true)
-  return nachStellung.get(await fen(page))!
+  // Erst wenn der Seitenwechsel vorbei ist, steht die neue Stellung da. Nur einmal lesen, sonst kann sie sich dazwischen ändern.
+  await expect(page.locator('html[data-wechsel]')).toHaveCount(0)
+  let gefunden: Planaufgabe | undefined
+  await expect.poll(async () => (gefunden = nachStellung.get(await fen(page))) !== undefined).toBe(true)
+  return gefunden!
 }
 
 test('Plan erkennen, Zug finden und sehen, wohin es geht', async ({ page }) => {
