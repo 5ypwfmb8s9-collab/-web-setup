@@ -3,7 +3,7 @@
 // - stoppen: Die Engine hört sofort auf, das bisher beste Ergebnis zählt. Wartet die Suche noch,
 //   wird sie als sehr kurze Suche nachgeholt, damit jede Stellung ein Ergebnis bekommt.
 // - verwerfen: Das Ergebnis ist veraltet und wird nie gemeldet.
-import { leseBestmove, leseInfo, type Analysezeile } from './uci'
+import { Variantensammler, leseBestmove, type Analysezeile } from './uci'
 
 export interface Ergebnis {
   bestzug: string | null
@@ -35,8 +35,7 @@ export interface Suche {
 interface Eintrag {
   befehle: string[]
   ende: (zeile: string) => boolean
-  varianten: Map<number, Analysezeile>
-  erwartet: number
+  sammler: Variantensammler
   beiStand?: (stand: Ergebnis) => void
   fertig: (e: Ergebnis | null) => void
   verworfen: boolean
@@ -101,8 +100,7 @@ export class EngineClient {
         // Optionen erst beim Start der Suche berechnen, damit sie zum Stand der Engine passen.
         befehle: [],
         ende: (z) => z.startsWith('bestmove'),
-        varianten: new Map(),
-        erwartet: optionen.MultiPV ?? this.gesetzt.get('MultiPV') ?? 1,
+        sammler: new Variantensammler(optionen.MultiPV ?? this.gesetzt.get('MultiPV') ?? 1),
         beiStand: auftrag.beiStand,
         fertig: resolve,
         verworfen: false,
@@ -156,8 +154,7 @@ export class EngineClient {
         {
           befehle: [],
           ende: (z) => z === 'readyok',
-          varianten: new Map(),
-          erwartet: 1,
+          sammler: new Variantensammler(1),
           fertig: (e) => resolve(e !== null),
           verworfen: false,
         },
@@ -206,22 +203,15 @@ export class EngineClient {
   }
 
   private stand(eintrag: Eintrag): Ergebnis {
-    const varianten = [...eintrag.varianten.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v)
+    const varianten = eintrag.sammler.varianten()
     return { bestzug: varianten[0]?.pv[0] ?? null, varianten, tiefe: varianten[0]?.tiefe ?? 0 }
   }
 
   private verarbeite(zeile: string): void {
     const eintrag = this.aktuell
     if (!eintrag || !zeile) return
-    const info = eintrag.verworfen ? null : leseInfo(zeile)
-    if (info) {
-      const nr = info.mehrfachNr ?? 1
-      eintrag.varianten.set(nr, info)
-      if (eintrag.beiStand) {
-        const tiefen = [...eintrag.varianten.values()].map((v) => v.tiefe)
-        const vollstaendig = nr === eintrag.varianten.size && tiefen.every((t) => t === info.tiefe)
-        if (vollstaendig) eintrag.beiStand(this.stand(eintrag))
-      }
+    if (!eintrag.verworfen && eintrag.sammler.lies(zeile)) {
+      eintrag.beiStand?.(this.stand(eintrag))
       return
     }
     if (!eintrag.ende(zeile)) return

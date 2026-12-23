@@ -33,9 +33,10 @@ describe('EngineClient', () => {
     const { w, engine } = baue()
     const s = engine.suche({ zuege: [], optionen: { MultiPV: 2 }, tiefe: 10 })
     w.sag(
-      'info depth 9 multipv 1 score cp 20 pv e2e4 e7e5',
-      'info depth 10 multipv 2 score cp 15 pv d2d4 d7d5',
+      'info depth 9 multipv 1 score cp 20 pv d2d4 d7d5',
+      'info depth 9 multipv 2 score cp 12 pv e2e4 e7e5',
       'info depth 10 multipv 1 score cp 30 pv e2e4 c7c5',
+      'info depth 10 multipv 2 score cp 15 pv d2d4 d7d5',
       'bestmove e2e4 ponder c7c5',
     )
     const e = await s.ergebnis

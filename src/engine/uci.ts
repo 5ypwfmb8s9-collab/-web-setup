@@ -8,8 +8,6 @@ export interface Analysezeile {
   matt?: number
   /** Hauptvariante als UCI-Züge, z. B. ['e2e4', 'e7e5']. */
   pv: string[]
-  /** Nummer der Variante bei MultiPV (1 = bester Zug). Fehlt bei einer einzigen Variante. */
-  mehrfachNr?: number
 }
 
 /** Liest eine Zeile "info depth … score … pv …". Gibt null zurück, wenn sie nicht passt. */
@@ -27,12 +25,56 @@ export function leseInfo(zeile: string): Analysezeile | null {
   // Zwischenwerte einer noch laufenden Suche sind keine echte Bewertung.
   if (teile.includes('lowerbound') || teile.includes('upperbound')) return null
   const pv = teile.slice(pvIdx + 1).filter((z) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(z))
-  const mpIdx = teile.indexOf('multipv')
-  const nr = mpIdx >= 0 ? Number(teile[mpIdx + 1]) : undefined
-  const mehrfach = nr !== undefined && Number.isFinite(nr) ? { mehrfachNr: nr } : {}
-  if (art === 'cp') return { tiefe, cp: wert, pv, ...mehrfach }
-  if (art === 'mate') return { tiefe, matt: wert, pv, ...mehrfach }
+  if (art === 'cp') return { tiefe, cp: wert, pv }
+  if (art === 'mate') return { tiefe, matt: wert, pv }
   return null
+}
+
+/**
+ * Sammelt die Varianten einer Suche. Stockfish schickt sie blockweise: multipv 1, 2, 3 … Endet die Zeit
+ * mitten in einer Tiefe, mischt der letzte Block neue und alte Werte, und manche Zeile nennt nur eine
+ * Schranke. Vergleichen lassen sich nur Varianten gleicher Tiefe, deshalb zählt der letzte vollständige Block.
+ */
+export class Variantensammler {
+  private block: (Analysezeile | null)[] = []
+  private fertig: Analysezeile[] = []
+  /** So viele Zeilen hat ein Block. Gibt es weniger Züge als gewünschte Varianten, ist er kürzer. */
+  private laenge: number
+
+  constructor(anzahl: number) {
+    this.laenge = anzahl
+  }
+
+  /** Nimmt eine Zeile auf. true, wenn damit eine neue Tiefe vollständig vorliegt. */
+  lies(zeile: string): boolean {
+    if (!zeile.startsWith('info ') || !zeile.includes(' pv ')) return false
+    const nr = Number(/ multipv (\d+) /.exec(zeile)?.[1] ?? 1)
+    let neu = false
+    if (nr === 1) {
+      if (this.block.length > 0 && this.block.length < this.laenge) neu = this.schliesse()
+      this.block = []
+    }
+    this.block[nr - 1] = leseInfo(zeile)
+    return nr === this.laenge ? this.schliesse() : neu
+  }
+
+  private schliesse(): boolean {
+    this.laenge = this.block.length
+    const zeilen = this.block.flatMap((z) => z ?? [])
+    if (zeilen.length < this.laenge || zeilen.some((z) => z.tiefe !== zeilen[0].tiefe)) return false
+    this.fertig = zeilen
+    return true
+  }
+
+  /** Die Varianten, beste zuerst. */
+  varianten(): Analysezeile[] {
+    if (this.block.length < this.laenge && this.block.length > 0) this.schliesse()
+    const [erste] = this.block
+    const neu = this.fertig.length === 0 ? this.block.flatMap((z) => z ?? [])
+      // Ein Matt gilt sofort, auch wenn die anderen Varianten dieser Tiefe noch fehlen.
+      : erste?.matt !== undefined && this.fertig[0].matt === undefined ? [erste, ...this.fertig] : this.fertig
+    return neu.filter((z, i) => neu.findIndex((x) => x.pv[0] === z.pv[0]) === i).slice(0, this.laenge)
+  }
 }
 
 /** Liest "bestmove e2e4 ponder …". Gibt den Zug oder null zurück. */
