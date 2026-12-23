@@ -100,5 +100,6 @@ describe('Fakten zu einem Zug', () => {
       spiel.move(zug.san)
     }
     expect(geprueft).toBeGreaterThan(100)
-  })
+    // Viel Rechenarbeit: Langsame Rechner wie die von GitHub brauchen dafür mehr als die üblichen fünf Sekunden.
+  }, 60_000)
 })
