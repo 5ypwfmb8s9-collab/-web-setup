@@ -178,8 +178,10 @@ test('Eine neue Fassung kommt beim nächsten Öffnen an, Fortschritt und großes
   const lies = (pfad: string) => readFileSync(join(BAU, pfad), 'utf8')
   for (const n of namen) {
     server.ersetze(`assets/${n}`, (a) => a.writeHead(404).end())
-    const art = n.endsWith('.css') ? 'text/css' : 'text/javascript'
-    server.ersetze(`assets/neu-${n}`, (a) => a.writeHead(200, { 'content-type': art }).end(neu(lies(`assets/${n}`))))
+    // Schriften sind keine Texte und gehen unverändert hinaus.
+    const schrift = n.endsWith('.woff2')
+    const art = schrift ? 'font/woff2' : n.endsWith('.css') ? 'text/css' : 'text/javascript'
+    server.ersetze(`assets/neu-${n}`, (a) => a.writeHead(200, { 'content-type': art }).end(schrift ? readFileSync(join(BAU, 'assets', n)) : neu(lies(`assets/${n}`))))
   }
   server.ersetze('index.html', (a) => a.writeHead(200, { 'content-type': 'text/html' }).end(neu(lies('index.html')).replace(/<title>.*?<\/title>/, '<title>Neue Fassung</title>')))
   server.ersetze('sw.js', (a) => a.writeHead(200, { 'content-type': 'text/javascript' }).end(neu(lies('sw.js')).replace(/const FASSUNG = '.*?'/, "const FASSUNG = 'neu'")))

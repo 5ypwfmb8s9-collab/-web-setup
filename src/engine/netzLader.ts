@@ -55,12 +55,13 @@ export async function ladeNetz(): Promise<void> {
   halt = new AbortController()
   const { signal } = halt
   setze({ anteil: 0, fehler: null })
-  let gezeigt = 0
+  let gezeigt = 0 // in ganzen Prozent, wie in der Anzeige
   try {
     await ladeVoll((anteil) => {
-      // Ein Prozent je Meldung reicht für einen ruhigen Balken.
-      if (anteil - gezeigt < 0.01 && anteil < 1) return
-      gezeigt = anteil
+      // Nur melden, wenn sich die angezeigte Zahl ändert. So bleibt der Balken ruhig und stimmt immer.
+      const prozent = Math.round(anteil * 100)
+      if (prozent === gezeigt) return
+      gezeigt = prozent
       setze({ anteil })
     }, signal)
     setze({ da: true, anteil: null })
