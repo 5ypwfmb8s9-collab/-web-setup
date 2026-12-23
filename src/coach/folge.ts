@@ -49,6 +49,8 @@ function zweck(zug: Move, folge: string[]): Fakt | null {
     if (i % 2 === 0) continue
     if (z.from === zug.to) {
       if (z.to === zug.from || zug.piece === 'p' || z.captured) return null
+      // Wäre das Feld auch direkt erreichbar gewesen, hatte der Zug einen anderen Grund.
+      if (new Chess(zug.before).moves({ square: zug.from, verbose: true }).some((m) => m.to === z.to)) return null
       return { art: 'unterwegs', gewicht: 17, text: `bringt ${DEN[zug.piece]} auf den Weg nach ${z.to}` }
     }
     if (i > 1 || z.isKingsideCastle() || z.isQueensideCastle()) continue

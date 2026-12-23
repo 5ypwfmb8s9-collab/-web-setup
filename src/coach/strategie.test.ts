@@ -121,6 +121,22 @@ describe('Der beste Zug im Vergleich', () => {
     expect(besterZug(fen, [zeile(30, 'g1f3 b8c6 f1b5'), zeile(28, 'b1c3 g8f6 g1f3')], vorzug)?.vergleich).toMatch(/^Genauso gut ist Sc3: /)
   })
 
+  it('sagt nicht „bleibt in der Mitte“, wenn die andere Variante später rochiert', () => {
+    const fen = 'r3k2r/2q1bppp/p3p3/1pp1P3/8/2PR3P/PP2QPP1/R1B3K1 b kq - 2 17'
+    const v = [zeile(5, 'e8g8 a2a4 c5c4 d3g3 g7g6 e2e4 a8d8 c1h6 f8e8 e4f4'), zeile(-42, 'a8d8 d3d8 e7d8 a2a4 e8g8 a4b5 a6b5 e2b5 c7e5 c1e3')]
+    const text = besterZug(fen, v)!.vergleich!
+    expect(text).toContain('Dein König kommt dann erst später in Sicherheit.')
+    expect(besterZug(fen, [v[0], { ...v[1], pv: v[1].pv.slice(0, 4) }])!.vergleich).toContain('Dein König bleibt in der Mitte.')
+  })
+
+  it('nennt ein Ziel der Figur nur, wenn sie wirklich dorthin unterwegs ist', () => {
+    // Der Turm kommt von a8. Nach a7 hätte er auch direkt gekonnt.
+    const turm = besterZug('r2q1rk1/5pp1/1pn1pn1p/3p4/3P4/2PQ1N2/P2B1PPP/R4RK1 b - - 0 15', [zeile(110, 'a8a3 f1b1 f6e4 b1b3 a3a7 h2h4')])!
+    expect(turm.wirkung).not.toContain('auf den Weg')
+    const springer = besterZug('4k3/5ppp/8/8/8/8/5PPP/4KN2 w - - 0 30', [zeile(300, 'f1d2 e8d7 d2c4 d7e6')])!
+    expect(springer.wirkung).toBe('Bringt den Springer auf den Weg nach c4.')
+  })
+
   it('kommt ohne zweiten Zug aus', () => {
     const { fen } = nach('e2e4 e7e5')
     expect(besterZug(fen, [zeile(30, 'g1f3 b8c6')])?.vergleich).toBeNull()

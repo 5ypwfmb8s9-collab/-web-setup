@@ -27,7 +27,7 @@ export function stellungNach(fen: string, folge: string[], anzahl: number): stri
 const neu = (a: Square[], b: Square[]) => a.filter((x) => !b.includes(x))
 
 /** Alle nennenswerten Unterschiede aus Sicht von `farbe`, der größte zuerst. */
-export function unterschiede(besser: Profil, gespielt: Profil, farbe: Color, warSicher = false): Unterschied[] {
+export function unterschiede(besser: Profil, gespielt: Profil, farbe: Color, warSicher = false, spaeterSicher = false): Unterschied[] {
   const gegner = andere(farbe)
   const [b, g] = [besser[farbe], gespielt[farbe]]
   const [bg, gg] = [besser[gegner], gespielt[gegner]]
@@ -37,7 +37,7 @@ export function unterschiede(besser: Profil, gespielt: Profil, farbe: Color, war
 
   if (mitDamen && b.koenigSicher && !g.koenigSicher) {
     if (warSicher) dazu('koenig', 5, 'hält deinen König sicher', 'Dein König verliert danach seinen sicheren Platz.')
-    else dazu('koenig', 5, 'bringt den König in Sicherheit', 'Dein König bleibt in der Mitte.')
+    else dazu('koenig', spaeterSicher ? 3.6 : 5, 'bringt den König in Sicherheit', spaeterSicher ? 'Dein König kommt dann erst später in Sicherheit.' : 'Dein König bleibt in der Mitte.')
   }
   if (mitDamen && b.koenigSicher && g.koenigSicher && b.schild > g.schild) dazu('schild', 4.2, 'lässt die Bauern vor dem König stehen', 'Vor deinem König fehlt danach ein Bauer.')
   if (gespielt.phase === 'eroeffnung' && b.daheim.length < g.daheim.length) dazu('entwicklung', 3.4, 'bringt eine Figur mehr ins Spiel', 'Du verlierst Zeit: Mit dem besten Zug wäre eine Figur mehr im Spiel.')
@@ -73,5 +73,5 @@ export function unterschiede(besser: Profil, gespielt: Profil, farbe: Color, war
 export function folgenUnterschied(fen: string, beste: string[], gespielt: string[], farbe: Color): Unterschied[] {
   const weit = Math.min(4, beste.length, gespielt.length)
   if (weit < 1) return []
-  return unterschiede(profil(stellungNach(fen, beste, weit)), profil(stellungNach(fen, gespielt, weit)), farbe, profil(fen)[farbe].koenigSicher)
+  return unterschiede(profil(stellungNach(fen, beste, weit)), profil(stellungNach(fen, gespielt, weit)), farbe, profil(fen)[farbe].koenigSicher, profil(stellungNach(fen, gespielt, 10))[farbe].koenigSicher)
 }

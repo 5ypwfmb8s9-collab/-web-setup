@@ -44,6 +44,10 @@ describe('Fakten zu einem Zug', () => {
     expect(s).toContain('fesselt die Dame auf e5 an den König')
     expect(s.match(/Dame/g)).toHaveLength(1)
   })
+  it('sagt über dasselbe Feld nicht zweimal dasselbe', () => {
+    expect(satz(new Chess(), 'b2b3')).toBe('macht dem Läufer auf c1 den Weg frei')
+    expect(satz(nach('a3', 'Nf6'), 'f2f3')).toBe('nimmt dem Springer des Gegners das Feld e4')
+  })
   it('Gabel mit Schach', () => {
     const s = new Chess('r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1')
     expect(satz(s, 'b5c7')).toContain('gabelt den König und den Turm auf a8')

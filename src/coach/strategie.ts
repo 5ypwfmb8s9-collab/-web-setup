@@ -343,17 +343,32 @@ function aussenposten(l: Lage): Anlass[] {
 }
 
 /** Die untätigste Figur, oder eine, die durch die besten Züge deutlich mehr Felder bekommt. */
+/** Wie viele gute Felder die Figur auf ihrem Weg durch die beste Variante höchstens bekommt. */
+function reichweiteUnterwegs(l: Lage, von: Square): number {
+  let feld: Square = von
+  let beste = 0
+  for (const { zug } of l.haupt) {
+    if (zug.from !== feld) continue
+    feld = zug.to
+    beste = Math.max(beste, profil(zug.after)[l.ich].reichweite.get(feld) ?? 0)
+  }
+  return beste
+}
+
 function figur(l: Lage): Anlass | null {
   if (l.p.phase === 'eroeffnung') return null
-  const nachFeldern = [...l.s.reichweite].map(([feld, n]) => ({ feld, n, art: l.spiel.get(feld)!.type })).sort((a, b) => a.n - b.n)
-  const f = nachFeldern.filter((x) => x.art !== 'q')[0]
+  const nachFeldern = [...l.s.reichweite].map(([feld, n]) => ({ feld, n, art: l.spiel.get(feld)!.type }))
+  const wenigste = nachFeldern.filter((x) => x.n === Math.min(...nachFeldern.map((y) => y.n)))
+  // Ein Springer in der Mitte wirkt, auch wenn Bauern ihm die Felder ringsum nehmen.
+  const wirkt = (x: { feld: Square; art: PieceSymbol }) => x.art === 'n' && 'cdef'.includes(x.feld[0]) && eigeneReihe(x.feld, l.ich) >= 4
+  const f = wenigste.find((x) => x.art !== 'q' && !wirkt(x) && l.haupt.some((z) => z.zug.from === x.feld) && reichweiteUnterwegs(l, x.feld) > x.n)
   const merke = 'Weißt du nicht weiter, such deine schlechteste Figur und stell sie besser.'
-  if (f && f.n <= 3 && l.haupt.some((z) => z.zug.from === f.feld)) {
+  if (f && f.n <= 3) {
     return {
       art: 'figur', ort: f.feld,
       bedarf: 0.8 + (3 - f.n) * 0.15,
       titel: `${gross(DEN[f.art])} auf ${f.feld} besser stellen`,
-      warum: `${f.n === 0 ? `${gross(DER[f.art])} auf ${f.feld} hat kein einziges gutes Feld` : `${gross(DER[f.art])} auf ${f.feld} hat nur ${f.n === 1 ? 'ein gutes Feld' : `${ZAHL[f.n]} gute Felder`}`} und ist damit deine untätigste Figur.`,
+      warum: `${f.n === 0 ? `${gross(DER[f.art])} auf ${f.feld} hat kein einziges gutes Feld` : `${gross(DER[f.art])} auf ${f.feld} hat nur ${f.n === 1 ? 'ein gutes Feld' : `${ZAHL[f.n]} gute Felder`}`} und ist damit ${wenigste.length === 1 ? 'deine untätigste Figur' : 'eine deiner untätigsten Figuren'}.`,
       merke, dient: ({ zug }) => (zug.from === f.feld ? 1 : 0), schritte: (d) => d.map(zugSchritt), felder: [f.feld],
     }
   }

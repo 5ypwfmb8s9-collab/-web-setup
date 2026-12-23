@@ -326,6 +326,15 @@ const HANDLUNG = new Set<FaktArt>([
   'matt', 'umwandlung', 'gewinnt', 'zurueck', 'tausch', 'opfer', 'abwehr', 'rochade', 'entwicklung', 'zentrum', 'linie', 'aussenposten', 'freibauer', 'koenig',
 ])
 
+const felderIn = (text: string): string[] => text.match(/\b[a-h][1-8]\b/g) ?? []
+
+/** Nennt der Fakt nur ein Feld, um das es im Satz schon geht? */
+function wiederholt(f: Fakt, gewaehlt: Fakt[]): boolean {
+  const schon = new Set(gewaehlt.flatMap((g) => felderIn(g.text)))
+  const felder = felderIn(f.text)
+  return felder.length > 0 && ['zentrum', 'verhindert', 'stuetzt'].includes(f.art) && felder.every((x) => schon.has(x))
+}
+
 /** Die wichtigsten Fakten als eine Satzaussage, z. B. „entwickelt den Springer und greift den Bauern auf e5 an“. */
 export function faktenSatz(fakten: Fakt[], anzahlMax = 2): string {
   const gewaehlt: Fakt[] = []
@@ -333,7 +342,8 @@ export function faktenSatz(fakten: Fakt[], anzahlMax = 2): string {
     if (gewaehlt.length >= anzahlMax) break
     // „… und gewinnt dabei Material“ ist schon ein vollständiger Satz.
     if (gewaehlt[0] && ['gewinnt', 'opfer', 'rochade'].includes(gewaehlt[0].art) && gewaehlt[0].text.includes(' und ')) break
-    if (gewaehlt.some((g) => g.art === f.art || (g.feld && g.feld === f.feld))) continue
+    if (gewaehlt.some((g) => g.art === f.art || (g.feld && g.feld === f.feld) || (g.art === 'oeffnet' && f.art === 'fianchetto'))) continue
+    if (wiederholt(f, gewaehlt)) continue
     // Unwichtiges nicht an einen starken Fakt anhängen.
     if (gewaehlt[0] && gewaehlt[0].gewicht >= 70 && f.gewicht < 30) continue
     gewaehlt.push(f)
