@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { Fehlergrenze, SeiteKaputt } from './bausteine/Fehlergrenze'
 import { TabLeiste } from './bausteine/Rahmen'
 import { gehe, istVollbild, useOrt, type Ort } from './navigation'
 import { Start } from './seiten/Start'
@@ -63,7 +64,7 @@ export default function App() {
   const voll = istVollbild(ort)
   return (
     <div className={voll ? '' : 'breit:pl-[212px]'}>
-      <Seite ort={ort} />
+      <Fehlergrenze neuBei={ort.pfad} ersatz={<SeiteKaputt />}><Seite ort={ort} /></Fehlergrenze>
       {!voll && <TabLeiste />}
     </div>
   )

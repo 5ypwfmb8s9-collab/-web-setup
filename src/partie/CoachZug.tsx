@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CircleQuestionMark, Eye, EyeOff, Lightbulb } from 'lucide-react'
 import type { Color, Move } from 'chess.js'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
+import { Fehlergrenze } from '../bausteine/Fehlergrenze'
 import { LinienRaster, ZugBild } from '../bausteine/LinienRaster'
 import { Zugsymbol } from '../brett/Zugsymbol'
 import type { Zugurteil } from '../coach/einstufung'
@@ -9,7 +10,7 @@ import { erklaereFolgezug, folgezuege, type Folgezug } from '../coach/folge'
 import { KATEGORIEN } from '../coach/kategorien'
 import type { Niveau } from '../coach/niveau'
 import { analyseGegnerzug, faktenZumZug, textZumGegnerzug, textZumZug, zahlenText } from '../coach/texte'
-import { uciVon, zugInWorten } from '../game/notation'
+import { uciVon, zugMitGrund } from '../game/notation'
 import type { ZugText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
 import type { KiStand } from '../ki/useKiText'
@@ -18,8 +19,7 @@ import { Zeichenerklaerung } from './Zeichenerklaerung'
 
 const KEINE_FOLGE: Folgezug[] = []
 
-/** Rückblick auf einen Zug: Bewertung, Gründe, bessere Alternative, Lernhinweis und die Antwort des Gegners. */
-export function CoachZug({ zuege, urteile, index, ich, niveau, vorschau, onZeige, onZu, ki, rechnetNoch = false, nachDerPartie = false }: {
+interface Eigenschaften {
   zuege: Move[]
   urteile: (Zugurteil | null)[]
   /** Halbzug, der besprochen wird. */
@@ -36,7 +36,19 @@ export function CoachZug({ zuege, urteile, index, ich, niveau, vorschau, onZeige
   rechnetNoch?: boolean
   /** In der Analyse darf auch die Widerlegung gegnerischer Fehler zu sehen sein. */
   nachDerPartie?: boolean
-}) {
+}
+
+/** Rückblick auf einen Zug: Bewertung, Gründe, bessere Alternative, Lernhinweis und die Antwort des Gegners. */
+export function CoachZug(e: Eigenschaften) {
+  // Scheitert eine Erklärung, fehlt nur sie. Brett und Partie bleiben bedienbar.
+  return (
+    <Fehlergrenze neuBei={`${e.index}/${e.zuege.length}/${Boolean(e.urteile[e.index])}`} ersatz={<p className="text-[16px] leading-[22px] text-leise">Zu diesem Zug gibt es gerade keine Erklärung.</p>}>
+      <Besprechung {...e} />
+    </Fehlergrenze>
+  )
+}
+
+function Besprechung({ zuege, urteile, index, ich, niveau, vorschau, onZeige, onZu, ki, rechnetNoch = false, nachDerPartie = false }: Eigenschaften) {
   const [erklaerung, setErklaerung] = useState(false)
   const kiText = ki?.text ?? null
   const zug = zuege[index]
@@ -184,6 +196,7 @@ function Alternative({ titel, fen, folge: uci, san, text, vonKi, ich, davor, vor
     if (offen) kasten.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [offen])
   if (!folge[0]) return null
+  const satz = zugMitGrund(folge[Math.max(0, schritt - 1)].zug, erklaereFolgezug(folge, Math.max(0, schritt - 1), davor, ich))
   return (
     <div ref={kasten} className={`mt-2.5 scroll-my-3 rounded-[10px] ${aktiv ? 'bg-karte/60 p-2' : ''}`}>
       <button
@@ -205,8 +218,8 @@ function Alternative({ titel, fen, folge: uci, san, text, vonKi, ich, davor, vor
         <div className="mt-2 flex flex-col gap-2">
           <LinienRaster folge={folge} ich={ich} schritt={schritt} onSchritt={(n) => onZeige(folge, n)} />
           <p className="text-[16px] leading-[22px] text-text" aria-live="polite">
-            <b className="font-semibold text-text">{zugInWorten(folge[schritt - 1].zug)}. </b>
-            {erklaereFolgezug(folge, schritt - 1, davor, ich)}
+            <b className="font-semibold text-text">{satz.zug} </b>
+            {satz.grund}
           </p>
         </div>
       )}
