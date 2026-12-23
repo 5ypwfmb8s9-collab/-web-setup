@@ -140,9 +140,9 @@ export function tabVon(o: Ort): Tab {
 
 /** Seiten, die den ganzen Bildschirm brauchen: Partie, Aufgabe, Lektion, Analyse. */
 export function istVollbild(o: Ort): boolean {
-  const [a, b] = o.teile
+  const [a, b, c] = o.teile
   if (a === 'partie' && b === undefined) return true
   if (a === 'analyse') return true
-  if (a === 'aufgaben') return b === 't' || b === 'plan' || b === 'tag' || b === 'id' || b === 'sturm' || b === 'fehler'
-  return a === 'lernen' && b !== undefined
+  if (a === 'aufgaben') return b === 't' || b === 'plan' || b === 'tag' || b === 'id' || b === 'sturm' || b === 'fehler' || (b === 'meine' && c === 'ueben')
+  return a === 'lernen' && b !== undefined && b !== 'eroeffnungen'
 }

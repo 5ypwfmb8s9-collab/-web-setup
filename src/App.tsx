@@ -10,6 +10,8 @@ import { AufgabeSeite } from './seiten/Aufgabe'
 import { AufgabenUebersicht } from './seiten/AufgabenUebersicht'
 import { AufgabenVerlauf } from './seiten/AufgabenVerlauf'
 import { AnalyseSeite } from './seiten/Analyse'
+import { EroeffnungSeite, Eroeffnungen } from './seiten/Eroeffnungen'
+import { MeineFehler, MeineFehlerUeben } from './seiten/MeineFehler'
 import { AllePartien, Fortschritt } from './seiten/Fortschritt'
 import { LektionSeite } from './seiten/Lektion'
 import { Lernen } from './seiten/Lernen'
@@ -20,7 +22,7 @@ import { MehrStockfish } from './seiten/MehrStockfish'
 import { Sturm } from './seiten/Sturm'
 
 function Seite({ ort }: { ort: Ort }): ReactNode {
-  const [a, b] = ort.teile
+  const [a, b, c] = ort.teile
   if (a === undefined) return <Start />
   if (a === 'partie') return b === 'neu' ? <PartieNeu /> : <PartieSeite />
   if (a === 'aufgaben') {
@@ -28,11 +30,16 @@ function Seite({ ort }: { ort: Ort }): ReactNode {
     if (b === 'sturm') return <Sturm />
     if (b === 'plan') return <StrategieSeite />
     if (b === 'strategie') return <AufgabenListe bereich="strategie" />
+    if (b === 'meine') return c === 'ueben' ? <MeineFehlerUeben /> : <MeineFehler />
     if (b === 'uebersicht') return <AufgabenUebersicht />
     if (b === 'verlauf') return <AufgabenVerlauf />
     if (b === 't' || b === 'tag' || b === 'id' || b === 'fehler') return <AufgabeSeite />
   }
-  if (a === 'lernen') return b === undefined ? <Lernen /> : <LektionSeite />
+  if (a === 'lernen') {
+    if (b === undefined) return <Lernen />
+    if (b === 'eroeffnungen') return <Eroeffnungen />
+    return b === 'eroeffnung' ? <EroeffnungSeite /> : <LektionSeite />
+  }
   if (a === 'fortschritt') return b === 'partien' ? <AllePartien /> : <Fortschritt />
   if (a === 'analyse' && b !== undefined) return <AnalyseSeite />
   if (a === 'mehr') {

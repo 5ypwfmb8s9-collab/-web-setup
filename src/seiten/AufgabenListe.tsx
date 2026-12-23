@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { ChartNoAxesColumn, History, Timer } from 'lucide-react'
+import { ChartNoAxesColumn, History, Repeat, Timer } from 'lucide-react'
 import { Knopf, Reiter } from '../bausteine/Bedienung'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { MiniBrett } from '../brett/MiniBrett'
+import { faellige } from '../fehler/gedaechtnis'
 import { themenStand } from '../fortschritt/statistik'
 import { gehe } from '../navigation'
 import { useAktivitaeten, useGesehen } from '../speicher/aktivitaeten'
@@ -35,6 +36,9 @@ export function AufgabenListe({ bereich = 'taktik' }: { bereich?: 'taktik' | 'st
 function Taktik() {
   const { alle, fehler, erneut } = useAufgaben()
   const { rekord } = useEinstellung('sturm')
+  const eigene = useEinstellung('eigeneFehler')
+  const [jetzt] = useState(() => new Date())
+  const offen = faellige(eigene, jetzt).length
   const aktivitaeten = useAktivitaeten()
   const stand = useMemo(() => new Map(themenStand(aktivitaeten).map((s) => [s.thema, s])), [aktivitaeten])
   const zeile = (t: Thema) => {
@@ -51,6 +55,7 @@ function Taktik() {
         </div>
       )}
       <Liste className="mt-6">
+        <Zeile icon={Repeat} titel="Meine Fehler" text={eigene.length === 0 ? 'Aufgaben aus deinen eigenen Partien' : offen === 0 ? 'Für heute alles geübt' : 'Stellungen aus deinen Partien, die heute anstehen'} wert={offen > 0 ? <span aria-label={`${offen} offen`}>{offen}</span> : undefined} zu="/aufgaben/meine" />
         {zeile('mix')}
         <Zeile icon={Timer} titel="Aufgaben-Sturm" text="Löse in 3 Minuten so viele Aufgaben wie möglich" zu="/aufgaben/sturm" wert={rekord > 0 ? <span aria-label={`Rekord ${rekord}`}>{rekord}</span> : undefined} />
         <Zeile icon={ChartNoAxesColumn} titel="Aufgabenübersicht" text="Deine Wertung, Stärken und Schwächen" zu="/aufgaben/uebersicht" />

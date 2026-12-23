@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Color, Move } from 'chess.js'
 import { Chess } from 'chess.js'
-import { ArrowLeft, CircleCheck, CircleX, Copy, Eye, Lightbulb, Pencil, RefreshCw, Share } from 'lucide-react'
+import { Copy, Pencil, RefreshCw, Share } from 'lucide-react'
 import { GewinnKurve } from '../analyse/GewinnKurve'
 import { istAktuell, wertePartieAus } from '../analyse/auswerten'
 import type { PartieAnalyse } from '../analyse/partie'
@@ -14,24 +14,21 @@ import { MiniBrett } from '../brett/MiniBrett'
 import { useStift } from '../brett/stift'
 import { Stiftleiste } from '../brett/Stiftleiste'
 import { Zugsymbol } from '../brett/Zugsymbol'
-import { BEWERTUNGEN, SCHLECHT, type Bewertung } from '../coach/einstufung'
+import { BEWERTUNGEN, type Bewertung } from '../coach/einstufung'
 import { KATEGORIEN } from '../coach/kategorien'
-import { niveauAusStufenname, type Niveau } from '../coach/niveau'
-import { textZumZug } from '../coach/texte'
-import { tipps, type Tipp } from '../coach/tipp'
-import { sanDeutsch, spieleUci, uciVon, zugInWorten } from '../game/notation'
+import { niveauAusStufenname } from '../coach/niveau'
+import { spieleUci, zugInWorten } from '../game/notation'
+import { merkeAusAnalyse } from '../fehler/merken'
 import { zugAuftrag } from '../ki/auftrag'
-import { KiFuss } from '../ki/KiFuss'
 import { useKiText } from '../ki/useKiText'
 import { gehe, useOrt } from '../navigation'
 import { CoachZug } from '../partie/CoachZug'
-import { warumUnerlaubt } from '../partie/regeln'
+import { Fehleruebung } from '../partie/Fehleruebung'
 import { kopiere, teileDatei } from '../partie/teilen'
 import { useVorschau } from '../partie/vorschau'
 import { Zugleiste } from '../partie/Zugleiste'
 import { useNiveau } from '../speicher/niveau'
 import { partieLesen, type GespeichertePartie } from '../speicher/partien'
-import { bereiteVor, beurteileVersuch, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
 
 type Ansicht = 'ueberblick' | 'zug' | 'fehler'
@@ -92,6 +89,9 @@ function Analyse({ p }: { p: GespeichertePartie }) {
     return () => { weg = true }
   }, [p, fertig, versuch])
 
+  // Die eigenen Fehler dieser Partie kommen in die persönliche Übung.
+  useEffect(() => { if (a) merkeAusAnalyse(a, zuege, ich, p.id) }, [a, zuege, ich, p.id])
+
   const vorschau = useVorschau(String(gezeigt))
   const v = vorschau.aktiv
   const folgezug = v && v.schritt > 0 ? v.folge[v.schritt - 1] : null
@@ -139,12 +139,13 @@ function Analyse({ p }: { p: GespeichertePartie }) {
     const i = a.fehler.indexOf(uebung)
     const naechster = a.fehler[i + 1]
     return (
-      <FehlerUebung
+      <Fehleruebung
         key={uebung}
-        a={a}
-        h={uebung}
-        zuege={zuege}
+        z={a.zuege[uebung]}
+        davor={zuege[uebung - 1] ?? null}
+        kiAuftrag={() => zugAuftrag({ zuege, urteile: a.zuege, index: uebung, ich, niveau })}
         niveau={niveau}
+        ende="Zur Auswertung"
         nummer={`Fehler ${i + 1} von ${a.fehler.length}`}
         onZurueck={() => { setUebung(null); setReiter('fehler') }}
         onWeiter={naechster === undefined ? null : () => setUebung(naechster)}
@@ -301,119 +302,5 @@ function Fehlerliste({ a, ich, zuege, onUeben }: { a: PartieAnalyse; ich: Color;
         })}
       </ul>
     </>
-  )
-}
-
-/** Stellung vor dem eigenen Fehler: Es zählt jeder Zug, der laut Stockfish gut genug ist. */
-function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a: PartieAnalyse; h: number; zuege: Move[]; niveau: Niveau; nummer: string; onZurueck: () => void; onWeiter: (() => void) | null }) {
-  const z = a.zuege[h]
-  const davor = zuege[h - 1]
-  const [versuch, setVersuch] = useState<{ zug: Move; ausgang: 'prueft' | 'gut' | 'schlecht' } | null>(null)
-  const [aufBrett, setAufBrett] = useState<Move | null>(null)
-  const [gruende, setGruende] = useState<string[]>([])
-  const [tipp, setTipp] = useState(0)
-  const [loesung, setLoesung] = useState(false)
-  const [meldung, setMeldung] = useState<string | null>(null)
-  useEffect(() => {
-    void bereiteVor(z.fen)
-    return verwerfeVorbereitung
-  }, [z.fen])
-  useEffect(() => {
-    if (versuch?.ausgang !== 'schlecht') return
-    const t = setTimeout(() => setAufBrett(null), 900)
-    return () => clearTimeout(t)
-  }, [versuch])
-  const liste: Tipp[] = useMemo(() => (z.bestzug ? tipps(z.fen, { bestzug: z.bestzug, tiefe: 0, varianten: [{ tiefe: 0, pv: z.besteFolge, ...(z.mattVorher && z.mattVorher > 0 ? { matt: z.mattVorher } : { cp: 0 }) }] }, davor) : []), [z, davor])
-  const aktiv = tipp > 0 ? liste[tipp - 1] : undefined
-  const gut = versuch?.ausgang === 'gut'
-  const eigenerText = useMemo(() => textZumZug(z.fen, z.uci, z, { vorzug: davor, niveau }), [z, davor, niveau])
-  // Erst nach der Lösung, sonst verrät der Text den Zug.
-  const ki = useKiText(useMemo(() => (gut ? zugAuftrag({ zuege, urteile: a.zuege, index: h, ich: z.farbe, niveau }) : null), [gut, zuege, a, h, z.farbe, niveau]), true)
-
-  async function pruefe(zug: Move) {
-    setMeldung(null)
-    setAufBrett(zug)
-    spieleZug(zug)
-    const uci = uciVon(zug)
-    if (uci === z.bestzug || zug.san.endsWith('#')) {
-      setVersuch({ zug, ausgang: 'gut' })
-      setGruende(['Das ist der beste Zug.'])
-      spiele('geschafft', 170)
-      return
-    }
-    if (uci === z.uci) {
-      setVersuch({ zug, ausgang: 'schlecht' })
-      setGruende(['Genau diesen Zug hast du in der Partie gespielt. Such einen anderen.'])
-      spiele('falsch', 130)
-      return
-    }
-    setVersuch({ zug, ausgang: 'prueft' })
-    const u = await beurteileVersuch(z.fen, zug)
-    const taugt = u !== null && !SCHLECHT.includes(u.bewertung)
-    setVersuch({ zug, ausgang: taugt ? 'gut' : 'schlecht' })
-    setGruende(taugt ? [`Auch gut. Stockfish hätte ${z.bestzug ? sanDeutsch(spieleUci(new Chess(z.fen), z.bestzug)?.san ?? '') : 'anders'} gespielt.`] : u ? textZumZug(z.fen, uci, u, { vorzug: davor, niveau }).warum : ['Stockfish konnte den Zug gerade nicht prüfen. Versuch es noch einmal.'])
-    spiele(taugt ? 'geschafft' : 'falsch')
-  }
-
-  const ziel = z.bestzug ?? ''
-  const fen = aufBrett?.after ?? z.fen
-  const stift = useStift(fen)
-  return (
-    <BrettSeite
-      kopf={<Kopf titel="Finde den besseren Zug" unter={nummer} ziel="/" onZurueck={onZurueck} />}
-      brett={(
-        <Brett
-          fen={fen}
-          unten={z.farbe}
-          letzter={aufBrett ?? davor ?? null}
-          amZug={aufBrett ? null : z.farbe}
-          onZug={(von, nach, um) => {
-            const zug = spieleUci(new Chess(z.fen), von + nach + (um ?? ''))
-            if (!zug) return false
-            void pruefe(zug)
-            return true
-          }}
-          onUnerlaubt={(von, nach) => { spiele('unerlaubt'); setMeldung(warumUnerlaubt(z.fen, von, nach)) }}
-          symbole={aufBrett && versuch && versuch.ausgang !== 'prueft' ? [{ feld: aufBrett.to, art: gut ? 'richtig' : 'falsch' }] : []}
-          pfeile={aufBrett ? [] : loesung ? [{ von: ziel.slice(0, 2), nach: ziel.slice(2, 4), farbe: 'gruen' }] : aktiv?.pfeil ? [aktiv.pfeil] : []}
-          markierungen={!aufBrett && aktiv?.feld ? new Map([[aktiv.feld, { farbe: 'var(--brett-tipp)', art: 'tipp' }]]) : undefined}
-          stift={stift}
-        />
-      )}
-      seite={(
-        <section aria-label="Übung" key={gut ? 'gut' : 'offen'} className="rollen min-h-0 flex-1 px-4 pt-4 pb-4 text-[16px] leading-[22px]">
-          <p>In der Partie kam hier <b className="font-semibold">{sanDeutsch(z.san)}</b>. Das war {{ patzer: 'ein Patzer', fehler: 'ein Fehler', verpasst: 'eine verpasste Chance', ungenau: 'ungenau' }[z.bewertung as 'patzer' | 'fehler' | 'verpasst' | 'ungenau']}. Was ist besser?</p>
-          {versuch && (
-            <div role="status" className="mt-3 flex gap-3">
-              {versuch.ausgang === 'prueft' ? <span className="flex size-8 shrink-0 items-center justify-center"><Denkpunkte /></span> : gut ? <CircleCheck aria-hidden="true" className="size-8 shrink-0 text-gut" strokeWidth={1.8} /> : <CircleX aria-hidden="true" className="size-8 shrink-0 text-schlecht" strokeWidth={1.8} />}
-              <div className="flex flex-col gap-1">{versuch.ausgang === 'prueft' ? <p>Stockfish prüft {sanDeutsch(versuch.zug.san)}.</p> : gruende.map((g) => <p key={g}>{g}</p>)}</div>
-            </div>
-          )}
-          {gut && (
-            <div className="mt-3 flex flex-col gap-3 border-t border-linie pt-3">
-              {eigenerText.besser && <p key={ki.text?.besser ? 'ki' : 'app'} className={ki.text?.besser ? 'ki-text' : ''}><b className="font-semibold">Warum {sanDeutsch(eigenerText.besser.san)} besser ist: </b>{ki.text?.besser ?? eigenerText.besser.text}</p>}
-              <p key={ki.text?.urteil ? 'ki2' : 'app2'} className={ki.text?.urteil ? 'ki-text' : ''}><b className="font-semibold">Was an {sanDeutsch(z.san)} falsch war: </b>{ki.text?.urteil ?? eigenerText.warum.join(' ')}</p>
-              {ki.text?.merksatz && <p className="ki-text"><b className="font-semibold text-weg">Merke dir: </b>{ki.text.merksatz}</p>}
-              {ki.phase !== 'aus' && <div className="-mt-3"><KiFuss stand={ki} /></div>}
-            </div>
-          )}
-          {meldung && <p role="alert" className="mt-3 text-schlecht">{meldung}</p>}
-          {!gut && aktiv && <p role="status" className="mt-3 rounded-[10px] bg-karte px-3 py-2.5"><b className="font-semibold text-weg">Tipp {tipp} von 3: </b>{aktiv.text}</p>}
-          {!gut && loesung && <p role="status" className="mt-3 text-leise">Der Pfeil zeigt den besten Zug. Spiel ihn selbst nach.</p>}
-        </section>
-      )}
-      leiste={stift.an ? <Stiftleiste stift={stift} /> : gut ? (
-        <div className="shrink-0 border-t border-linie bg-grund px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
-          <Knopf art="haupt" className="w-full" onClick={onWeiter ?? onZurueck}>{onWeiter ? 'Nächster Fehler' : 'Zur Auswertung'}</Knopf>
-        </div>
-      ) : (
-        <Werkzeugleiste name="Übung">
-          <Werkzeug icon={Lightbulb} text={tipp > 0 && tipp < 3 ? 'Mehr Tipp' : 'Tipp'} aktiv={tipp > 0} disabled={tipp >= 3 || aufBrett !== null} onClick={() => setTipp(tipp + 1)} />
-          <Werkzeug icon={Eye} text="Lösung" aktiv={loesung} disabled={loesung || aufBrett !== null} onClick={() => setLoesung(true)} />
-          <Werkzeug icon={Pencil} text="Zeichnen" onClick={() => stift.setzeAn(true)} />
-          <Werkzeug icon={ArrowLeft} text="Auswertung" onClick={onZurueck} />
-        </Werkzeugleiste>
-      )}
-    />
   )
 }

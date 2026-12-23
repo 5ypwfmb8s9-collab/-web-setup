@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Niveau } from '../coach/niveau'
 import type { Netz } from '../engine/netz'
+import type { Eigenfehler } from '../fehler/gedaechtnis'
 import type { PartieSicherung } from '../partie/steuerung'
 import { lese, speichere } from './db'
 
@@ -23,6 +24,10 @@ export interface Einstellungen {
   sturm: { rekord: number }
   lektionen: string[]
   laufendePartie: PartieSicherung | null
+  /** Fehler aus eigenen Partien, siehe src/fehler. */
+  eigeneFehler: Eigenfehler[]
+  /** Eröffnungen, die ohne Hilfe nachgespielt wurden, als „kennung:linie“. */
+  eroeffnungen: string[]
 }
 
 export type KiModellId = 'claude-opus-5-6' | 'claude-sonnet-5-6' | 'claude-haiku-5-5'
@@ -41,6 +46,8 @@ export const STANDARD: Einstellungen = {
   sturm: { rekord: 0 },
   lektionen: [],
   laufendePartie: null,
+  eigeneFehler: [],
+  eroeffnungen: [],
 }
 
 type Name = keyof Einstellungen

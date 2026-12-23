@@ -1,4 +1,5 @@
 // Die eine laufende Partie der App, verbunden mit Stockfish und dem Speicher.
+import { merkeFehler } from '../fehler/merken'
 import { useSyncExternalStore } from 'react'
 import { analyseEngine, gegnerZug } from '../engine/engines'
 import { stufeZu } from '../engine/stufen'
@@ -24,6 +25,7 @@ export const partie = new PartieSteuerung({
   warte: (ms) => new Promise((r) => setTimeout(r, ms)),
   theorie: theorieZug,
   sichere: (p) => setzeEinstellung('laufendePartie', p),
+  beurteilt: merkeFehler,
   beendet: (z) => {
     // Ohne einen einzigen Zug gibt es nichts aufzuheben.
     if (z.zuege.length === 0) return

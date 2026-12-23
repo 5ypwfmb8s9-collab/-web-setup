@@ -61,6 +61,8 @@ export interface Dienste {
   theorie: (fenVorher: string, fenNachher: string) => string | null
   sichere: (p: PartieSicherung | null) => void
   beendet: (p: PartieZustand) => void
+  /** Ein eigener Zug ist beurteilt. */
+  beurteilt: (zug: Move, davor: Move | null, urteil: Zugurteil, partie: string) => void
 }
 
 interface OffeneSuche {
@@ -82,6 +84,9 @@ const DROH_MS = 300
 const DROH_TIEFE = 14
 /** Der Gegner antwortet nie schneller, damit der eigene Zug in Ruhe ankommt. */
 const GEGNER_PAUSE_MS = 550
+
+/** Kennung der ersten Partie, wenn nach dem Ende von einer früheren Stellung aus weitergespielt wurde. */
+export const stammVon = (id: string) => id.split('~')[0]
 
 export class PartieSteuerung {
   private d: Dienste
@@ -183,11 +188,23 @@ export class PartieSteuerung {
   /** Nimmt den letzten eigenen Zug samt Antwort zurück. */
   zurueck(): void {
     if (!this.z || !this.kannZurueck) return
-    const { zuege, urteile, farbe } = this.z
+    const { zuege, farbe } = this.z
     let n = zuege.length - 1
     while (n > 0 && (n % 2 === 0 ? 'w' : 'b') !== farbe) n--
+    this.kuerze(n)
+  }
+
+  /** Geht zur Stellung nach `n` Halbzügen zurück. Die Partie läuft von dort weiter. */
+  weiterAb(n: number): void {
+    if (this.z && n >= 0 && n < this.z.zuege.length) this.kuerze(n)
+  }
+
+  private kuerze(n: number): void {
+    if (!this.z) return
     this.verwerfeSuchen()
-    this.z = { ...this.z, zuege: zuege.slice(0, n), urteile: urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false }
+    // Eine beendete Partie ist gespeichert und bleibt, wie sie war. Von hier an ist es eine neue mit gleichem Stamm.
+    const neu = this.z.ende ? { id: `${stammVon(this.z.id)}~${Date.now()}`, beginn: new Date().toISOString() } : {}
+    this.z = { ...this.z, ...neu, zuege: this.z.zuege.slice(0, n), urteile: this.z.urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false, stoerung: false }
     this.nachAenderung()
   }
 
@@ -394,6 +411,7 @@ export class PartieSteuerung {
     })
     if (!urteil) return
     this.setze({ urteile: this.z.urteile.map((u, i) => (i === n - 1 ? urteil : u)) })
+    if (zug.color === this.z.farbe) this.d.beurteilt(zug, this.z.zuege[n - 2] ?? null, urteil, this.z.id)
     this.sichere()
   }
 

@@ -348,6 +348,11 @@ function Partie({ z }: { z: PartieZustand }) {
               </div>
             )}
             {/* Neuer Inhalt beginnt immer oben. */}
+            {!live && !v && (
+              <div className="px-4 pt-3">
+                <Knopf art="haupt" className="w-full" onClick={() => { setBlick(null); partie.weiterAb(gezeigt) }}>Ab hier weiterspielen</Knopf>
+              </div>
+            )}
             <div key={tippStufe > 0 ? `tipp${tippStufe}` : reiter === 'zug' ? `zug${besprochen}` : reiter} className="rollen min-h-0 flex-1 px-4 pt-3.5 pb-5 knapp:pt-2.5">
               {z.ende && live && !v && <Ergebnis ende={z.ende} id={z.id} zuege={anzahl} />}
               {tippStufe > 0 ? (

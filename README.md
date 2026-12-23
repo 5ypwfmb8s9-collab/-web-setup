@@ -9,13 +9,17 @@ Lernen steht vor Spielen.
 ## Was die App kann
 
 - **Partie** auf einer eigenen Vollbild-Seite: acht Spielstärken, Weiß oder Schwarz, Ziehen oder Antippen,
-  gleitende Figuren und Töne, Zug zurück, Zugliste zum Zurückblättern, PGN-Export.
+  gleitende Figuren, Holzklang und Vibration, Zug zurück, Weiterspielen ab jeder früheren Stellung, PGN-Export.
 - **Coach:** bewertet jeden Zug in elf Kategorien und erklärt ihn. „Dein Plan“ zeigt, wohin es geht und warum,
   die drei besten Züge mit ihrer Fortsetzung auf dem Brett und was der Gegner vorhat.
+- **Zeichnen:** Pfeile und Felder auf jedem Brett, mit der Maus wie bei chess.com, am Handy mit dem Stift.
 - **Lernmodus:** stellt vor jedem Zug eine Frage und gibt Tipps in drei Stufen.
 - **Felder-Ansicht:** schwache Felder, Außenposten, offene Diagonalen, gute und schlechte Läufer, Zentrum.
 - **20 Lektionen** mit Aufgaben zum Mitspielen.
-- **2094 Taktikaufgaben** nach Themen, passend zu deiner Wertung, dazu Aufgabe des Tages und Aufgaben-Sturm.
+- **5986 Taktikaufgaben** nach Themen, passend zu deiner Wertung, dazu Aufgabe des Tages und Aufgaben-Sturm.
+- **Strategie:** ruhige Stellungen aus echten Partien. Plan erkennen, passenden Zug finden, Fortsetzung ansehen.
+- **Meine Fehler:** Fehler gegen Stockfish werden gemerkt, nach Art gezählt und in wachsenden Abständen wieder vorgelegt.
+- **16 Eröffnungen** von Anfang an, jeder Zug mit Begründung, erst mit Pfeilen und dann aus dem Kopf.
 - **Partie-Analyse:** Kurve, Genauigkeit und die drei wichtigsten Fehler als Übung.
 - **Fortschritt:** Tagesserie, Wertung, Stärken und Schwächen, Vorschlag für die nächste Übung.
 
@@ -73,10 +77,12 @@ npm run test:e2e   # Browsertests mit Playwright: Desktop, Handy und fertiger Bu
 | `src/coach` | Einstufung der Züge und die Texte aus Stellung und Stockfish-Daten |
 | `src/ki` | Erklärungen von Claude und ihre Prüfung an der Stellung |
 | `src/engine` | Stockfish im Web Worker, Netze, Spielstärken |
-| `src/taktik` | Aufgaben, Wertung, Auswahl |
+| `src/taktik`, `src/strategie` | Aufgaben, Wertung, Auswahl |
+| `src/fehler` | Gedächtnis für eigene Fehler |
+| `src/eroeffnung` | Eröffnungsbuch, Ideen und Kurse |
 | `src/lektionen`, `src/lernen` | Lektionen, Felder-Ansicht, Lernfragen |
 | `src/analyse`, `src/fortschritt` | Partie-Analyse und Statistik |
-| `src/bausteine`, `src/ton`, `src/speicher` | Oberfläche, Töne, IndexedDB |
+| `src/bausteine`, `src/ton`, `src/haptik`, `src/speicher` | Oberfläche, Töne, Vibration, IndexedDB |
 | `e2e` | Browsertests |
 
 Technik: React, TypeScript, Vite, Tailwind CSS, chess.js für alle Regeln. Es gibt keinen Server: Partien und

@@ -39,10 +39,10 @@ export function Mehr() {
     <TabSeite titel="Mehr">
       <Ueberschrift>Coach</Ueberschrift>
       <Liste>
-        <Zeile icon={Sparkles} titel="Erklärungen von Claude" text={ki.schluessel ? (ki.automatisch ? 'Schreibt nach jedem Zug' : 'Schreibt auf Knopfdruck') : 'Noch nicht eingerichtet'} wert={ki.schluessel ? modellZu(ki.modell).name : undefined} zu="/mehr/ki" />
         <Zeile icon={Cpu} titel="Stockfish" text={engine.netz === 'voll' ? 'Rechnet mit dem großen Netz' : 'Rechnet mit dem kleinen Netz'} wert={GRUENDLICH_TEXT[engine.gruendlichkeit]} zu="/mehr/stockfish" />
         <Zeile icon={MessageSquareText} titel="Sprache des Coachs" text={SPRACHEN[coach.sprache].text} wert={SPRACHEN[coach.sprache].titel} onClick={() => setBlatt('sprache')} />
         <Zeile icon={CircleQuestionMark} titel="Was bedeuten die Zeichen?" text="Vom brillanten Zug bis zum Patzer" onClick={() => setBlatt('zeichen')} />
+        <Zeile icon={Sparkles} titel="Zusatz: Texte von Claude" text={ki.schluessel ? (ki.automatisch ? 'Schreibt nach jedem Zug' : 'Schreibt auf Knopfdruck') : 'Kostet Geld und ist nicht nötig. Der Coach ist kostenlos'} wert={ki.schluessel ? modellZu(ki.modell).name : undefined} zu="/mehr/ki" />
       </Liste>
 
       <Ueberschrift>{spuerbar ? 'Ton und Vibration' : 'Ton'}</Ueberschrift>

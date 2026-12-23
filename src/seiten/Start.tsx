@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Color, PieceSymbol } from 'chess.js'
-import { CalendarDays, Cpu, Flag, Sparkles, Swords, Timer } from 'lucide-react'
+import { CalendarDays, Cpu, Flag, Repeat, Swords, Timer } from 'lucide-react'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { figurBild } from '../brett/figuren'
+import { faellige } from '../fehler/gedaechtnis'
 import { naechsteUebung, tagesSerie, themenStand } from '../fortschritt/statistik'
 import { LEKTIONEN } from '../lektionen/daten'
 import { gehe } from '../navigation'
@@ -38,6 +39,7 @@ export function Start() {
   const thema = uebung.thema as Thema
   const plan = useMemo(() => naechsterPlan(aktivitaeten), [aktivitaeten])
   const lektion = LEKTIONEN.find((l) => l.aufgaben.some((_, i) => !geloest.includes(`${l.id}:${i}`)))
+  const eigene = faellige(useEinstellung('eigeneFehler'), heute).length
   const offen = laufend && !laufend.ende ? laufend : null
 
   return (
@@ -63,6 +65,7 @@ export function Start() {
                 zu="/partie"
               />
             )}
+            {eigene > 0 && <Zeile icon={Repeat} titel="Meine Fehler" text={eigene === 1 ? 'Eine Stellung aus deinen Partien steht an' : `${eigene} Stellungen aus deinen Partien stehen an`} aktion="Üben" zu="/aufgaben/meine/ueben" />}
             {tag && <Zeile icon={CalendarDays} titel="Aufgabe des Tages" text={gesehen.has(tag.id) ? 'Schon gelöst, morgen kommt eine neue' : amZugText(loeserFarbe(tag))} aktion={gesehen.has(tag.id) ? 'Ansehen' : 'Lösen'} zu="/aufgaben/tag" />}
             {letzte && <LetztePartie p={letzte} />}
             <Zeile icon={Timer} titel="Aufgaben-Sturm" text={rekord > 0 ? `3 Minuten, dein Rekord liegt bei ${rekord}` : '3 Minuten, so viele Aufgaben wie möglich'} aktion="Starten" zu="/aufgaben/sturm" />
@@ -104,17 +107,16 @@ function LetztePartie({ p }: { p: GespeichertePartie }) {
   )
 }
 
-/** Zwei Dinge machen den Coach deutlich besser, brauchen aber eine Entscheidung. Danach verschwindet der Abschnitt. */
+/** Das große Netz macht den Coach genauer und kostet nichts, braucht aber Speicher. Danach verschwindet der Abschnitt. */
 function CoachEinrichten() {
   const ki = useEinstellung('ki')
   const { netz } = useEinstellung('engine')
-  if (ki.hinweisWeg || (ki.schluessel && netz === 'voll')) return null
+  if (ki.hinweisWeg || netz === 'voll') return null
   return (
     <>
       <Ueberschrift neben={<button type="button" className="-my-2 min-h-10 text-[15.5px] text-leise hover:text-text" onClick={() => aendere('ki', { hinweisWeg: true })}>Ausblenden</button>}>Den Coach verbessern</Ueberschrift>
       <Liste>
-        {netz === 'lite' && <Zeile icon={Cpu} titel="Großes Netz für Stockfish" text="Beurteilt schwierige Stellungen genauer, 95 MB" zu="/mehr/stockfish" />}
-        {!ki.schluessel && <Zeile icon={Sparkles} titel="Erklärungen von Claude" text="Ausführlicher, mit eigenem API-Schlüssel" zu="/mehr/ki" />}
+        <Zeile icon={Cpu} titel="Großes Netz für Stockfish" text="Kostenlos, beurteilt schwierige Stellungen genauer, 95 MB" zu="/mehr/stockfish" />
       </Liste>
     </>
   )

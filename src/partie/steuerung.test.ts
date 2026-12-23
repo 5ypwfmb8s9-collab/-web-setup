@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import type { Ergebnis, SuchAuftrag } from '../engine/EngineClient'
 import { uciVon } from '../game/notation'
-import { PartieSteuerung, type Dienste, type PartieSicherung, type PartieZustand } from './steuerung'
+import { PartieSteuerung, stammVon, type Dienste, type PartieSicherung, type PartieZustand } from './steuerung'
 
 /** Engine-Ersatz: Der Test entscheidet, wann welche Antwort kommt. */
 function aufbau(antworten: string[] = []) {
@@ -28,6 +28,7 @@ function aufbau(antworten: string[] = []) {
     grenzen: () => ({ ms: 1000, tiefe: 16 }),
     warte: () => Promise.resolve(),
     theorie: () => null,
+    beurteilt: () => undefined,
     sichere: (p) => gesichert.push(p),
     beendet: (p) => beendet.push(p),
   }
@@ -142,6 +143,40 @@ describe('Partie gegen Stockfish', () => {
     expect(a.p.zustand()?.zuege).toHaveLength(0)
     expect(a.p.zustand()?.analyse?.bestzug).toBe('e2e4')
     expect(a.suchen).toHaveLength(vorher)
+  })
+
+  it('geht zu einer früheren Stellung zurück und spielt von dort weiter', async () => {
+    a = aufbau(['e7e5', 'b8c6'])
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    a.p.ziehe('e2', 'e4')
+    await ruhe()
+    a.p.ziehe('g1', 'f3')
+    await ruhe()
+    expect(a.p.zustand()?.zuege).toHaveLength(4)
+    a.p.weiterAb(2)
+    expect(a.p.zustand()?.zuege.map((z) => z.san)).toEqual(['e4', 'e5'])
+    expect(a.p.spielerAmZug).toBe(true)
+    expect(a.p.ziehe('f1', 'c4')?.san).toBe('Bc4')
+  })
+
+  it('lässt eine beendete Partie unverändert, wenn man danach weiterspielt', async () => {
+    a = aufbau(['e7e5', 'b8c6', 'g8f6'])
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    for (const [von, nach] of [['e2', 'e4'], ['f1', 'c4'], ['d1', 'h5'], ['h5', 'f7']] as const) {
+      a.p.ziehe(von, nach)
+      await ruhe()
+    }
+    const fertig = a.p.zustand()!
+    expect(fertig.ende?.ergebnis).toBe('sieg')
+    a.p.weiterAb(2)
+    const weiter = a.p.zustand()!
+    expect(weiter.ende).toBeNull()
+    expect(weiter.id).not.toBe(fertig.id)
+    expect(stammVon(weiter.id)).toBe(fertig.id)
+    // Während die Partie läuft, bleibt sie dieselbe.
+    a.p.ziehe('g1', 'f3')
+    a.p.zurueck()
+    expect(a.p.zustand()?.id).toBe(weiter.id)
   })
 
   it('als Schwarz zieht zuerst der Gegner, und sein erster Zug bleibt stehen', async () => {

@@ -1,11 +1,14 @@
-import { Check } from 'lucide-react'
+import { BookOpen, Check } from 'lucide-react'
 import { Knopf } from '../bausteine/Bedienung'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { MiniBrett } from '../brett/MiniBrett'
+import { KURSE } from '../eroeffnung/kurse'
 import { KAPITEL, LEKTIONEN, type Lektion } from '../lektionen/daten'
 import { gehe } from '../navigation'
 import { useEinstellung } from '../speicher/einstellungen'
+
+const LINIEN = KURSE.reduce((n, k) => n + k.linien.length, 0)
 
 const zuegig = (fen: string) => (fen.split(' ')[1] === 'b' ? 'b' : 'w')
 
@@ -16,6 +19,7 @@ function geschafft(l: Lektion, geloest: string[]): number {
 
 export function Lernen() {
   const geloest = useEinstellung('lektionen')
+  const linien = useEinstellung('eroeffnungen').length
   const fertig = LEKTIONEN.filter((l) => geschafft(l, geloest) === l.aufgaben.length)
   const naechste = LEKTIONEN.find((l) => !fertig.includes(l))
   return (
@@ -27,6 +31,9 @@ export function Lernen() {
           <Knopf art="haupt" className="mt-4" onClick={() => gehe('/aufgaben')}>Zu den Aufgaben</Knopf>
         </div>
       )}
+      <Liste className="mt-5">
+        <Zeile icon={BookOpen} titel="Eröffnungen" text={`${KURSE.length} Eröffnungen von Anfang an, jeder Zug erklärt`} wert={<span aria-label={`${linien} von ${LINIEN} Varianten gelernt`}>{linien}/{LINIEN}</span>} zu="/lernen/eroeffnungen" />
+      </Liste>
       {KAPITEL.map((k) => {
         const lektionen = LEKTIONEN.filter((l) => l.kapitel === k)
         return (

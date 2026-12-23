@@ -27,6 +27,7 @@ export function MehrKi() {
 
   return (
     <Unterseite titel="Erklärungen von Claude" ziel="/mehr">
+      <p className="mb-2.5 text-[15.5px] leading-[22px]"><b className="font-semibold">Du brauchst das nicht.</b> Der Coach der App ist kostenlos, läuft auf deinem Gerät und erklärt jeden Zug aus der Rechnung von Stockfish, auch ohne Internet. Hier geht es um einen freiwilligen Zusatz, den Anthropic dir berechnet.</p>
       <p className="text-[15.5px] leading-[22px]">Claude ist die KI von Anthropic. Sie erklärt dir in eigenen Worten, warum ein Zug gut oder schwach war, was der Gegner vorhat und wie es weitergeht. Gerechnet wird weiter mit Stockfish. Jeder Satz wird mit der Stellung verglichen, bevor du ihn siehst.</p>
 
       {ki.schluessel ? <Gespeichert /> : <Eingabe />}
