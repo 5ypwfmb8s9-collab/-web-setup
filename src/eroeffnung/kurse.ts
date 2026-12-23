@@ -1,6 +1,8 @@
 // Eröffnungen von Anfang an: die gängigsten Eröffnungen Zug für Zug, mit dem Grund für jeden Zug.
 // Jede Linie ist in kurse.test.ts geprüft: Alle Züge sind legal, und die Linie steht im Eröffnungsbuch.
 import { Chess, type Move } from 'chess.js'
+import { SCHWARZ } from './kurse-schwarz'
+import { WEISS } from './kurse-weiss'
 
 /** Zug in englischer Kurzschreibweise und warum man ihn spielt. */
 type Schritt = [san: string, warum: string]
@@ -14,8 +16,20 @@ export interface Linie {
   danach: string
 }
 
+/** Die Gruppen in der Reihenfolge der Übersicht. */
+export const GRUPPEN = {
+  e4: 'Mit Weiß: 1. e4',
+  gegen: 'Mit Weiß: Antworten auf 1. e4',
+  d4: 'Mit Weiß: 1. d4',
+  flanke: 'Mit Weiß: andere erste Züge',
+  se4: 'Mit Schwarz gegen 1. e4',
+  sd4: 'Mit Schwarz gegen 1. d4',
+  ssonst: 'Mit Schwarz gegen den Rest',
+} as const
+
 export interface Kurs {
   id: string
+  gruppe: keyof typeof GRUPPEN
   name: string
   /** Diese Seite übst du. */
   farbe: 'w' | 'b'
@@ -23,9 +37,9 @@ export interface Kurs {
   linien: Linie[]
 }
 
-export const KURSE: Kurs[] = [
+const GRUND: Kurs[] = [
   {
-    id: 'italienisch', name: 'Italienische Partie', farbe: 'w', kurz: 'Schnell entwickeln und auf f7 zielen. Der beste Einstieg.',
+    id: 'italienisch', gruppe: 'e4', name: 'Italienische Partie', farbe: 'w', kurz: 'Schnell entwickeln und auf f7 zielen. Der beste Einstieg.',
     linien: [
       {
         titel: 'Ruhiger Aufbau mit d3',
@@ -72,10 +86,46 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Spiel c3, bring den Springer über d2 und f1 nach g3 und bereite d4 vor.',
       },
+      {
+        titel: 'Evans-Gambit', ab: 6,
+        zuege: [
+          ['b4', 'Du opferst einen Bauern, um den Läufer wegzulocken und die Mitte zu erobern.'],
+          ['Bxb4', 'Schwarz nimmt an.'],
+          ['c3', 'Du greifst den Läufer an und bereitest d4 vor.'],
+          ['Ba5', 'Der Läufer weicht aus und schaut weiter auf c3.'],
+          ['d4', 'Jetzt hast du zwei Bauern in der Mitte und offene Linien.'],
+          ['exd4', 'Schwarz nimmt.'],
+          ['O-O', 'Entwicklung geht vor. Dein König ist sicher, bevor sich die Linien öffnen.'],
+          ['Nge7', 'Schwarz will schnell rochieren.'],
+          ['cxd4', 'Du schlägst zurück und hast eine starke Mitte.'],
+          ['d5', 'Schwarz sprengt sie sofort.'],
+          ['exd5', 'Du nimmst.'],
+          ['Nxd5', 'Schwarz schlägt mit dem Springer zurück.'],
+        ],
+        danach: 'Greif mit Db3 oder La3 den König in der Mitte an. Der Angriff ist die Gegenleistung für den Bauern.',
+      },
+      {
+        titel: 'Angriff auf f7 mit Sg5', ab: 5,
+        zuege: [
+          ['Nf6', 'Schwarz greift e4 an und lässt f7 kurz unbewacht.'],
+          ['Ng5', 'Springer und Läufer greifen gemeinsam f7 an.'],
+          ['d5', 'Der einzige gute Schutz: Schwarz verstellt die Schräge des Läufers.'],
+          ['exd5', 'Du nimmst.'],
+          ['Na5', 'Schwarz greift den Läufer an. Sofort auf d5 zu schlagen erlaubt den gefährlichen Einschlag auf f7.'],
+          ['Bb5+', 'Der Läufer weicht mit Schach aus.'],
+          ['c6', 'Schwarz stellt den Bauern dazwischen und opfert ihn.'],
+          ['dxc6', 'Du nimmst.'],
+          ['bxc6', 'Schwarz schlägt zurück und greift den Läufer an.'],
+          ['Be2', 'Der Läufer zieht sich zurück. Du hast einen Bauern mehr.'],
+          ['h6', 'Schwarz vertreibt den Springer und bekommt dafür Zeit für die Entwicklung.'],
+          ['Nf3', 'Der Springer geht zurück.'],
+        ],
+        danach: 'Schwarz wird mit e4 angreifen. Der Springer geht dann nach e5. Entwickle dich, tausche Figuren und nutze den Mehrbauern.',
+      },
     ],
   },
   {
-    id: 'spanisch', name: 'Spanische Partie', farbe: 'w', kurz: 'Langfristiger Druck auf die schwarze Mitte. Der Klassiker.',
+    id: 'spanisch', gruppe: 'e4', name: 'Spanische Partie', farbe: 'w', kurz: 'Langfristiger Druck auf die schwarze Mitte. Der Klassiker.',
     linien: [
       {
         titel: 'Hauptweg mit a6',
@@ -112,10 +162,43 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Bring den Springer über d2 ins Spiel, stell den Turm nach e1 und warte auf den richtigen Moment für d4.',
       },
+      {
+        titel: 'Schwarz spielt d6', ab: 5,
+        zuege: [
+          ['d6', 'Schwarz deckt e5 mit dem Bauern. Der Springer auf c6 ist nun gefesselt.'],
+          ['d4', 'Du greifst e5 an, solange der gefesselte Springer nicht helfen kann.'],
+          ['Bd7', 'Schwarz löst die Fesselung.'],
+          ['Nc3', 'Du deckst e4 und entwickelst dich.'],
+          ['Nf6', 'Schwarz greift e4 an.'],
+          ['O-O', 'Dein König ist sicher.'],
+          ['Be7', 'Schwarz bereitet die Rochade vor.'],
+          ['Re1', 'Der Turm deckt e4 und droht nun wirklich, auf e5 einen Bauern zu gewinnen.'],
+          ['exd4', 'Schwarz gibt die Mitte auf.'],
+          ['Nxd4', 'Dein Springer steht stark in der Mitte.'],
+        ],
+        danach: 'Du hast mehr Raum. Spiel b3 und Lb2 oder tausche auf c6 und greif am Königsflügel an.',
+      },
+      {
+        titel: 'Tausch auf c6', ab: 6,
+        zuege: [
+          ['Bxc6', 'Du tauschst den Springer, der e5 gedeckt hat.'],
+          ['dxc6', 'Schwarz schlägt so, dass Läufer und Dame frei werden.'],
+          ['O-O', 'Jetzt droht der Springer wirklich, auf e5 zu schlagen.'],
+          ['f6', 'Schwarz deckt e5 fest.'],
+          ['d4', 'Du öffnest die Mitte.'],
+          ['exd4', 'Schwarz tauscht.'],
+          ['Nxd4', 'Dein Springer steht in der Mitte.'],
+          ['c5', 'Schwarz vertreibt ihn.'],
+          ['Nb3', 'Der Springer weicht aus und schaut auf c5.'],
+          ['Qxd1', 'Schwarz tauscht die Damen.'],
+          ['Rxd1', 'Du schlägst zurück und hast die offene Linie.'],
+        ],
+        danach: 'Am Königsflügel hast du einen Bauern mehr als Schwarz. Tausche Figuren und mach daraus im Endspiel einen Freibauern.',
+      },
     ],
   },
   {
-    id: 'schottisch', name: 'Schottische Partie', farbe: 'w', kurz: 'Die Mitte sofort öffnen und freies Figurenspiel bekommen.',
+    id: 'schottisch', gruppe: 'e4', name: 'Schottische Partie', farbe: 'w', kurz: 'Die Mitte sofort öffnen und freies Figurenspiel bekommen.',
     linien: [
       {
         titel: 'Schwarz spielt Lc5',
@@ -149,10 +232,27 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Halt den Bauern auf e5. Er nimmt Schwarz den Platz. Entwickle dann mit b3 und Lb2 oder Sd2.',
       },
+      {
+        titel: 'Schottisches Gambit', ab: 6,
+        zuege: [
+          ['Bc4', 'Statt zurückzuschlagen entwickelst du dich und zielst auf f7.'],
+          ['Nf6', 'Schwarz greift e4 an.'],
+          ['e5', 'Der Bauer rückt vor und greift den Springer an.'],
+          ['d5', 'Schwarz schlägt zurück und greift den Läufer an.'],
+          ['Bb5', 'Der Läufer weicht aus und fesselt den Springer auf c6.'],
+          ['Ne4', 'Der schwarze Springer stellt sich in die Mitte.'],
+          ['Nxd4', 'Jetzt holst du dir den Bauern zurück und greifst c6 zweimal an.'],
+          ['Bd7', 'Schwarz deckt c6 und löst die Fesselung.'],
+          ['Bxc6', 'Du tauschst.'],
+          ['bxc6', 'Schwarz schlägt zurück.'],
+          ['O-O', 'Dein König ist sicher.'],
+        ],
+        danach: 'Vertreib den Springer auf e4 mit f3 und spiel f4. Deine Bauern rücken am Königsflügel vor.',
+      },
     ],
   },
   {
-    id: 'wienerisch', name: 'Wiener Partie', farbe: 'w', kurz: 'Erst der Springer nach c3, dann der Vorstoß mit f4.',
+    id: 'wienerisch', gruppe: 'e4', name: 'Wiener Partie', farbe: 'w', kurz: 'Erst der Springer nach c3, dann der Vorstoß mit f4.',
     linien: [
       {
         titel: 'Wiener Gambit',
@@ -172,10 +272,40 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Spiel Ld3 und rochiere. Dein Turm auf der f-Linie und der Bauer auf e5 helfen beim Angriff auf den König.',
       },
+      {
+        titel: 'Schwarz spielt Sc6', ab: 3,
+        zuege: [
+          ['Nc6', 'Schwarz deckt e5 und entwickelt sich.'],
+          ['Bc4', 'Dein Läufer zielt auf f7.'],
+          ['Nf6', 'Schwarz entwickelt sich und schaut auf e4.'],
+          ['d3', 'Du deckst e4 und lässt dem Läufer auf c1 freie Bahn.'],
+          ['Bc5', 'Schwarz zielt auf f2.'],
+          ['f4', 'Der typische Vorstoß: Du greifst e5 an und öffnest bald die f-Linie.'],
+          ['d6', 'Schwarz deckt e5.'],
+          ['Nf3', 'Du entwickelst dich und greifst e5 noch einmal an.'],
+        ],
+        danach: 'Tausche mit Sa4 den Läufer auf c5, er verhindert sonst deine kurze Rochade. Danach greifst du auf der f-Linie an.',
+      },
+      {
+        titel: 'Schwarz nimmt auf f4', ab: 5,
+        zuege: [
+          ['exf4', 'Schwarz nimmt den Bauern. Das ist hier ein Fehler.'],
+          ['e5', 'Du greifst den Springer an, und er hat kein gutes Feld.'],
+          ['Ng8', 'Er muss zurück an den Anfang.'],
+          ['Nf3', 'Du entwickelst dich und verhinderst Dh4+.'],
+          ['d6', 'Schwarz greift e5 an.'],
+          ['d4', 'Du stützt e5 und besetzt die Mitte.'],
+          ['dxe5', 'Schwarz tauscht.'],
+          ['Qe2', 'Der Bauer auf e5 ist gefesselt, denn hinter ihm steht der König.'],
+          ['Be7', 'Schwarz verstellt die e-Linie.'],
+          ['Qxe5', 'Du holst den Bauern zurück und bist weit voraus.'],
+        ],
+        danach: 'Nimm mit dem Läufer auf f4 und rochiere lang. Schwarz hat noch keine Figur am Königsflügel entwickelt.',
+      },
     ],
   },
   {
-    id: 'damengambit', name: 'Damengambit', farbe: 'w', kurz: 'Ein Bauernangebot, um die Mitte zu erobern.',
+    id: 'damengambit', gruppe: 'd4', name: 'Damengambit', farbe: 'w', kurz: 'Ein Bauernangebot, um die Mitte zu erobern.',
     linien: [
       {
         titel: 'Schwarz lehnt ab',
@@ -226,10 +356,27 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Rochiere und bereite e4 vor, etwa mit De2. Damit gewinnst du Raum und greifst den Läufer auf f5 an.',
       },
+      {
+        titel: 'Abtausch auf d5', ab: 6,
+        zuege: [
+          ['cxd5', 'Du klärst die Mitte und bekommst eine einfache, klare Stellung.'],
+          ['exd5', 'Schwarz schlägt zurück. Sein Läufer auf c8 wird dadurch frei.'],
+          ['Bg5', 'Du fesselst den Springer an die Dame.'],
+          ['c6', 'Schwarz stützt d5.'],
+          ['e3', 'Du stützt d4 und lässt den anderen Läufer heraus.'],
+          ['Be7', 'Schwarz löst die Fesselung.'],
+          ['Bd3', 'Der Läufer zielt auf h7.'],
+          ['Nbd7', 'Schwarz entwickelt sich.'],
+          ['Qc2', 'Dame und Läufer schauen gemeinsam auf h7.'],
+          ['O-O', 'Schwarz rochiert.'],
+          ['Nge2', 'Der Springer lässt der f-Linie Platz. So kannst du später f3 und e4 spielen.'],
+        ],
+        danach: 'Der bekannte Plan heißt Minderheitsangriff: Mit Tb1 und b4 bis b5 schaffst du auf c6 eine Schwäche.',
+      },
     ],
   },
   {
-    id: 'london', name: 'Londoner System', farbe: 'w', kurz: 'Fast immer derselbe Aufbau. Leicht zu merken und stabil.',
+    id: 'london', gruppe: 'd4', name: 'Londoner System', farbe: 'w', kurz: 'Fast immer derselbe Aufbau. Leicht zu merken und stabil.',
     linien: [
       {
         titel: 'Der Aufbau',
@@ -259,10 +406,37 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Der Aufbau bleibt gleich: e3, Ld3, Sbd2, c3 und die Rochade. Nur die Reihenfolge ändert sich.',
       },
+      {
+        titel: 'Gegen Königsindisch', ab: 1,
+        zuege: [
+          ['Nf6', 'Schwarz verhindert e4.'],
+          ['Bf4', 'Der Läufer kommt wie immer zuerst heraus.'],
+          ['g6', 'Schwarz stellt den Läufer nach g7.'],
+          ['Nc3', 'Hier ist dieser Springerzug stark: Du bereitest e4 vor.'],
+          ['d5', 'Schwarz verhindert es.'],
+          ['e3', 'Du stützt d4.'],
+          ['Bg7', 'Der Läufer steht auf der langen Schräge.'],
+          ['h4', 'Du greifst sofort am Königsflügel an, denn dort wird der König stehen.'],
+        ],
+        danach: 'Rück mit h5 vor und öffne die h-Linie. Dein König geht nach c1.',
+      },
+      {
+        titel: 'Schwarz greift b2 an', ab: 6,
+        zuege: [
+          ['e3', 'Du stützt d4.'],
+          ['Qb6', 'Die Dame greift b2 an. Das ist der häufigste Versuch gegen diesen Aufbau.'],
+          ['Nc3', 'Du entwickelst dich und lässt b2 stehen. Schlägt die Dame dort, gerät sie in Gefahr.'],
+          ['Nc6', 'Schwarz greift lieber d4 an.'],
+          ['Nb5', 'Du drohst, auf c7 mit einer Gabel einzuschlagen.'],
+          ['e5', 'Schwarz lenkt mit einem Bauern ab.'],
+          ['Nxe5', 'Du nimmst mit dem Springer. Tauscht Schwarz auf e5, schlägt der Läufer zurück und stützt wieder den Sprung nach c7.'],
+        ],
+        danach: 'Du hast einen Bauern mehr und die besseren Felder. Entwickle den Königsflügel und rochiere.',
+      },
     ],
   },
   {
-    id: 'englisch', name: 'Englische Eröffnung', farbe: 'w', kurz: 'Die Mitte von der Seite angreifen, ohne sich früh festzulegen.',
+    id: 'englisch', gruppe: 'flanke', name: 'Englische Eröffnung', farbe: 'w', kurz: 'Die Mitte von der Seite angreifen, ohne sich früh festzulegen.',
     linien: [
       {
         titel: 'Schwarz antwortet e5',
@@ -282,10 +456,46 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Rochiere, spiel d3 und drück mit Tb1 und b4 auf den Damenflügel.',
       },
+      {
+        titel: 'Symmetrisch mit c5', ab: 1,
+        zuege: [
+          ['c5', 'Schwarz macht es dir nach.'],
+          ['Nf3', 'Du bereitest d4 vor.'],
+          ['Nf6', 'Schwarz entwickelt sich.'],
+          ['Nc3', 'Der Springer kontrolliert d5.'],
+          ['d5', 'Schwarz öffnet die Mitte.'],
+          ['cxd5', 'Du tauschst den Seitenbauern gegen einen Mittelbauern.'],
+          ['Nxd5', 'Schwarz schlägt zurück.'],
+          ['e3', 'Du bereitest d4 vor und lässt den Läufer heraus.'],
+          ['Nc6', 'Schwarz kontrolliert d4.'],
+          ['Bb5', 'Der Läufer bedrängt den Springer, der d4 bewacht.'],
+          ['e6', 'Schwarz stützt d5.'],
+          ['O-O', 'Dein König ist sicher.'],
+          ['Be7', 'Schwarz bereitet die Rochade vor.'],
+          ['d4', 'Der Vorstoß ist da, und deine Figuren stehen aktiv.'],
+        ],
+        danach: 'Tausche auf c5 oder stell den Turm nach e1 und spiel e4.',
+      },
+      {
+        titel: 'Schwarz spielt e6 und d5', ab: 1,
+        zuege: [
+          ['e6', 'Schwarz bereitet d5 vor.'],
+          ['Nc3', 'Du kontrollierst d5.'],
+          ['d5', 'Schwarz besetzt die Mitte.'],
+          ['d4', 'Du gehst ins Damengambit über. Das ist mit 1. c4 jederzeit möglich.'],
+          ['Nf6', 'Schwarz entwickelt sich.'],
+          ['Nf3', 'Du auch.'],
+          ['Be7', 'Schwarz bereitet die Rochade vor.'],
+          ['Bf4', 'Der Läufer kommt vor e3 heraus und schaut auf c7.'],
+          ['O-O', 'Schwarz rochiert.'],
+          ['e3', 'Du stützt d4 und c4.'],
+        ],
+        danach: 'Spiel Tc1 und tausche auf d5, wenn die c-Linie dir gehört.',
+      },
     ],
   },
   {
-    id: 'sizilianisch', name: 'Sizilianische Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: kämpferisch und auf Gegenangriff ausgelegt.',
+    id: 'sizilianisch', gruppe: 'se4', name: 'Sizilianische Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: kämpferisch und auf Gegenangriff ausgelegt.',
     linien: [
       {
         titel: 'Najdorf',
@@ -330,10 +540,88 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Spiel Sc6, Le7 und rochiere. Der Bauer auf d4 ist dein Ziel.',
       },
+      {
+        titel: 'Sweschnikow', ab: 2,
+        zuege: [
+          ['Nf3', 'Weiß bereitet d4 vor.'],
+          ['Nc6', 'Du kontrollierst d4.'],
+          ['d4', 'Weiß öffnet die Mitte.'],
+          ['cxd4', 'Du tauschst den Seitenbauern gegen einen Mittelbauern.'],
+          ['Nxd4', 'Weiß schlägt zurück.'],
+          ['Nf6', 'Du greifst e4 an.'],
+          ['Nc3', 'Weiß deckt e4.'],
+          ['e5', 'Du vertreibst den Springer und nimmst Raum in der Mitte. Dafür wird d5 schwach.'],
+          ['Ndb5', 'Er droht, auf d6 Schach zu geben.'],
+          ['d6', 'Du verhinderst das.'],
+          ['Bg5', 'Weiß greift den Springer an, der d5 bewacht.'],
+          ['a6', 'Du vertreibst den Springer.'],
+          ['Na3', 'Er muss an den Rand.'],
+          ['b5', 'Du gewinnst Raum und drohst, mit b4 beide Springer anzugreifen.'],
+        ],
+        danach: 'Du hast das Läuferpaar und Raum, Weiß das Feld d5. Spiel Le7 und rochiere.',
+      },
+      {
+        titel: 'Beschleunigter Drachen', ab: 2,
+        zuege: [
+          ['Nf3', 'Weiß bereitet d4 vor.'],
+          ['Nc6', 'Du kontrollierst d4.'],
+          ['d4', 'Weiß öffnet die Mitte.'],
+          ['cxd4', 'Du tauschst.'],
+          ['Nxd4', 'Weiß schlägt zurück.'],
+          ['g6', 'Dein Läufer geht sofort nach g7. So bleibt d5 in einem Zug möglich.'],
+          ['Nc3', 'Weiß entwickelt sich.'],
+          ['Bg7', 'Der Läufer greift d4 an.'],
+          ['Be3', 'Weiß deckt d4.'],
+          ['Nf6', 'Du entwickelst dich und greifst e4 an.'],
+          ['Bc4', 'Weiß zielt auf f7.'],
+          ['O-O', 'Dein König ist sicher.'],
+          ['Bb3', 'Der Läufer geht vorsorglich zurück.'],
+          ['d6', 'Du öffnest dem Läufer auf c8 den Weg.'],
+        ],
+        danach: 'Spiel Ld7 und tausche auf d4. Dein Läufer auf g7 zielt auf den Damenflügel.',
+      },
+      {
+        titel: 'Gegen den geschlossenen Aufbau', ab: 2,
+        zuege: [
+          ['Nc3', 'Weiß verzichtet auf d4.'],
+          ['Nc6', 'Du kontrollierst d4.'],
+          ['g3', 'Weiß stellt den Läufer nach g2.'],
+          ['g6', 'Du tust dasselbe.'],
+          ['Bg2', 'Der Läufer stützt e4.'],
+          ['Bg7', 'Deiner beherrscht d4.'],
+          ['d3', 'Weiß baut fest auf.'],
+          ['d6', 'Du auch.'],
+          ['f4', 'Weiß will am Königsflügel angreifen.'],
+          ['e6', 'Der Springer kommt nach e7. Dort hilft er, f5 zu verhindern.'],
+          ['Nf3', 'Weiß entwickelt sich.'],
+          ['Nge7', 'Der Läufer auf g7 bleibt frei.'],
+          ['O-O', 'Weiß rochiert.'],
+          ['O-O', 'Dein König ist sicher.'],
+        ],
+        danach: 'Spiel Tb8 und b5. Am Damenflügel bist du schneller.',
+      },
+      {
+        titel: 'Gegen das Morra-Gambit', ab: 2,
+        zuege: [
+          ['d4', 'Weiß öffnet sofort die Mitte.'],
+          ['cxd4', 'Du nimmst.'],
+          ['c3', 'Weiß bietet einen Bauern an.'],
+          ['dxc3', 'Du nimmst auch den. Ein Mehrbauer ist gut, wenn du dich sorgfältig entwickelst.'],
+          ['Nxc3', 'Weiß schlägt zurück und ist schneller entwickelt.'],
+          ['Nc6', 'Du kontrollierst e5 und d4.'],
+          ['Nf3', 'Weiß entwickelt sich.'],
+          ['e6', 'Du verstellst die Schräge nach f7.'],
+          ['Bc4', 'Weiß entwickelt sich.'],
+          ['a6', 'Du nimmst den weißen Figuren das Feld b5.'],
+          ['O-O', 'Weiß rochiert.'],
+          ['Nge7', 'Der Springer geht über e7 nach g6. Auf f6 träfe ihn der Vorstoß e5.'],
+        ],
+        danach: 'Spiel Sg6 und Le7 und rochiere. Hast du alles entwickelt, zählt dein Mehrbauer.',
+      },
     ],
   },
   {
-    id: 'franzoesisch', name: 'Französische Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: fester Stand und Angriff auf die weiße Mitte.',
+    id: 'franzoesisch', gruppe: 'se4', name: 'Französische Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: fester Stand und Angriff auf die weiße Mitte.',
     linien: [
       {
         titel: 'Vorstoß mit e5',
@@ -379,10 +667,46 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Die Stellung ist ausgeglichen. Fessle den Springer mit Lg4 und stell die Türme auf die offene e-Linie.',
       },
+      {
+        titel: 'Klassisch mit Le7', ab: 4,
+        zuege: [
+          ['Nc3', 'Weiß deckt e4.'],
+          ['Nf6', 'Du greifst e4 noch einmal an.'],
+          ['Bg5', 'Weiß fesselt den Springer.'],
+          ['Be7', 'Du löst die Fesselung.'],
+          ['e5', 'Weiß rückt vor und greift den Springer an.'],
+          ['Nfd7', 'Er geht zurück und bereitet c5 vor.'],
+          ['Bxe7', 'Weiß tauscht die Läufer.'],
+          ['Qxe7', 'Du schlägst zurück.'],
+          ['f4', 'Weiß stützt e5.'],
+          ['O-O', 'Dein König ist sicher.'],
+          ['Nf3', 'Weiß entwickelt sich.'],
+          ['c5', 'Der wichtigste Vorstoß: Du greifst die Kette bei d4 an.'],
+        ],
+        danach: 'Bring den Springer nach c6 und greif d4 an. Auch f6 ist ein guter Vorstoß.',
+      },
+      {
+        titel: 'Gegen Tarrasch mit Sd2', ab: 4,
+        zuege: [
+          ['Nd2', 'Weiß deckt e4 und vermeidet die Fesselung.'],
+          ['c5', 'Du greifst die Mitte an, denn der Springer auf d2 drückt nicht auf d5.'],
+          ['exd5', 'Weiß tauscht.'],
+          ['exd5', 'Du schlägst zurück, und dein Läufer auf c8 ist frei.'],
+          ['Ngf3', 'Weiß entwickelt sich.'],
+          ['Nc6', 'Du greifst d4 an.'],
+          ['Bb5', 'Weiß fesselt den Springer.'],
+          ['Bd6', 'Du entwickelst dich.'],
+          ['dxc5', 'Weiß tauscht.'],
+          ['Bxc5', 'Du schlägst zurück.'],
+          ['O-O', 'Weiß rochiert.'],
+          ['Nge7', 'Der Springer deckt c6, und du kannst rochieren.'],
+        ],
+        danach: 'Du hast einen einzelnen Bauern auf d5 und dafür aktive Figuren. Rochiere und stell die Türme auf die offenen Linien.',
+      },
     ],
   },
   {
-    id: 'carokann', name: 'Caro-Kann-Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: solide, und der Läufer auf c8 kommt frei.',
+    id: 'carokann', gruppe: 'se4', name: 'Caro-Kann-Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: solide, und der Läufer auf c8 kommt frei.',
     linien: [
       {
         titel: 'Klassisch',
@@ -430,10 +754,46 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Spiel e6 und Ld6, um den starken Läufer zu tauschen. Danach hilft b5 bis b4 gegen die weißen Bauern.',
       },
+      {
+        titel: 'Gegen den Panow-Angriff', ab: 4,
+        zuege: [
+          ['exd5', 'Weiß tauscht.'],
+          ['cxd5', 'Du schlägst zurück.'],
+          ['c4', 'Weiß greift d5 an.'],
+          ['Nf6', 'Du deckst d5.'],
+          ['Nc3', 'Weiß drückt weiter auf d5.'],
+          ['e6', 'Du stützt d5.'],
+          ['Nf3', 'Weiß entwickelt sich.'],
+          ['Bb4', 'Du fesselst den Springer, der auf d5 drückt.'],
+          ['cxd5', 'Weiß tauscht.'],
+          ['Nxd5', 'Dein Springer steht stark vor dem einzelnen Bauern und greift c3 an.'],
+          ['Bd2', 'Weiß löst die Fesselung.'],
+          ['Nc6', 'Du greifst d4 an.'],
+          ['Bd3', 'Weiß entwickelt sich.'],
+          ['O-O', 'Dein König ist sicher.'],
+        ],
+        danach: 'Der weiße Bauer auf d4 steht allein. Halte ihn mit dem Springer auf d5 fest und greif ihn an.',
+      },
+      {
+        titel: 'Zweispringervariante', ab: 2,
+        zuege: [
+          ['Nc3', 'Weiß entwickelt erst die Springer.'],
+          ['d5', 'Du greifst e4 an.'],
+          ['Nf3', 'Weiß entwickelt sich weiter.'],
+          ['Bg4', 'Du fesselst den Springer.'],
+          ['h3', 'Weiß befragt den Läufer.'],
+          ['Bxf3', 'Du tauschst ihn. Er hätte sonst kein gutes Feld.'],
+          ['Qxf3', 'Weiß schlägt zurück.'],
+          ['e6', 'Du stützt d5. Deine Bauern stehen auf hellen Feldern, und der helle Läufer ist weg. Das passt gut zusammen.'],
+          ['d3', 'Weiß deckt e4.'],
+          ['Nf6', 'Du entwickelst dich.'],
+        ],
+        danach: 'Halte die Stellung geschlossen. Dann sind deine Springer so gut wie die weißen Läufer.',
+      },
     ],
   },
   {
-    id: 'skandinavisch', name: 'Skandinavische Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: sofort zuschlagen. Wenig Theorie, klarer Plan.',
+    id: 'skandinavisch', gruppe: 'se4', name: 'Skandinavische Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: sofort zuschlagen. Wenig Theorie, klarer Plan.',
     linien: [
       {
         titel: 'Dame nach a5',
@@ -464,10 +824,27 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Spiel Lg7 und rochiere. Nach c4 geht der Springer nach b6, und du greifst d4 an.',
       },
+      {
+        titel: 'Dame nach d6', ab: 5,
+        zuege: [
+          ['Qd6', 'Die Dame bleibt in der Mitte und hält e5 unter Kontrolle.'],
+          ['d4', 'Weiß besetzt die Mitte.'],
+          ['Nf6', 'Du entwickelst dich.'],
+          ['Nf3', 'Weiß auch.'],
+          ['a6', 'Du nimmst Springer und Läufer das Feld b5.'],
+          ['g3', 'Weiß will den Läufer nach f4 oder g2 stellen.'],
+          ['Bg4', 'Du fesselst den Springer.'],
+          ['Bg2', 'Weiß entwickelt sich.'],
+          ['Nc6', 'Du greifst d4 an.'],
+          ['O-O', 'Weiß rochiert.'],
+          ['O-O-O', 'Dein Turm drückt auf d4.'],
+        ],
+        danach: 'Drück mit e5 oder e6 auf die Mitte. Weil die Könige auf verschiedenen Seiten stehen, zählt jeder Zug.',
+      },
     ],
   },
   {
-    id: 'offen', name: 'Offene Spiele mit 1. … e5', farbe: 'b', kurz: 'Gegen 1. e4: klassisch dagegenhalten und schnell entwickeln.',
+    id: 'offen', gruppe: 'se4', name: 'Offene Spiele mit 1. … e5', farbe: 'b', kurz: 'Gegen 1. e4: klassisch dagegenhalten und schnell entwickeln.',
     linien: [
       {
         titel: 'Gegen Italienisch',
@@ -503,10 +880,101 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Rochiere. Danach bringst du mit Sa5 und c5 deine Bauern am Damenflügel in Bewegung.',
       },
+      {
+        titel: 'Gegen das Schäfermatt mit Dh5', ab: 2,
+        zuege: [
+          ['Qh5', 'Weiß greift e5 an und hofft auf ein schnelles Matt auf f7.'],
+          ['Nc6', 'Du deckst e5. Bloß nicht g6: Dann nimmt die Dame mit Schach auf e5 und danach den Turm.'],
+          ['Bc4', 'Jetzt droht Dxf7 matt.'],
+          ['g6', 'Du verstellst der Dame den Weg nach f7 und greifst sie an.'],
+          ['Qf3', 'Die Dame droht wieder auf f7.'],
+          ['Nf6', 'Du verstellst die f-Linie mit einem Entwicklungszug.'],
+          ['Ne2', 'Weiß entwickelt sich.'],
+          ['Bg7', 'Du bereitest die Rochade vor.'],
+          ['d3', 'Weiß deckt e4.'],
+          ['d6', 'Du öffnest dem Läufer auf c8 den Weg. Er kann bald die Dame angreifen.'],
+        ],
+        danach: 'Der Angriff ist abgewehrt, und du bist besser entwickelt. Spiel Lg4, wenn die Dame noch auf f3 steht.',
+      },
+      {
+        titel: 'Gegen das Schäfermatt mit Lc4', ab: 2,
+        zuege: [
+          ['Bc4', 'Weiß zielt auf f7.'],
+          ['Nf6', 'Der beste Schutz: Die Dame kommt nicht mehr nach h5, und du greifst e4 an.'],
+          ['d3', 'Weiß deckt e4.'],
+          ['c6', 'Du bereitest d5 vor. Damit nimmst du dem Läufer die Schräge.'],
+          ['Nf3', 'Weiß greift e5 an.'],
+          ['d5', 'Du greifst den Läufer an und nimmst dir die Mitte.'],
+          ['exd5', 'Weiß tauscht.'],
+          ['cxd5', 'Zwei Bauern stehen nebeneinander, und der Läufer muss weichen.'],
+          ['Bb3', 'Er zieht sich zurück.'],
+          ['Bd6', 'Du deckst e5 und kannst rochieren.'],
+        ],
+        danach: 'Rochiere und entwickle den Springer nach c6. Aus dem Angriff ist eine starke Mitte für dich geworden.',
+      },
+      {
+        titel: 'Zweispringerspiel gegen Sg5', ab: 5,
+        zuege: [
+          ['Nf6', 'Du greifst e4 an.'],
+          ['Ng5', 'Weiß greift f7 mit zwei Figuren an.'],
+          ['d5', 'Du verstellst die Schräge des Läufers. Das ist der richtige Schutz.'],
+          ['exd5', 'Weiß nimmt.'],
+          ['Na5', 'Du greifst den Läufer an. Schlägst du sofort auf d5, droht Weiß auf f7 zu opfern.'],
+          ['Bb5+', 'Der Läufer weicht mit Schach aus.'],
+          ['c6', 'Du opferst einen Bauern für schnelle Entwicklung.'],
+          ['dxc6', 'Weiß nimmt.'],
+          ['bxc6', 'Du schlägst zurück und greifst den Läufer an.'],
+          ['Be2', 'Er zieht sich zurück.'],
+          ['h6', 'Du vertreibst den Springer.'],
+          ['Nf3', 'Er geht zurück.'],
+          ['e4', 'Und gleich noch einmal. Weiß verliert ständig Zeit.'],
+          ['Ne5', 'Der Springer weicht aus.'],
+          ['Bd6', 'Du greifst ihn wieder an und entwickelst dich dabei.'],
+        ],
+        danach: 'Für den Bauern hast du Zeit und Raum. Rochiere und greif mit allen Figuren am Königsflügel an.',
+      },
+      {
+        titel: 'Gegen Schottisch', ab: 4,
+        zuege: [
+          ['d4', 'Weiß öffnet die Mitte.'],
+          ['exd4', 'Du nimmst.'],
+          ['Nxd4', 'Weiß schlägt zurück.'],
+          ['Nf6', 'Du greifst e4 an.'],
+          ['Nxc6', 'Weiß tauscht die Springer.'],
+          ['bxc6', 'Du nimmst mit dem b-Bauern und kontrollierst d5.'],
+          ['e5', 'Weiß greift den Springer an.'],
+          ['Qe7', 'Du fesselst den Bauern auf e5 an den König und greifst ihn an.'],
+          ['Qe2', 'Weiß deckt ihn.'],
+          ['Nd5', 'Jetzt weicht dein Springer in die Mitte aus.'],
+          ['c4', 'Weiß greift ihn an.'],
+          ['Ba6', 'Du fesselst den Bauern auf c4 an die Dame. Er kann nicht schlagen.'],
+        ],
+        danach: 'Rochiere lang und greif den Bauern auf e5 an. Weiß kann sich nur mühsam entwickeln.',
+      },
+      {
+        titel: 'Gegen das Königsgambit', ab: 2,
+        zuege: [
+          ['f4', 'Weiß bietet einen Bauern an.'],
+          ['exf4', 'Du nimmst ihn.'],
+          ['Nf3', 'Weiß verhindert dein Schach auf h4.'],
+          ['d5', 'Du gibst einen Bauern zurück und öffnest deinen Figuren den Weg.'],
+          ['exd5', 'Weiß nimmt.'],
+          ['Nf6', 'Du entwickelst dich und greifst d5 an.'],
+          ['Bc4', 'Weiß deckt d5.'],
+          ['Nxd5', 'Du holst dir den Bauern.'],
+          ['O-O', 'Weiß rochiert.'],
+          ['Be7', 'Du bereitest die Rochade vor.'],
+          ['Bxd5', 'Weiß tauscht den Springer, der f4 deckt.'],
+          ['Qxd5', 'Du schlägst zurück.'],
+          ['Nc3', 'Weiß greift die Dame an.'],
+          ['Qf5', 'Sie weicht aus und deckt den Bauern auf f4.'],
+        ],
+        danach: 'Rochiere und entwickle dich. Du hast das Läuferpaar und keine Sorgen um deinen König.',
+      },
     ],
   },
   {
-    id: 'abgelehnt', name: 'Abgelehntes Damengambit', farbe: 'b', kurz: 'Gegen 1. d4: die Mitte halten und gesund entwickeln.',
+    id: 'abgelehnt', gruppe: 'sd4', name: 'Abgelehntes Damengambit', farbe: 'b', kurz: 'Gegen 1. d4: die Mitte halten und gesund entwickeln.',
     linien: [
       {
         titel: 'Klassisch',
@@ -526,10 +994,45 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Schlag auf c4, sobald der weiße Läufer gezogen hat, und spiel dann c5. Mit b6 und Lb7 befreist du den Läufer von c8.',
       },
+      {
+        titel: 'Gegen den Abtausch', ab: 6,
+        zuege: [
+          ['cxd5', 'Weiß tauscht in der Mitte.'],
+          ['exd5', 'Du schlägst zurück. Dein Läufer auf c8 ist jetzt frei.'],
+          ['Bg5', 'Weiß fesselt den Springer.'],
+          ['Be7', 'Du löst die Fesselung.'],
+          ['e3', 'Weiß baut fest auf.'],
+          ['O-O', 'Dein König ist sicher.'],
+          ['Bd3', 'Weiß zielt auf h7.'],
+          ['Nbd7', 'Du entwickelst dich.'],
+          ['Qc2', 'Dame und Läufer greifen h7 an.'],
+          ['Re8', 'Der Turm steht auf der halboffenen Linie und macht f8 für den Springer frei.'],
+          ['Nf3', 'Weiß entwickelt sich.'],
+          ['Nf8', 'Von hier deckt der Springer h7 und kann nach e6 oder g6.'],
+        ],
+        danach: 'Spiel c6 und bring einen Springer nach e4. Dein Angriff läuft am Königsflügel.',
+      },
+      {
+        titel: 'Tarrasch-Verteidigung', ab: 5,
+        zuege: [
+          ['c5', 'Du greifst die Mitte sofort an. Dafür nimmst du später einen einzelnen Bauern in Kauf.'],
+          ['cxd5', 'Weiß tauscht.'],
+          ['exd5', 'Du schlägst zurück.'],
+          ['Nf3', 'Weiß entwickelt sich.'],
+          ['Nc6', 'Du drückst auf d4.'],
+          ['g3', 'Der weiße Läufer zielt auf d5.'],
+          ['Nf6', 'Du deckst d5.'],
+          ['Bg2', 'Weiß drückt auf d5.'],
+          ['Be7', 'Du bereitest die Rochade vor.'],
+          ['O-O', 'Weiß rochiert.'],
+          ['O-O', 'Dein König ist sicher.'],
+        ],
+        danach: 'Deine Figuren stehen frei. Spiel Lg4, Te8 und Se4 und such das Spiel, bevor d5 schwach wird.',
+      },
     ],
   },
   {
-    id: 'slawisch', name: 'Slawische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: d5 stützen und den Läufer von c8 frei halten.',
+    id: 'slawisch', gruppe: 'sd4', name: 'Slawische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: d5 stützen und den Läufer von c8 frei halten.',
     linien: [
       {
         titel: 'Hauptweg',
@@ -551,10 +1054,40 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Rochiere, spiel Sbd7 und verhindere e4 so lange wie möglich.',
       },
+      {
+        titel: 'Gegen den Abtausch', ab: 4,
+        zuege: [
+          ['cxd5', 'Weiß tauscht. Die Stellung ist jetzt spiegelgleich.'],
+          ['cxd5', 'Du schlägst zurück.'],
+          ['Nc3', 'Weiß entwickelt sich.'],
+          ['Nf6', 'Du deckst d5.'],
+          ['Bf4', 'Weiß bringt den Läufer heraus.'],
+          ['Nc6', 'Du drückst auf d4.'],
+          ['e3', 'Weiß stützt d4.'],
+          ['Bf5', 'Auch dein Läufer kommt vor e6 heraus.'],
+          ['Nf3', 'Weiß entwickelt sich.'],
+          ['e6', 'Du lässt den anderen Läufer heraus.'],
+        ],
+        danach: 'Spiel Ld6 und tausche den Läufer auf f4. Dann rochiere und nimm die c-Linie.',
+      },
+      {
+        titel: 'Ruhig mit e3', ab: 6,
+        zuege: [
+          ['e3', 'Weiß deckt c4 und sperrt dafür seinen eigenen Läufer ein.'],
+          ['Bf5', 'Dein Läufer kommt heraus. Das ist der Vorteil von c6.'],
+          ['Nc3', 'Weiß entwickelt sich.'],
+          ['e6', 'Du stützt d5.'],
+          ['Nh4', 'Weiß will den Läufer tauschen.'],
+          ['Bg6', 'Lass ihn kommen. Nach dem Tausch öffnet sich für dich die h-Linie.'],
+          ['Nxg6', 'Weiß tauscht.'],
+          ['hxg6', 'Du schlägst zurück. Dein Turm hat jetzt eine halboffene Linie.'],
+        ],
+        danach: 'Entwickle dich mit Sbd7 und Ld6. Der Läufer zielt auf h2, der Turm auf h8 hilft mit.',
+      },
     ],
   },
   {
-    id: 'koenigsindisch', name: 'Königsindische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: Weiß die Mitte lassen und sie dann angreifen.',
+    id: 'koenigsindisch', gruppe: 'sd4', name: 'Königsindische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: Weiß die Mitte lassen und sie dann angreifen.',
     linien: [
       {
         titel: 'Klassisch',
@@ -578,10 +1111,44 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Zieh den Springer von f6 weg und spiel f5. Dann rollt dein Angriff gegen den weißen König.',
       },
+      {
+        titel: 'Gegen Sämisch mit f3', ab: 8,
+        zuege: [
+          ['f3', 'Weiß stützt e4 und plant Le3 und Dd2.'],
+          ['O-O', 'Dein König ist sicher.'],
+          ['Be3', 'Weiß stützt d4.'],
+          ['c5', 'Du greifst d4 an. Nimmt Weiß den Bauern, bekommst du offene Linien für den Läufer.'],
+          ['Nge2', 'Weiß deckt d4 noch einmal.'],
+          ['Nc6', 'Du erhöhst den Druck.'],
+          ['d5', 'Weiß rückt vor.'],
+          ['Ne5', 'Der Springer springt in die Mitte und greift c4 an.'],
+          ['Ng3', 'Weiß macht dem Läufer Platz.'],
+          ['e6', 'Du greifst d5 an und öffnest die e-Linie.'],
+        ],
+        danach: 'Tausche auf d5 und spiel a6 und b5. Der Läufer auf g7 bekommt freie Bahn.',
+      },
+      {
+        titel: 'Gegen g3', ab: 4,
+        zuege: [
+          ['g3', 'Weiß stellt seinen Läufer dir gegenüber auf.'],
+          ['Bg7', 'Dein Läufer steht auf der langen Schräge.'],
+          ['Bg2', 'Weiß auch.'],
+          ['O-O', 'Dein König ist sicher.'],
+          ['Nf3', 'Weiß entwickelt sich.'],
+          ['d6', 'Du bereitest e5 vor.'],
+          ['O-O', 'Weiß rochiert.'],
+          ['Nbd7', 'Der Springer stützt e5.'],
+          ['Nc3', 'Weiß entwickelt sich.'],
+          ['e5', 'Du greifst d4 an.'],
+          ['e4', 'Weiß stellt sich dagegen.'],
+          ['c6', 'Du nimmst Weiß das Feld d5 und machst der Dame Platz.'],
+        ],
+        danach: 'Tausche auf d4 und bring den Springer nach c5. Der Bauer auf e4 ist dein Ziel.',
+      },
     ],
   },
   {
-    id: 'nimzo', name: 'Nimzowitsch-Indische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: mit einer Fesselung um das Feld e4 kämpfen.',
+    id: 'nimzo', gruppe: 'sd4', name: 'Nimzowitsch-Indische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: mit einer Fesselung um das Feld e4 kämpfen.',
     linien: [
       {
         titel: 'Weiß spielt e3',
@@ -599,9 +1166,43 @@ export const KURSE: Kurs[] = [
         ],
         danach: 'Spiel c5 und tausche auf c3, wenn Weiß dadurch schwache Doppelbauern bekommt.',
       },
+      {
+        titel: 'Weiß spielt Dc2', ab: 6,
+        zuege: [
+          ['Qc2', 'Weiß deckt c3 und bereitet e4 vor. So entstehen keine Doppelbauern.'],
+          ['O-O', 'Dein König ist sicher.'],
+          ['a3', 'Weiß fragt den Läufer.'],
+          ['Bxc3+', 'Du tauschst.'],
+          ['Qxc3', 'Weiß hat das Läuferpaar, aber die Dame hat schon zweimal gezogen.'],
+          ['b6', 'Dein Läufer soll nach b7 und e4 kontrollieren.'],
+          ['Bg5', 'Weiß fesselt den Springer.'],
+          ['Bb7', 'Der Läufer steht auf der langen Schräge.'],
+          ['e3', 'Weiß entwickelt sich.'],
+          ['d6', 'Du nimmst Weiß das Feld e5.'],
+        ],
+        danach: 'Spiel Sbd7 und c5. Weil du schneller entwickelt bist, willst du die Stellung öffnen.',
+      },
+      {
+        titel: 'Weiß spielt a3', ab: 6,
+        zuege: [
+          ['a3', 'Weiß zwingt dich, dich zu entscheiden.'],
+          ['Bxc3+', 'Du tauschst und verdoppelst die weißen Bauern.'],
+          ['bxc3', 'Weiß schlägt zurück.'],
+          ['c5', 'Du bremst die Doppelbauern. So wird c4 ein Ziel.'],
+          ['e3', 'Weiß baut die Mitte auf.'],
+          ['O-O', 'Dein König ist sicher.'],
+          ['Bd3', 'Weiß bereitet e4 vor.'],
+          ['Nc6', 'Du drückst auf d4.'],
+          ['Ne2', 'Weiß deckt d4.'],
+          ['b6', 'Dein Läufer geht nach a6 und greift dort c4 an.'],
+        ],
+        danach: 'Stell den Läufer nach a6 und den Springer nach a5. Der Bauer auf c4 ist kaum zu halten.',
+      },
     ],
   },
 ]
+
+export const KURSE: Kurs[] = [...GRUND, ...WEISS, ...SCHWARZ]
 
 /** Alle Schritte einer Linie, auch die gemeinsamen mit der ersten. */
 export function schritte(k: Kurs, linie: number): Schritt[] {

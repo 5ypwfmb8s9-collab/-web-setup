@@ -15,10 +15,8 @@ describe('Eröffnungskurse', () => {
       it(`${k.name}, ${l.titel}: legal, begründet und im Buch`, () => {
         const zuege = zuegeDer(k, i)
         for (const [, warum] of schritte(k, i)) expect(warum).toMatch(/\.$/)
-        // Mindestens die ersten vier Halbzüge und dazu ein Name aus dem Buch.
-        const imBuch = zuege.map((z) => eroeffnungZu(z.after))
-        expect(imBuch.slice(0, 4).every((n) => n !== null)).toBe(true)
-        expect(imBuch.filter(Boolean).length).toBeGreaterThan(0)
+        // Der Coach kennt die ganze Linie: Wer sie in einer Partie spielt, spielt Theorie.
+        expect(zuege.filter((z) => eroeffnungZu(z.after) === null).map((z) => z.san)).toEqual([])
       })
 
       it(`${k.name}, ${l.titel}: Felder mit Bauer oder Figur im Text stimmen`, () => {

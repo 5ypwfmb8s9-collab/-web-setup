@@ -1,5 +1,6 @@
 // Worum es in den häufigsten Eröffnungen geht: je Seite ein Satz mit den allgemein anerkannten Plänen.
 // Die Züge selbst kommen immer von Stockfish, hier steht nur die Idee dahinter.
+import { VARIANTEN, WEITERE_FAMILIEN } from './ideen-varianten'
 
 export interface Eroeffnungsidee {
   w: string
@@ -241,10 +242,17 @@ const IDEEN: Record<string, Eroeffnungsidee> = {
   },
 }
 
-/** Die Idee zu einem Namen wie „Italienische Partie, Giuoco Piano“. null, wenn die Tabelle sie nicht kennt. */
+/** Die Idee zu einem Namen wie „Italienische Partie, Giuoco Piano“: die der genauesten Variante, zu der es eine gibt, sonst die der Familie. */
 export function ideeZu(name: string): Eroeffnungsidee | null {
-  return IDEEN[name.split(', ')[0]] ?? null
+  const teile = name.split(', ')
+  for (let n = teile.length; n > 0; n--) {
+    const gesucht = teile.slice(0, n).join(', ')
+    const paar = VARIANTEN[gesucht] ?? WEITERE_FAMILIEN[gesucht]
+    if (paar) return { w: paar[0], b: paar[1] }
+    if (IDEEN[gesucht]) return IDEEN[gesucht]
+  }
+  return null
 }
 
-/** Für die Prüfung, ob es jede Eröffnung der Tabelle im Buch gibt. */
-export const FAMILIEN = Object.keys(IDEEN)
+/** Für die Prüfung, ob es jede Eröffnung der Tabellen im Buch gibt. */
+export const BESCHRIEBEN = [...Object.keys(IDEEN), ...Object.keys(WEITERE_FAMILIEN), ...Object.keys(VARIANTEN)]
