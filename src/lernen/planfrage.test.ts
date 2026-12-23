@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
+import { folgezuege } from '../coach/folge'
 import { kurs, ziele } from '../coach/strategie'
 import { leseAnalyse } from '../coach/testhilfe'
 import partien from '../coach/testpartien.json'
@@ -19,6 +20,28 @@ const stellungen = partien.flatMap(({ name, zuege, werte }) => {
     return { wo: `${name} ${i}`, fen, varianten }
   })
 })
+
+/** Ohne den Umweg über das Profil gezählt: Fehlt den angebotenen Plänen wirklich die Grundlage? */
+function pruefeGrundlose(fen: string, falsche: string[], wo: string) {
+  const spiel = new Chess(fen)
+  const ich = spiel.turn()
+  const figuren = spiel.board().flat().flatMap((x) => (x ? [x] : []))
+  const bauern = (farbe: string) => figuren.filter((x) => x.type === 'p' && x.color === farbe).map((x) => ({ linie: x.square.charCodeAt(0), reihe: Number(x.square[1]) }))
+  const frei = (farbe: 'w' | 'b') => bauern(farbe).filter((b) => !bauern(farbe === 'w' ? 'b' : 'w').some((g) => Math.abs(g.linie - b.linie) <= 1 && (farbe === 'w' ? g.reihe > b.reihe : g.reihe < b.reihe)))
+  const gegner = ich === 'w' ? 'b' : 'w'
+  const daheim = figuren.filter((x) => x.color === ich && (ich === 'w' ? ['b1n', 'g1n', 'c1b', 'f1b'] : ['b8n', 'g8n', 'c8b', 'f8b']).includes(x.square + x.type))
+  const koenig = figuren.find((x) => x.color === ich && x.type === 'k')!.square
+  const damen = figuren.filter((x) => x.type === 'q').length
+  const pruefung: Record<string, boolean> = {
+    'Einen Freibauern nach vorn bringen': frei(ich).length === 0,
+    'Einen Freibauern des Gegners aufhalten': frei(gegner).length === 0,
+    'Einen schwachen Bauern angreifen': bauern(gegner).every((b) => bauern(gegner).some((x) => Math.abs(x.linie - b.linie) === 1)),
+    'Alle Figuren ins Spiel bringen': daheim.length === 0,
+    'Den König in Sicherheit bringen': !'def'.includes(koenig[0]) || damen === 0,
+    'Einen Turm auf eine offene Linie stellen': new Set([...bauern('w'), ...bauern('b')].map((b) => b.linie)).size === 8,
+  }
+  for (const text of falsche) if (text in pruefung) expect(pruefung[text], `${wo}: ${text}`).toBe(true)
+}
 
 describe('Frage nach dem Plan', () => {
   it('fragt nach dem Ziel, auf das Stockfish zusteuert', () => {
@@ -64,10 +87,12 @@ describe('Frage nach dem Plan', () => {
         expect(alle.find((z) => z.ziel.titel === text)?.stuetze ?? 0, `${wo}: ${text}`).toBeLessThanOrEqual(0.1)
         if (text === 'Zuerst die Randbauern vorziehen') expect(zug.piece === 'p' && 'ah'.includes(zug.from[0]), wo).toBe(false)
         if (text === 'Einen Springer an den Rand stellen') expect(zug.piece === 'n' && 'ah'.includes(zug.to[0]), wo).toBe(false)
-        if (text === 'Die Damen tauschen') expect(zug.piece === 'q' && zug.captured === 'q', wo).toBe(false)
+        if (text === 'Die Damen tauschen') expect(varianten.flatMap((v) => folgezuege(fen, v.pv, 10)).some((x) => x.zug.captured === 'q'), wo).toBe(false)
         if (text === 'Den König auf der Grundreihe lassen') expect(zug.piece, wo).not.toBe('k')
         if (text === 'Den König nach vorn bringen') expect(new Chess(fen).board().flat().filter((x) => x?.type === 'q').length, wo).toBeGreaterThanOrEqual(2)
       })
+      // Mögliche, aber nicht verfolgte Pläne dürfen denselben Namen tragen. Sie sind oben schon geprüft.
+      pruefeGrundlose(fen, f.optionen.filter((text, i) => i !== f.richtig && !alle.some((z) => z.ziel.titel === text)), wo)
       expect([f.erklaerung, ...f.tipps, ...f.optionen].join(' '), wo).not.toMatch(/undefined|null| {2}|\.\./)
     }
     expect(gestellt).toBeGreaterThan(30)

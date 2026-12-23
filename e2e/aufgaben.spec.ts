@@ -104,6 +104,21 @@ async function oeffneVerlauf(page: Page) {
   await expect(page.getByRole('heading', { name: 'Aufgabenverlauf' })).toBeVisible()
 }
 
+test('Nach der Lösung steht da, warum die Taktik möglich war und woran man sie erkennt', async ({ page }) => {
+  await oeffne(page, '/aufgaben/id/FN2Pm')
+  await loese(page, await aufgabeAufDemBrett(page))
+  const warum = page.getByRole('region', { name: 'Warum war das möglich?' })
+  await expect(warum).toContainText(/auf [a-h][1-8]/)
+  await expect(page.getByText(/^Beim nächsten Mal: \S/)).toBeVisible()
+  // Der Grund lässt sich auf dem Brett zeigen, in der Stellung vor der Lösung.
+  const ende = await fen(page)
+  await warum.getByRole('button', { name: 'Zeigen' }).first().click()
+  await expect(page.locator('[data-markierung="grund"]').first()).toBeVisible()
+  await expect(brett(page)).not.toHaveAttribute('data-fen', ende)
+  await warum.getByRole('button', { name: 'Ausblenden' }).click()
+  await expect(page.locator('[data-markierung="grund"]')).toHaveCount(0)
+})
+
 test('Drei Tipps, dann die Lösung Zug für Zug', async ({ page }) => {
   await oeffne(page, '/aufgaben/t/mateIn2')
   const r = await aufgabeAufDemBrett(page)

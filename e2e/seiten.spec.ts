@@ -2,7 +2,7 @@ import { LEKTIONEN } from '../src/lektionen/daten'
 import { anDerReihe, brett, expect, feld, knopf, oeffne, schalte, test, tippe, ueberbreite, wechsle } from './hilfe'
 
 const SEITEN = [
-  '/', '/partie/neu', '/partie', '/aufgaben', '/aufgaben/t/mix', '/aufgaben/tag', '/aufgaben/sturm', '/aufgaben/uebersicht', '/aufgaben/verlauf',
+  '/', '/partie/neu', '/partie', '/aufgaben', '/aufgaben/t/mix', '/aufgaben/tag', '/aufgaben/sturm', '/aufgaben/uebersicht', '/aufgaben/verlauf', '/aufgaben/strategie', '/aufgaben/plan/mix',
   '/lernen', '/lernen/1', '/lernen/20', '/fortschritt', '/fortschritt/partien', '/analyse/seiten-test',
   '/mehr', '/mehr/ki', '/mehr/stockfish', '/mehr/installieren', '/mehr/ueber',
 ]

@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react'
 import { ChartNoAxesColumn, History, Timer } from 'lucide-react'
-import { Knopf } from '../bausteine/Bedienung'
+import { Knopf, Segmente } from '../bausteine/Bedienung'
 import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
-import { useGesehen } from '../speicher/aktivitaeten'
+import { gehe } from '../navigation'
+import { useAktivitaeten, useGesehen } from '../speicher/aktivitaeten'
 import { useEinstellung } from '../speicher/einstellungen'
+import { usePlanaufgaben } from '../strategie/nutzung'
+import { MIX, PLAENE, PLAN_GRUPPEN } from '../strategie/plaene'
+import { planStand } from '../strategie/training'
 import { amZugText, aufgabeDesTages, aufgabenStellung, loeserFarbe, naechsteAufgabe, type Raetsel } from '../taktik/aufgaben'
 import { useAufgaben } from '../taktik/nutzung'
 import { TAGES_ICON, THEMA_ICON } from '../taktik/symbole'
@@ -13,12 +17,29 @@ import { BrettZeile } from './BrettZeile'
 
 const zahl = (n: number) => n.toLocaleString('de-DE')
 
-export function AufgabenListe() {
-  const { alle, fehler, erneut } = useAufgaben()
+/** Zwei Bereiche: Taktik (Kombinationen) und Strategie (Pläne). */
+export function AufgabenListe({ bereich = 'taktik' }: { bereich?: 'taktik' | 'strategie' }) {
   const { wertung } = useEinstellung('taktikWertung')
-  const { rekord } = useEinstellung('sturm')
   return (
     <TabSeite titel="Aufgaben" neben={<span className="text-[15px] text-leise">Wertung <b className="ml-1 text-[17px] font-semibold text-text tabular-nums">{wertung}</b></span>}>
+      <div className="mb-4">
+        <Segmente
+          name="Bereich"
+          wert={bereich}
+          onChange={(b) => gehe(b === 'taktik' ? '/aufgaben' : '/aufgaben/strategie', { ersetzen: true, art: 'gleich' })}
+          wahl={[{ wert: 'taktik', text: 'Taktik' }, { wert: 'strategie', text: 'Strategie' }]}
+        />
+      </div>
+      {bereich === 'taktik' ? <Taktik wertung={wertung} /> : <Strategie />}
+    </TabSeite>
+  )
+}
+
+function Taktik({ wertung }: { wertung: number }) {
+  const { alle, fehler, erneut } = useAufgaben()
+  const { rekord } = useEinstellung('sturm')
+  return (
+    <>
       <Karte>
         <Zeile icon={Timer} titel="Aufgaben-Sturm" text="Löse in 3 Minuten so viele Aufgaben wie möglich." zu="/aufgaben/sturm" wert={rekord > 0 ? rekord : undefined} />
         <Zeile icon={ChartNoAxesColumn} titel="Aufgabenübersicht" text="Deine Wertung, Stärken und Schwächen" zu="/aufgaben/uebersicht" />
@@ -31,7 +52,30 @@ export function AufgabenListe() {
         </div>
       )}
       {alle ? <Themen alle={alle} wertung={wertung} /> : !fehler && <p className="mt-6 text-leise">Aufgaben werden geladen …</p>}
-    </TabSeite>
+    </>
+  )
+}
+
+function Strategie() {
+  const { alle } = usePlanaufgaben()
+  const stand = planStand(useAktivitaeten())
+  return (
+    <>
+      <p className="mb-3 text-[15px] leading-[21px] text-leise">Ruhige Stellungen aus echten Partien. Du erkennst den Plan, findest einen Zug dazu und siehst dann, wie Stockfish weiterspielt.</p>
+      <Karte><Zeile icon={MIX.icon} titel={MIX.name} text={MIX.text} zu="/aufgaben/plan/mix" /></Karte>
+      {PLAN_GRUPPEN.map((g) => (
+        <section key={g.titel}>
+          <Ueberschrift>{g.titel}</Ueberschrift>
+          <Karte>
+            {g.arten.map((art) => {
+              const gesamt = alle?.filter((a) => a.art === art).length ?? 0
+              const geschafft = stand.get(art)!.geschafft.size
+              return <Zeile key={art} icon={PLAENE[art].icon} titel={PLAENE[art].name} text={PLAENE[art].text} wert={gesamt > 0 ? <span aria-label={`${geschafft} von ${gesamt} geschafft`}>{geschafft}/{gesamt}</span> : undefined} zu={`/aufgaben/plan/${art}`} />
+            })}
+          </Karte>
+        </section>
+      ))}
+    </>
   )
 }
 

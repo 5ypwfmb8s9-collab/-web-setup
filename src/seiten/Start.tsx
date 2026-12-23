@@ -11,6 +11,8 @@ import { usePartie } from '../partie/laufend'
 import { useAktivitaeten, useGesehen } from '../speicher/aktivitaeten'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
 import { partienLesen, type GespeichertePartie } from '../speicher/partien'
+import { PLAENE } from '../strategie/plaene'
+import { naechsterPlan } from '../strategie/training'
 import { amZugText, aufgabeDesTages, aufgabenStellung, loeserFarbe } from '../taktik/aufgaben'
 import { useAufgaben } from '../taktik/nutzung'
 import { TAGES_ICON, THEMA_ICON } from '../taktik/symbole'
@@ -37,6 +39,7 @@ export function Start() {
   const tagesStellung = tag && aufgabenStellung(tag)
   const uebung = useMemo(() => naechsteUebung(themenStand(aktivitaeten), THEMEN_GRUPPEN.flatMap((g) => g.themen)), [aktivitaeten])
   const thema = uebung.thema as Thema
+  const plan = useMemo(() => naechsterPlan(aktivitaeten), [aktivitaeten])
   const lektion = LEKTIONEN.find((l) => l.aufgaben.some((_, i) => !geloest.includes(`${l.id}:${i}`)))
   const offen = laufend && !laufend.ende ? laufend : null
   const letzterZug = offen?.zuege.at(-1)
@@ -94,6 +97,7 @@ export function Start() {
           text={uebung.grund === 'schwach' && uebung.stand ? `Dein schwächstes Thema: ${uebung.stand.richtig} von ${uebung.stand.gesamt} gelöst` : uebung.grund === 'neu' ? 'Dieses Thema hast du noch nicht geübt.' : THEMEN.mix.text}
           zu={`/aufgaben/t/${thema}`}
         />
+        <Zeile icon={PLAENE[plan].icon} titel={PLAENE[plan].name} text={`Strategie: ${PLAENE[plan].text}`} zu={`/aufgaben/plan/${plan}`} />
         <Zeile icon={Timer} titel="Aufgaben-Sturm" text="3 Minuten, so viele Aufgaben wie möglich" zu="/aufgaben/sturm" />
       </Karte>
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChartNoAxesColumn, Flame, GraduationCap, History, Timer } from 'lucide-react'
+import { ChartNoAxesColumn, Flame, GraduationCap, History, Target, Timer } from 'lucide-react'
 import { Kurve } from '../bausteine/Kurve'
 import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite, Unterseite } from '../bausteine/Rahmen'
@@ -11,6 +11,8 @@ import { gehe } from '../navigation'
 import { useAktivitaeten } from '../speicher/aktivitaeten'
 import { useEinstellung } from '../speicher/einstellungen'
 import { partienLesen, type GespeichertePartie } from '../speicher/partien'
+import { usePlanaufgaben } from '../strategie/nutzung'
+import { planStand } from '../strategie/training'
 import { THEMA_ICON } from '../taktik/symbole'
 import { THEMEN, THEMEN_GRUPPEN, type Thema } from '../taktik/themen'
 import { PartieZeile } from './PartieZeile'
@@ -32,6 +34,8 @@ export function Fortschritt() {
   const { rekord } = useEinstellung('sturm')
   const geloest = useEinstellung('lektionen')
   const partien = usePartien()
+  const { alle: plaene } = usePlanaufgaben()
+  const plaeneGeschafft = [...planStand(aktivitaeten).values()].reduce((s, p) => s + p.geschafft.size, 0)
   const [heute] = useState(() => new Date())
   const serie = tagesSerie(aktivitaeten, heute)
   const heuteGeuebt = aktivitaeten.some((a) => tagVon(a.zeit) === tagVon(heute))
@@ -68,6 +72,7 @@ export function Fortschritt() {
       <Ueberschrift>Dein Stand</Ueberschrift>
       <Karte>
         <Zeile icon={ChartNoAxesColumn} titel="Aufgaben-Wertung" wert={wertung} zu="/aufgaben/uebersicht" />
+        <Zeile icon={Target} titel="Strategie" wert={plaene ? `${plaeneGeschafft} von ${plaene.length}` : undefined} zu="/aufgaben/strategie" />
         <Zeile icon={GraduationCap} titel="Lektionen" wert={`${lektionen} von ${LEKTIONEN.length}`} zu="/lernen" />
         <Zeile icon={Timer} titel="Aufgaben-Sturm" wert={rekord > 0 ? `Rekord ${rekord}` : 'Noch offen'} zu="/aufgaben/sturm" />
       </Karte>

@@ -4,8 +4,8 @@ export interface Aktivitaet {
   id?: number
   /** ISO-Zeitstempel. */
   zeit: string
-  typ: 'taktik' | 'lektion' | 'analyse' | 'sturm'
-  /** Bei Aufgaben das wichtigste Motiv, bei Lektionen das Kapitel. */
+  typ: 'taktik' | 'strategie' | 'lektion' | 'analyse' | 'sturm'
+  /** Bei Aufgaben das wichtigste Motiv, bei der Strategie der Plan, bei Lektionen das Kapitel. */
   thema: string
   richtig: boolean
   /** Nur Aufgaben: alle Motive, Kennung, Wertung der Aufgabe und eigene Wertung danach. */
@@ -16,6 +16,8 @@ export interface Aktivitaet {
   /** Mit Tipp gelöst oder schon früher versucht: zählt als Übung, sagt aber nichts über Stärken und Schwächen. */
   hilfe?: boolean
   wiederholt?: boolean
+  /** Nur Strategie: Der Plan war gleich beim ersten Mal richtig. */
+  plan?: boolean
   /** Nur Sturm: gelöste Aufgaben. */
   punkte?: number
 }

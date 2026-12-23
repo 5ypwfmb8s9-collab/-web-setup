@@ -143,6 +143,6 @@ export function istVollbild(o: Ort): boolean {
   const [a, b] = o.teile
   if (a === 'partie' && b === undefined) return true
   if (a === 'analyse') return true
-  if (a === 'aufgaben') return b === 't' || b === 'tag' || b === 'id' || b === 'sturm' || b === 'fehler'
+  if (a === 'aufgaben') return b === 't' || b === 'plan' || b === 'tag' || b === 'id' || b === 'sturm' || b === 'fehler'
   return a === 'lernen' && b !== undefined
 }

@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { TabLeiste } from './bausteine/Rahmen'
 import { gehe, istVollbild, useOrt, type Ort } from './navigation'
 import { Start } from './seiten/Start'
+import { StrategieSeite } from './seiten/Strategie'
 import { PartieNeu } from './seiten/PartieNeu'
 import { PartieSeite } from './seiten/Partie'
 import { AufgabenListe } from './seiten/AufgabenListe'
@@ -25,6 +26,8 @@ function Seite({ ort }: { ort: Ort }): ReactNode {
   if (a === 'aufgaben') {
     if (b === undefined) return <AufgabenListe />
     if (b === 'sturm') return <Sturm />
+    if (b === 'plan') return <StrategieSeite />
+    if (b === 'strategie') return <AufgabenListe bereich="strategie" />
     if (b === 'uebersicht') return <AufgabenUebersicht />
     if (b === 'verlauf') return <AufgabenVerlauf />
     if (b === 't' || b === 'tag' || b === 'id' || b === 'fehler') return <AufgabeSeite />

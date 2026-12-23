@@ -1,8 +1,9 @@
 // Lernmodus und Strategie-Training: Welcher Plan passt zu dieser Stellung? Richtig ist das Ziel, auf
 // das die besten Varianten von Stockfish zusteuern. Falsch sind Ziele, denen keiner dieser Züge dient.
 import { Chess, type Move } from 'chess.js'
-import { tauschgewinn, WERT } from '../coach/material'
+import { tauschgewinn, vorsprung, WERT } from '../coach/material'
 import { eigeneReihe, profil } from '../coach/profil'
+import { folgezuege } from '../coach/folge'
 import { kurs, ziele, type Ziel, type ZielArt } from '../coach/strategie'
 import { gewinnVon } from '../engine/gewinn'
 import type { Analysezeile } from '../engine/uci'
@@ -41,60 +42,135 @@ interface Irrweg {
   grund: string
 }
 
-/** Häufige Anfängerpläne, die in dieser Stellung nachweislich nicht passen. */
-function irrwege(fen: string, varianten: Analysezeile[], richtig: ZielArt): Irrweg[] {
+/** Vorhaben, die in dieser Stellung nachweislich nicht passen. */
+interface Irrwege {
+  /** Pläne, denen die Voraussetzung fehlt. Wer hinsieht, erkennt es auf dem Brett. */
+  grundlos: Irrweg[]
+  /** Häufige Fehler von Anfängern. */
+  fehler: Irrweg[]
+}
+
+function irrwege(fen: string, varianten: Analysezeile[], richtig: ZielArt, verfolgt: Set<ZielArt>): Irrwege {
   const spiel = new Chess(fen)
   const ich = spiel.turn()
   const p = profil(fen)
   const s = p[ich]
   const g = p[ich === 'w' ? 'b' : 'w']
   const erste = varianten.flatMap((v) => ersterZug(fen, v) ?? [])
-  const damen = (['w', 'b'] as const).every((f) => p.figuren.some((x) => x.art === 'q' && x.farbe === f))
+  const endspiel = p.phase === 'endspiel'
+  const hat = (art: string, farbe = ich) => p.figuren.some((f) => f.art === art && f.farbe === farbe)
+  const damen = hat('q', 'w') && hat('q', 'b')
+  const keineDamen = !hat('q', 'w') && !hat('q', 'b')
   const tausch = (z: Move) => Boolean(z.captured && z.captured !== 'p' && WERT[z.captured] === WERT[z.piece] && tauschgewinn(new Chess(z.after), z.to) > 0)
+  // Was Stockfish im weiteren Verlauf selbst tut, darf hier nicht als falsch gelten.
+  const verlauf = varianten.map((v) => folgezuege(fen, v.pv, 10).map((f) => f.zug))
+  const damenGehen = verlauf.some((zuege) => zuege.some((z) => z.captured === 'q'))
+  const tauscht = erste.some(tausch) || verlauf.some((zuege) => zuege.filter((z) => z.captured && z.captured !== 'p').length >= 2)
   const frueh = p.phase === 'eroeffnung' && s.daheim.length >= 2
-  const wege: (Irrweg | false)[] = [
-    p.phase !== 'endspiel' && damen && {
+  const zieht = (passt: (z: Move) => boolean) => erste.some(passt)
+
+  const grundlos: (Irrweg & { art: ZielArt; gilt: boolean })[] = [
+    {
+      art: 'freibauer', gilt: s.bauern.length > 0 && s.frei.length === 0,
+      text: 'Einen Freibauern nach vorn bringen',
+      grund: 'Du hast noch keinen Freibauern. Jeden deiner Bauern kann ein gegnerischer Bauer aufhalten.',
+    },
+    {
+      art: 'stoppen', gilt: g.bauern.length > 0 && g.frei.length === 0,
+      text: 'Einen Freibauern des Gegners aufhalten',
+      grund: 'Der Gegner hat keinen Freibauern. Jeden seiner Bauern kann einer von deinen aufhalten.',
+    },
+    {
+      art: 'schwach', gilt: g.bauern.length > 0 && g.isoliert.length === 0 && g.rueckstaendig.length === 0,
+      text: 'Einen schwachen Bauern angreifen',
+      grund: 'Der Gegner hat gerade keinen. Jeder seiner Bauern hat einen Nachbarn, der ihn decken kann.',
+    },
+    {
+      art: 'entwicklung', gilt: !endspiel && s.daheim.length === 0 && (hat('n') || hat('b')),
+      text: 'Alle Figuren ins Spiel bringen',
+      grund: 'Das ist schon geschafft: Keiner deiner Springer und Läufer steht noch auf seinem Startfeld.',
+    },
+    {
+      art: 'koenig', gilt: !endspiel && s.koenigSicher && !s.darfRochieren,
+      text: 'Den König in Sicherheit bringen',
+      grund: 'Das ist schon geschafft: Dein König hat die Mitte verlassen.',
+    },
+    {
+      art: 'koenig', gilt: endspiel && keineDamen && !s.koenigSicher,
+      text: 'Den König in Sicherheit bringen',
+      grund: 'Ohne Damen droht ihm kaum noch Matt. Im Endspiel soll der König mitkämpfen.',
+    },
+    {
+      art: 'linie', gilt: hat('r') && p.offeneLinien.length === 0,
+      text: 'Einen Turm auf eine offene Linie stellen',
+      grund: 'Noch gibt es keine offene Linie. Auf jeder steht mindestens ein Bauer.',
+    },
+    {
+      art: 'angriff', gilt: hat('q') && g.koenigSicher && g.angreifer.length === 0,
+      text: 'Den König angreifen',
+      grund: 'Noch zielt keine deiner Figuren auf ihn. Ein Angriff braucht dort mehr Angreifer als Verteidiger.',
+    },
+    {
+      art: 'tauschen', gilt: vorsprung(fen, ich).wert <= 0 && !tauscht && !damenGehen,
+      text: 'Figuren tauschen und den Vorsprung nutzen',
+      grund: 'Du hast keinen Vorsprung beim Material. Ein Tausch bringt dich deshalb nicht weiter.',
+    },
+  ]
+
+  const fehler: (Irrweg & { gilt: boolean })[] = [
+    {
+      gilt: !endspiel && damen,
       text: 'Den König nach vorn bringen',
       grund: 'Solange der Gegner Dame und Türme hat, gehört dein König hinter seine Bauern.',
     },
-    frueh && g.angreifer.length === 0 && {
+    {
+      gilt: frueh && g.angreifer.length === 0,
       text: 'Sofort mit der Dame angreifen',
       grund: 'Allein richtet die Dame nichts aus. Der Gegner greift sie an und entwickelt sich dabei.',
     },
-    frueh && !erste.some((z) => z.piece === 'p' && 'ah'.includes(z.from[0])) && {
+    {
+      gilt: frueh && !zieht((z) => z.piece === 'p' && 'ah'.includes(z.from[0])),
       text: 'Zuerst die Randbauern vorziehen',
       grund: 'Randbauern helfen weder im Zentrum noch bei der Entwicklung. In der Eröffnung kostet das Zeit.',
     },
-    p.phase !== 'endspiel' && p.figuren.some((f) => f.art === 'n' && f.farbe === ich) && !erste.some((z) => z.piece === 'n' && 'ah'.includes(z.to[0])) && {
+    {
+      gilt: !endspiel && hat('n') && !zieht((z) => z.piece === 'n' && 'ah'.includes(z.to[0])),
       text: 'Einen Springer an den Rand stellen',
       grund: 'Am Rand hat ein Springer höchstens vier Felder, in der Mitte acht.',
     },
-    p.phase !== 'endspiel' && !s.koenigSicher && s.darfRochieren && richtig !== 'angriff' && !erste.some((z) => z.piece === 'k') && {
+    {
+      gilt: !endspiel && !s.koenigSicher && s.darfRochieren && richtig !== 'angriff' && !zieht((z) => z.piece === 'k'),
       text: 'Den König in der Mitte lassen und angreifen',
       grund: 'Solange dein König in der Mitte steht, trifft dich jeder Gegenschlag zuerst.',
     },
-    s.koenigSicher && s.schild >= 2 && p.phase !== 'endspiel' && !erste.some((z) => z.piece === 'p' && Math.abs(z.from.charCodeAt(0) - s.koenig.charCodeAt(0)) <= 1) && {
+    {
+      gilt: !endspiel && s.koenigSicher && s.schild >= 2 && !zieht((z) => z.piece === 'p' && Math.abs(z.from.charCodeAt(0) - s.koenig.charCodeAt(0)) <= 1),
       text: 'Die Bauern vor dem eigenen König vorziehen',
       grund: 'Diese Bauern schützen deinen König. Ziehst du sie vor, entstehen Lücken für den Angriff des Gegners.',
     },
-    richtig === 'angriff' && damen && !erste.some((z) => z.piece === 'q' && z.captured === 'q') && {
+    {
+      gilt: richtig === 'angriff' && damen && !damenGehen,
       text: 'Die Damen tauschen',
       grund: 'Ohne Dame verliert dein Angriff seine stärkste Figur.',
     },
-    gewinnVon(varianten[0]) < 45 && !erste.some(tausch) && {
+    {
+      gilt: gewinnVon(varianten[0]) < 45 && !tauscht,
       text: 'Möglichst viele Figuren tauschen',
       grund: 'Der Gegner steht besser. Mit jedem Tausch wird sein Vorteil leichter zu verwerten.',
     },
-    p.phase === 'endspiel' && richtig !== 'koenigaktiv' && s.koenigSicher && !p.figuren.some((f) => f.art === 'q') && {
+    {
+      gilt: endspiel && richtig !== 'koenigaktiv' && s.koenigSicher && keineDamen,
       text: 'Den König auf der Grundreihe lassen',
       grund: 'Ohne Damen droht ihm kaum noch Matt. Im Endspiel soll der König mitkämpfen.',
     },
-    p.phase === 'endspiel' && s.bauern.length > 0 && s.frei.length === 0 && s.bauern.every((b) => eigeneReihe(b, ich) <= 5) && {
+    {
+      gilt: endspiel && s.bauern.length > 0 && s.frei.length === 0 && s.bauern.every((b) => eigeneReihe(b, ich) <= 5),
       text: 'Alle Bauern so schnell wie möglich vorziehen',
       grund: 'Vorgerückte Bauern ohne Deckung gehen verloren. Erst muss der König mitkommen.',
     },
   ]
-  return wege.filter((w): w is Irrweg => w !== false).sort((a, b) => streuung(a.text + fen) - streuung(b.text + fen))
+  const gemischt = <T extends Irrweg>(x: T[]) => x.sort((a, b) => streuung(a.text + fen) - streuung(b.text + fen)).map(({ text, grund }) => ({ text, grund }))
+  return { grundlos: gemischt(grundlos.filter((w) => w.gilt && !verfolgt.has(w.art))), fehler: gemischt(fehler.filter((w) => w.gilt)) }
 }
 
 const ersterZug = (fen: string, v: Analysezeile): Move | null => (v.pv[0] ? spieleUci(new Chess(fen), v.pv[0]) : null)
@@ -106,7 +182,8 @@ function nochNicht(fen: string, richtig: Ziel, anderes: Ziel): string {
   const ich = new Chess(fen).turn()
   const p = profil(fen)
   const zahl = p[ich === 'w' ? 'b' : 'w'].angreifer.length
-  if (anderes.art === 'angriff' && zahl <= 2) return `Dafür ${zahl === 1 ? 'zielt erst eine deiner Figuren' : zahl === 0 ? 'zielt noch keine deiner Figuren' : 'zielen erst zwei deiner Figuren'} auf den König. Das reicht selten.`
+  if (anderes.art === 'angriff' && zahl === 0) return 'Noch zielt keine deiner Figuren auf ihn. Ein Angriff braucht dort mehr Angreifer als Verteidiger.'
+  if (anderes.art === 'angriff' && zahl <= 2) return `Dafür ${zahl === 1 ? 'zielt erst eine deiner Figuren' : 'zielen erst zwei deiner Figuren'} auf den König. Das reicht selten.`
   if (richtig.art === 'entwicklung' && !FRUEH.includes(anderes.art)) return 'Das lohnt sich erst, wenn alle Figuren im Spiel sind.'
   if (richtig.art === 'koenig' && !FRUEH.includes(anderes.art)) return 'Das lohnt sich erst, wenn dein König sicher steht.'
   if ((richtig.art === 'freibauer' || richtig.art === 'stoppen') && /(zwei|drei|nur ein|noch ein) Feld/.test(richtig.warum)) return 'Ein Bauer so kurz vor der Umwandlung ist wichtiger.'
@@ -119,13 +196,19 @@ const VERWANDT: ZielArt[][] = [['entwicklung', 'koenig'], ['schwach', 'linie'], 
 /** Die drei Antworten zu einem Ziel. null, wenn sich keine zwei eindeutig falschen finden. */
 export function antworten(fen: string, varianten: Analysezeile[], ziel: Ziel): Pick<Lernfrage, 'optionen' | 'richtig' | 'irrtum'> | null {
   const verwandt = new Set<ZielArt>([ziel.art, ...VERWANDT.filter((v) => v.includes(ziel.art)).flat()])
+  const moeglich = ziele(fen, varianten)
+  const verfolgt = new Set([...verwandt, ...moeglich.filter((z) => z.stuetze > 0.1).map((z) => z.ziel.art)])
   const andere: Irrweg[] = []
-  for (const { ziel: z, stuetze } of ziele(fen, varianten)) {
+  for (const { ziel: z, stuetze } of moeglich) {
     if (verwandt.has(z.art) || !FRAGBAR.includes(z.art) || stuetze > 0.1) continue
     verwandt.add(z.art)
     andere.push({ text: z.titel, grund: nochNicht(fen, ziel, z) })
   }
-  const falsch = [...andere.slice(0, 1), ...irrwege(fen, varianten, ziel.art), ...andere.slice(1)].slice(0, 2)
+  const { grundlos, fehler } = irrwege(fen, varianten, ziel.art, verfolgt)
+  // Am lehrreichsten ist ein Plan, der möglich wäre, neben einem, dem die Grundlage fehlt. Ein typischer
+  // Fehler kommt seltener vor, denn wer ihn einmal kennt, muss nicht mehr aufs Brett schauen.
+  const vorrat = [...andere.slice(0, 1), ...(streuung(fen) % 4 === 0 ? fehler.slice(0, 1) : []), ...grundlos, ...andere.slice(1), ...fehler]
+  const falsch = vorrat.filter((w, i) => vorrat.findIndex((x) => x.text === w.text) === i).slice(0, 2)
   if (falsch.length < 2) return null
   const richtig = streuung(fen) % 3
   const alle = [...falsch]

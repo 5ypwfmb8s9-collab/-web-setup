@@ -51,6 +51,7 @@ export function MehrInstallieren() {
 const QUELLEN: { name: string; wofuer: string; lizenz: string; adresse: string }[] = [
   { name: 'Stockfish 19', wofuer: 'Berechnet Gegner, Vorschläge und Bewertungen. Browser-Fassung von Nathan Rugg.', lizenz: 'GNU GPL 3.0', adresse: 'https://github.com/nmrugg/stockfish.js' },
   { name: 'Lichess-Aufgaben', wofuer: 'Alle Taktikaufgaben stammen aus echten Partien auf Lichess.', lizenz: 'CC0, gemeinfrei', adresse: 'https://database.lichess.org/#puzzles' },
+  { name: 'Lichess-Partien', wofuer: 'Daraus stammen die Stellungen im Strategie-Training.', lizenz: 'CC0, gemeinfrei', adresse: 'https://database.lichess.org/' },
   { name: 'Eröffnungsnamen', wofuer: 'Gesammelt von Lichess, für die App ins Deutsche übertragen.', lizenz: 'CC0, gemeinfrei', adresse: 'https://github.com/lichess-org/chess-openings' },
   { name: 'Schachfiguren von Cburnett', wofuer: 'Aus Wikimedia Commons, unverändert.', lizenz: 'CC BY-SA 3.0', adresse: 'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces' },
   { name: 'chess.js', wofuer: 'Prüft alle Schachregeln.', lizenz: 'BSD 2-Clause', adresse: 'https://github.com/jhlywa/chess.js' },
