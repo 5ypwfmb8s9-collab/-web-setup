@@ -1,57 +1,266 @@
-import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { anDerReihe, brett, coach, expect, feld, fen, figurAuf, ideen, knopf, oeffne, schalte, setzeFort, starte, test, tippe, ziehe } from './hilfe'
 
-async function warteAufEngine(seite: Page) {
-  await expect(seite.getByRole('status').filter({ hasText: 'Stockfish ist bereit.' })).toBeVisible({
-    timeout: 60_000,
-  })
-}
+const ANFANG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
-async function zieheFeld(seite: Page, von: string, nach: string) {
-  await seite.locator(`[data-square="${von}"]`).click()
-  await seite.locator(`[data-square="${nach}"]`).click()
-}
+test('Partie öffnet im Vollbild auf eigener Seite, mit dem Coach im selben Bild', async ({ page, isMobile }) => {
+  await oeffne(page, '/')
+  await knopf(page, 'Neue Partie').click()
+  await page.getByRole('radio', { name: /^Stufe 1,/ }).click()
+  await knopf(page, 'Partie starten').click()
 
-test('Partie: Zug, KI-Antwort, Coach und Zug zurück', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Zentrum' })).toBeVisible()
-  await warteAufEngine(page)
+  await expect(page).toHaveURL(/#\/partie$/)
+  await expect(page.getByRole('navigation', { name: 'Hauptmenü' })).toHaveCount(0)
+  await expect(coach(page)).toBeInViewport({ ratio: 0.99 })
+  await expect(page.getByRole('toolbar', { name: 'Partie' })).toBeInViewport({ ratio: 0.99 })
+  const kasten = (await brett(page).boundingBox())!
+  const fenster = page.viewportSize()!
+  // Auf dem Handy liegt das Brett randlos von Kante zu Kante.
+  if (isMobile) expect([kasten.x, kasten.width]).toEqual([0, fenster.width])
+  else expect(kasten.height).toBeGreaterThan(fenster.height * 0.7)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
 
-  // Eigener Zug: e2 nach e4 durch Antippen
-  await zieheFeld(page, 'e2', 'e4')
-  await expect(page.getByTestId('zugliste')).toContainText('1. e4')
-
-  // Antwort von Stockfish: ein zweiter Zug erscheint
-  await expect(page.getByTestId('zugliste')).toHaveText(/1\. e4\s+\S+/, { timeout: 60_000 })
-
-  // Coach zeigt ein Urteil aus der echten Analyse
-  await expect(page.getByRole('heading', { name: 'Coach' })).toBeVisible()
-  await expect(
-    page.locator('section').filter({ hasText: 'Coach' }).getByText(/Bester Zug|Guter Zug|Ungenauer Zug|Fehler|Patzer/),
-  ).toBeVisible({ timeout: 60_000 })
-
-  // Zug zurück nimmt beide Züge zurück
-  await page.getByRole('button', { name: 'Zug zurück' }).click()
-  await expect(page.getByTestId('zugliste')).toHaveText('Noch keine Züge.')
-  await expect(page.locator('[data-square="e2"] img')).toHaveAttribute('src', /pieces\/wp\.svg$/)
+  await knopf(page, 'Zurück').click()
+  await expect(page.getByRole('heading', { name: 'Zentrum', level: 1 })).toBeVisible()
 })
 
-test('Illegaler Zug wird abgelehnt und die Figur bleibt stehen', async ({ page }) => {
+test('Zug, Antwort von Stockfish, Zugsymbole und Coach-Text', async ({ page }) => {
+  await starte(page)
+  await feld(page, 'e2').click()
+  await expect(feld(page, 'e3')).toHaveAttribute('data-ziel', 'frei')
+  await expect(feld(page, 'e4')).toHaveAttribute('data-ziel', 'frei')
+  await expect(feld(page, 'e5')).not.toHaveAttribute('data-ziel', /./)
+  await feld(page, 'e4').click()
+  await expect(figurAuf(page, 'e4')).toHaveAttribute('data-art', 'wp')
+
+  await anDerReihe(page)
+  const zuege = page.getByRole('group', { name: 'Züge der Partie' }).getByRole('button', { name: /^Zug/ })
+  await expect(zuege).toHaveCount(2)
+  // Der letzte Zug ist auf dem Brett markiert, beide Züge sind bewertet.
+  await expect(page.locator('[data-letzter]')).toHaveCount(2)
+  await expect(page.locator('.brett [data-symbol-feld="e4"]')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('.brett [data-symbol-feld]')).toHaveCount(2, { timeout: 20_000 })
+  await expect(coach(page).getByRole('heading', { level: 2 })).toHaveText(/^(Bester Zug|Ausgezeichnet|Gut|Guter Zug|Starker Zug)/)
+  await expect(coach(page)).toContainText('besetzt das Zentrum')
+  await expect(coach(page).getByRole('heading', { name: 'Antwort von Stockfish' })).toBeVisible()
+})
+
+test('Figuren gleiten zum Ziel, statt zu springen', async ({ page }) => {
+  await starte(page)
+  const id = await figurAuf(page, 'e2').getAttribute('data-figur')
+  const weg = page.evaluate((nr) => new Promise<number[]>((fertig) => {
+    const el = document.querySelector(`.brett [data-figur="${nr}"]`)!
+    const hoehen: number[] = []
+    const beginn = performance.now()
+    const takt = () => {
+      hoehen.push(el.getBoundingClientRect().top)
+      if (performance.now() - beginn < 2000) requestAnimationFrame(takt)
+      else fertig(hoehen)
+    }
+    takt()
+  }), id)
+  await tippe(page, 'e2', 'e4')
+  const hoehen = await weg
+  const [start, ziel] = [hoehen[0], hoehen.at(-1)!]
+  expect(start - ziel).toBeGreaterThan(60)
+  expect(hoehen.filter((h) => h < start - 2 && h > ziel + 2).length, 'Bilder zwischen Start und Ziel').toBeGreaterThan(2)
+  // Es ist noch dieselbe Figur, kein neu gezeichnetes Bild.
+  await expect(figurAuf(page, 'e4')).toHaveAttribute('data-figur', id!)
+})
+
+test('Töne: Zug, Schlagen und unerlaubter Zug klingen verschieden, Ausschalten wirkt', async ({ page, isMobile }) => {
+  await setzeFort(page, 'e2e4 d7d5')
+  const ton = page.locator('html')
+  await expect(ton).not.toHaveAttribute('data-ton', /./)
+  await ziehe(page, 'e4', 'e6', isMobile)
+  await expect(ton).toHaveAttribute('data-ton', 'unerlaubt')
+  await tippe(page, 'e4', 'd5')
+  await expect(ton).toHaveAttribute('data-ton', 'schlagen')
+  await anDerReihe(page)
+
+  await knopf(page, 'Menü').click()
+  await schalte(page, 'Ton')
+  await knopf(page, 'Schließen').click()
+  await page.evaluate(() => delete document.documentElement.dataset.ton)
+  await knopf(page, 'Zug zurück').click()
+  await expect(figurAuf(page, 'e4')).toBeVisible()
+  await expect(ton).not.toHaveAttribute('data-ton', /./)
+})
+
+test('Ziehen mit Maus oder Finger, und ein unerlaubter Zug wird erklärt', async ({ page, isMobile }) => {
+  await starte(page)
+  await ziehe(page, 'e2', 'e5', isMobile)
+  await expect(page.getByRole('alert')).toHaveText('Ein Bauer zieht geradeaus nach vorn und schlägt schräg.')
+  expect(await fen(page)).toBe(ANFANG)
+  await expect(figurAuf(page, 'e2')).toBeVisible()
+
+  await ziehe(page, 'g1', 'f3', isMobile)
+  await expect(figurAuf(page, 'f3')).toHaveAttribute('data-art', 'wn')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('Zug zurück und Neustart', async ({ page }) => {
+  await starte(page)
+  await expect(knopf(page, 'Zug zurück')).toBeDisabled()
+  await tippe(page, 'd2', 'd4')
+  await anDerReihe(page)
+  await knopf(page, 'Zug zurück').click()
+  await expect(brett(page)).toHaveAttribute('data-fen', ANFANG)
+  await expect(page.locator('.brett [data-symbol-feld]')).toHaveCount(0)
+
+  // Zurücknehmen, während Stockfish noch überlegt: Die alte Antwort darf nicht mehr kommen.
+  await tippe(page, 'e2', 'e4')
+  await knopf(page, 'Zug zurück').click()
+  await page.waitForTimeout(1500)
+  expect(await fen(page)).toBe(ANFANG)
+
+  await tippe(page, 'c2', 'c4')
+  await anDerReihe(page)
+  await knopf(page, 'Menü').click()
+  await page.getByRole('button', { name: /^Neustart/ }).click()
+  await page.getByRole('button', { name: /^Noch einmal tippen: Partie verwerfen/ }).click()
+  await expect(brett(page)).toHaveAttribute('data-fen', ANFANG)
+})
+
+test('Nächste Züge: Plan, Tabelle und Vorschau auf dem Brett', async ({ page }) => {
+  await starte(page)
+  await tippe(page, 'e2', 'e4')
+  await anDerReihe(page)
+  await page.getByRole('radio', { name: 'Nächste Züge' }).click()
+  await expect(coach(page).getByText('Dein Plan:')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('radiogroup', { name: 'Idee wählen' }).getByRole('radio')).toHaveCount(3)
+  // Die Suche wird noch genauer. Erst wenn sie steht, sind immer fünf Züge je Seite da.
+  await expect(ideen(page).getByRole('button')).toHaveCount(10, { timeout: 20_000 })
+  await expect(page.locator('[data-pfeil]')).toHaveCount(1)
+
+  const vorher = await fen(page)
+  await ideen(page).getByRole('button').nth(1).click()
+  await expect(page.getByText('Vorschau, Zug 3 von 10')).toBeVisible()
+  expect(await fen(page)).not.toBe(vorher)
+  await knopf(page, 'Zur Partie').click()
+  await expect(brett(page)).toHaveAttribute('data-fen', vorher)
+})
+
+test('Tipp in drei Stufen, jede verrät mehr', async ({ page }) => {
+  await starte(page)
+  await knopf(page, 'Tipp').click()
+  const tipp = page.getByRole('region', { name: 'Tipp' })
+  const texte = new Set<string>()
+  for (const stufe of [1, 2, 3]) {
+    await expect(tipp.getByRole('heading')).toHaveText(`Tipp ${stufe} von 3`)
+    await expect(tipp.getByRole('status')).not.toContainText('rechnet noch', { timeout: 20_000 })
+    texte.add(await tipp.getByRole('status').innerText())
+    if (stufe < 3) await tipp.getByRole('button', { name: 'Mehr verraten' }).click()
+  }
+  expect(texte.size).toBe(3)
+  await expect(page.locator('[data-pfeil]')).toHaveCount(1)
+})
+
+test('Lernmodus: Frage mit drei Tipps vor dem Zug', async ({ page }) => {
+  await starte(page, { lernmodus: true })
+  const frage = page.getByRole('region', { name: 'Lernfrage' })
+  await expect(frage.getByRole('heading')).toContainText('?')
+  await frage.getByRole('button', { name: 'Tipp', exact: true }).click()
+  await frage.getByRole('button', { name: 'Nächster Tipp' }).click()
+  await frage.getByRole('button', { name: 'Nächster Tipp' }).click()
+  await expect(frage.getByRole('listitem')).toHaveCount(3)
+  await frage.getByRole('button').first().click()
+  await expect(frage.getByRole('status')).toContainText(/^(Richtig|Nicht ganz)\./)
+  await frage.getByRole('button', { name: 'Weiter' }).click()
+  await expect(frage).toHaveCount(0)
+
+  await tippe(page, 'e2', 'e4')
+  await anDerReihe(page)
+  await knopf(page, 'Frage zur neuen Stellung').click()
+  await expect(frage).toBeVisible()
+})
+
+test('Mit Schwarz: Das Brett ist gedreht, und Stockfish beginnt', async ({ page }) => {
+  await starte(page, { farbe: 'b' })
+  await expect(page.getByRole('grid', { name: 'Schachbrett, Schwarz unten' })).toBeVisible()
+  expect((await feld(page, 'h1').boundingBox())!.y).toBeLessThan((await feld(page, 'h8').boundingBox())!.y)
+  const zuege = page.getByRole('group', { name: 'Züge der Partie' }).getByRole('button', { name: /^Zug/ })
+  await expect(zuege).toHaveCount(1)
+  // Der erste Zug gehört Stockfish und lässt sich nicht zurücknehmen.
+  await expect(knopf(page, 'Zug zurück')).toBeDisabled()
+  await tippe(page, 'g8', 'f6')
+  await anDerReihe(page)
+  await expect(zuege).toHaveCount(3)
+})
+
+test('Umwandlung: Figur wählen, danach stimmt der Vorsprung', async ({ page }) => {
+  await setzeFort(page, 'a2a4 b7b5 a4b5 a7a6 b5a6 g8f6 a6a7 f6g8')
+  await tippe(page, 'a7', 'b8')
+  const wahl = page.getByRole('dialog', { name: 'Umwandlung' })
+  await expect(wahl.getByRole('button', { name: /^(Dame|Springer|Turm|Läufer)$/ })).toHaveCount(4)
+  await wahl.getByRole('button', { name: 'Umwandlung abbrechen' }).click({ position: { x: 5, y: 200 } })
+  await expect(figurAuf(page, 'a7')).toHaveAttribute('data-art', 'wp')
+  await tippe(page, 'a7', 'b8')
+  await wahl.getByRole('button', { name: 'Springer' }).click()
+  await expect(figurAuf(page, 'b8')).toHaveAttribute('data-art', 'wn')
+  await expect(page.getByRole('img', { name: /^Du hast .* mehr$/ })).toBeVisible()
+})
+
+test('Matt beendet die Partie und führt zur Analyse', async ({ page }) => {
+  await setzeFort(page, 'e2e4 e7e5 f1c4 b8c6 d1h5 g8f6')
+  await tippe(page, 'h5', 'f7')
+  const ergebnis = page.getByRole('region', { name: 'Ergebnis' })
+  await expect(ergebnis.getByRole('heading', { name: 'Du hast gewonnen' })).toBeVisible()
+  await expect(ergebnis).toContainText('Schachmatt')
+  await expect(page.locator('html')).toHaveAttribute('data-ton', 'sieg')
+  await expect(feld(page, 'e8')).toHaveAttribute('data-schach', '')
+  await ergebnis.getByRole('button', { name: 'Partie analysieren' }).click()
+  await expect(page).toHaveURL(/#\/analyse\/partie-test$/)
+  await expect(page.getByRole('row', { name: /Genauigkeit/ })).toBeVisible({ timeout: 40_000 })
+})
+
+test('Aufgeben und neue Partie', async ({ page }) => {
+  await starte(page)
+  await tippe(page, 'e2', 'e4')
+  await anDerReihe(page)
+  await knopf(page, 'Menü').click()
+  await knopf(page, 'Aufgeben').click()
+  await knopf(page, 'Noch einmal tippen: aufgeben').click()
+  const ergebnis = page.getByRole('region', { name: 'Ergebnis' })
+  await expect(ergebnis).toContainText('Du hast aufgegeben.')
+  await ergebnis.getByRole('button', { name: 'Neue Partie' }).click()
+  await expect(brett(page)).toHaveAttribute('data-fen', ANFANG)
+  await anDerReihe(page)
+})
+
+test('Nach dem Neuladen geht die Partie weiter', async ({ page }) => {
+  await starte(page)
+  await tippe(page, 'e2', 'e4')
+  await anDerReihe(page)
+  const stand = await fen(page)
   await page.goto('/')
-  await warteAufEngine(page)
+  await page.getByRole('link', { name: /Partie fortsetzen/ }).click()
+  await expect(brett(page)).toHaveAttribute('data-fen', stand)
+  await anDerReihe(page)
+})
 
-  const vorher = await page.locator('[data-square="d2"]').innerHTML()
-  const d2 = await page.locator('[data-square="d2"]').boundingBox()
-  const d5 = await page.locator('[data-square="d5"]').boundingBox()
-  if (!d2 || !d5) throw new Error('Felder nicht gefunden')
+test('Züge durchblättern und als PGN speichern', async ({ page }) => {
+  await setzeFort(page, 'e2e4 e7e5 g1f3 b8c6')
+  await knopf(page, 'Einen Zug zurückblättern').click()
+  await expect(figurAuf(page, 'c6')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Zug 1, Weiß: Bauer nach e4' }).click()
+  await expect(brett(page)).toHaveAttribute('data-fen', /^rnbqkbnr\/pppppppp\/8\/8\/4P3/)
+  await knopf(page, 'Zur Partie').click()
+  await expect(figurAuf(page, 'c6')).toHaveCount(1)
 
-  // Ziehen von d2 nach d5: ein Bauer darf nicht drei Felder ziehen
-  await page.mouse.move(d2.x + d2.width / 2, d2.y + d2.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(d5.x + d5.width / 2, d5.y + d5.height / 2, { steps: 8 })
-  await page.mouse.up()
+  await knopf(page, 'Menü').click()
+  const download = page.waitForEvent('download')
+  await knopf(page, 'PGN-Datei speichern').click()
+  const datei = await download
+  expect(datei.suggestedFilename()).toBe('zentrum-partie.pgn')
+  expect(readFileSync(await datei.path(), 'utf8')).toContain('1. e4 e5 2. Nf3 Nc6')
+})
 
-  await expect(page.getByRole('alert')).toHaveText('Dieser Zug ist nicht erlaubt.')
-  await expect(page.locator('[data-square="d2"] img')).toHaveAttribute('src', /pieces\/wp\.svg$/)
-  await expect(page.locator('[data-square="d2"]').innerHTML()).resolves.toBe(vorher)
-  await expect(page.getByTestId('zugliste')).toHaveText('Noch keine Züge.')
+test('Felder-Ansicht färbt das Brett aus der echten Stellung', async ({ page }) => {
+  await setzeFort(page, 'e2e4 e7e5')
+  await knopf(page, 'Felder').click()
+  await schalte(page, /^Zentrumskontrolle/)
+  await expect(page.getByRole('switch', { name: /d4: du/ })).toBeChecked()
+  await knopf(page, 'Schließen').click()
+  await expect(page.locator('.brett [data-markierung="zentrum"]').first()).toBeVisible()
 })

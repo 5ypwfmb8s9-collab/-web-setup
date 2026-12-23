@@ -1,0 +1,189 @@
+import type { Page } from '@playwright/test'
+import { anDerReihe, aufgabeAufDemBrett, brett, expect, feld, fen, knopf, loese, oeffne, spieleFalsch, spieleUci, test, tippe, ueberbreite } from './hilfe'
+
+const wertung = async (page: Page) => Number((await page.getByText(/^Deine Wertung: \d+$/).innerText()).replace(/\D/g, ''))
+
+test('Liste wie in der Vorlage: Jedes Thema zeigt seine Stellung, Antippen öffnet genau diese', async ({ page }) => {
+  await oeffne(page, '/aufgaben')
+  await expect(page.getByRole('heading', { name: 'Schachtaktik-Trainer' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Aufgabe des Tages/ })).toContainText('mal gespielt')
+  const gabel = page.getByRole('link', { name: /^Gabel/ })
+  await expect(gabel).toContainText(/(Weiß|Schwarz) am Zug/)
+  const amZug = (await gabel.innerText()).includes('Schwarz am Zug') ? 'b' : 'w'
+  // Kein Thema zeigt dieselbe Aufgabe wie ein anderes.
+  const ziele = await page.locator('a[href*="/aufgaben/t/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!.split('/').at(-1)))
+  expect(ziele.length).toBeGreaterThan(8)
+  expect(new Set(ziele).size).toBe(ziele.length)
+
+  await gabel.click()
+  await expect(page.getByRole('navigation', { name: 'Hauptmenü' })).toHaveCount(0)
+  await expect(page.getByRole('grid', { name: amZug === 'b' ? 'Schachbrett, Schwarz unten' : 'Schachbrett, Weiß unten' })).toBeVisible()
+  const r = await aufgabeAufDemBrett(page)
+  expect(r.themen).toContain('fork')
+  expect(page.url()).toContain(r.id)
+})
+
+test('Thema wechseln stellt sofort eine neue Aufgabe aufs Brett', async ({ page }) => {
+  await oeffne(page, '/aufgaben/t/fork')
+  const gesehen = [await aufgabeAufDemBrett(page)]
+  for (const [name, thema] of [['Fesselung', 'pin'], ['Spieß', 'skewer'], ['Abzugsangriff', 'discoveredAttack'], ['Matt in 1', 'mateIn1'], ['Matt in 2', 'mateIn2']] as const) {
+    const vorher = await fen(page)
+    await page.getByRole('button', { name: /Thema wechseln/ }).click()
+    await page.getByRole('dialog', { name: 'Thema wählen' }).getByRole('button', { name, exact: true }).click()
+    await expect(brett(page)).not.toHaveAttribute('data-fen', vorher)
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(name)
+    const r = await aufgabeAufDemBrett(page)
+    expect(r.themen, name).toContain(thema)
+    gesehen.push(r)
+  }
+  expect(new Set(gesehen.map((r) => r.id)).size).toBe(6)
+  // „Andere“ überspringt die Aufgabe und bleibt beim Thema.
+  await knopf(page, 'Andere').click()
+  await expect(page).not.toHaveURL(new RegExp(gesehen[5].id))
+  expect((await aufgabeAufDemBrett(page)).themen).toContain('mateIn2')
+})
+
+test('Schwarz am Zug: gedrehtes Brett, falscher Zug wird erklärt, danach geht es weiter', async ({ page }) => {
+  await oeffne(page, '/aufgaben/id/q3oXU')
+  await expect(page.getByRole('grid', { name: 'Schachbrett, Schwarz unten' })).toBeVisible()
+  await anDerReihe(page)
+  await expect(page.getByRole('heading', { name: 'Du bist am Zug' })).toBeVisible()
+  await expect(page.getByText('Finde den besten Zug für Schwarz.')).toBeVisible()
+  const stellung = await fen(page)
+
+  await tippe(page, 'c6', 'd4')
+  await expect(page.getByRole('heading', { name: 'Das ist nicht der Zug' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-ton', 'falsch')
+  // Der Zug wird zurückgenommen, und Stockfish sagt, warum er nicht reicht.
+  await expect(brett(page)).toHaveAttribute('data-fen', stellung)
+  await expect(page.getByText('Stockfish prüft, warum')).toHaveCount(0, { timeout: 20_000 })
+  await expect(page.getByRole('region', { name: 'Aufgabe' }).locator('[aria-live] p').first()).toHaveText(/\S{3,}.*\./)
+
+  await tippe(page, 'f6', 'f2')
+  await expect(page.getByRole('heading', { name: 'Am Ende gefunden' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-ton', 'geschafft')
+  await expect(page.locator('.brett [data-symbol-feld="f2"]')).toBeVisible()
+})
+
+test('Gelöst: Die Wertung steigt, und die nächste Aufgabe ist eine andere', async ({ page }) => {
+  await oeffne(page, '/aufgaben/t/mix')
+  const erste = await aufgabeAufDemBrett(page)
+  const vorher = await wertung(page)
+  await loese(page, erste)
+  await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()
+  await expect(page.getByLabel(/^Wertung plus \d+$/)).toBeVisible()
+  expect(await wertung(page)).toBeGreaterThan(vorher)
+
+  await knopf(page, 'Nächste Aufgabe').click()
+  await expect(page).not.toHaveURL(new RegExp(erste.id))
+  const zweite = await aufgabeAufDemBrett(page)
+  expect(zweite.id).not.toBe(erste.id)
+
+  // Ein Fehlversuch senkt die Wertung und landet im Verlauf.
+  const dazwischen = await wertung(page)
+  await spieleFalsch(page, zweite)
+  await expect(page.getByRole('heading', { name: 'Das ist nicht der Zug' })).toBeVisible()
+  expect(await wertung(page)).toBeLessThan(dazwischen)
+  await oeffneVerlauf(page)
+  await expect(page.getByRole('link', { name: /Nicht gelöst/ })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: /, Gelöst,/ })).toHaveCount(1)
+
+  await page.getByRole('link', { name: /^Fehler wiederholen/ }).click()
+  const nochmal = await aufgabeAufDemBrett(page)
+  expect(nochmal.id).toBe(zweite.id)
+  await loese(page, nochmal)
+  await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()
+  await knopf(page, 'Nächste Aufgabe').click()
+  await expect(page.getByRole('heading', { name: 'Aufgabenverlauf' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Fehler wiederholen/ })).toHaveCount(0)
+})
+
+async function oeffneVerlauf(page: Page) {
+  await knopf(page, 'Zurück').click()
+  await page.getByRole('link', { name: /^Aufgabenverlauf/ }).click()
+  await expect(page.getByRole('heading', { name: 'Aufgabenverlauf' })).toBeVisible()
+}
+
+test('Drei Tipps, dann die Lösung Zug für Zug', async ({ page }) => {
+  await oeffne(page, '/aufgaben/t/mateIn2')
+  const r = await aufgabeAufDemBrett(page)
+  await expect(page.getByText('Setz in 2 Zügen matt.')).toBeVisible()
+  const texte = new Set<string>()
+  for (const n of [1, 2, 3]) {
+    await page.getByRole('toolbar', { name: 'Aufgabe' }).getByRole('button', { name: n === 1 ? 'Tipp' : 'Mehr Tipp', exact: true }).click()
+    texte.add(await page.getByRole('status').filter({ hasText: `Tipp ${n} von 3` }).innerText())
+  }
+  expect(texte.size).toBe(3)
+  await expect(page.locator(`[data-pfeil="${r.zuege[1].slice(0, 4)}"]`)).toBeVisible()
+
+  await knopf(page, 'Lösung').click()
+  await expect(page.getByRole('heading', { name: 'So geht es' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Das war die Lösung' })).toBeVisible({ timeout: 15_000 })
+  // Alle Züge der Lösung stehen da und lassen sich noch einmal ansehen.
+  const zuege = page.getByRole('region', { name: 'Aufgabe' }).getByRole('group').getByRole('button')
+  await expect(zuege).toHaveCount(r.zuege.length - 1)
+  const ende = await fen(page)
+  await zuege.first().click()
+  await expect(brett(page)).not.toHaveAttribute('data-fen', ende)
+
+  await page.getByRole('button', { name: 'Noch einmal lösen' }).click()
+  await loese(page, await aufgabeAufDemBrett(page))
+  await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()
+})
+
+test('Aufgabe des Tages', async ({ page }) => {
+  await oeffne(page, '/')
+  await page.getByRole('link', { name: /Aufgabe des Tages/ }).click()
+  await expect(page.getByRole('heading', { name: 'Aufgabe des Tages' })).toBeVisible()
+  const r = await aufgabeAufDemBrett(page)
+  expect(r.tag).toBe(true)
+  await loese(page, r)
+  await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()
+  await expect(knopf(page, 'Weiter üben')).toBeInViewport()
+})
+
+test('Auch auf kleinen Handys ist nach der Lösung alles zu erreichen', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Gilt nur für das Handy')
+  await page.setViewportSize({ width: 360, height: 640 })
+  await oeffne(page, '/aufgaben/t/mateIn1')
+  await loese(page, await aufgabeAufDemBrett(page))
+  await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeInViewport({ ratio: 1 })
+  await expect(knopf(page, 'Nächste Aufgabe')).toBeInViewport({ ratio: 1 })
+  expect(await ueberbreite(page)).toBe(0)
+})
+
+test('Aufgaben-Sturm: Punkte, Strafe, Zeitende und Rekord', async ({ page }) => {
+  await page.clock.install()
+  await oeffne(page, '/aufgaben/sturm')
+  await knopf(page, 'Los geht’s').click()
+  await expect(page.getByRole('timer')).toHaveAccessibleName(/^Noch 1(80|7\d) Sekunden$/)
+  for (let i = 0; i < 3; i++) await loese(page, await aufgabeAufDemBrett(page))
+  await expect(page.getByRole('list', { name: 'Bisherige Aufgaben' }).getByLabel('Gelöst')).toHaveCount(3)
+
+  await spieleFalsch(page, await aufgabeAufDemBrett(page))
+  await expect(page.getByText('−10 s')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Bisherige Aufgaben' }).getByLabel('Falsch')).toHaveCount(1)
+  // Die nächste Aufgabe steht schon da.
+  await aufgabeAufDemBrett(page)
+
+  await page.clock.fastForward(185_000)
+  const ergebnis = page.getByRole('status', { name: 'Ergebnis' })
+  await expect(ergebnis).toContainText('3')
+  await expect(ergebnis).toContainText('neuer Rekord')
+  await expect(ergebnis).toContainText('1 Fehler bei 4 Aufgaben')
+  await expect(page.getByRole('heading', { name: 'Das ging daneben' })).toBeVisible()
+  await knopf(page, 'Zurück').click()
+  await expect(page.getByRole('link', { name: /^Aufgaben-Sturm/ })).toContainText('3')
+})
+
+test('Ein unerlaubter Zug zählt nicht als Fehler', async ({ page }) => {
+  await oeffne(page, '/aufgaben/id/q3oXU')
+  await anDerReihe(page)
+  // Der König ist nicht im Schach, der Läufer auf c5 darf aber nicht geradeaus.
+  await feld(page, 'c5').click()
+  await feld(page, 'c4').click()
+  await expect(page.locator('[data-auswahl]')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Du bist am Zug' })).toBeVisible()
+  await spieleUci(page, 'f6f2')
+  await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()
+})
