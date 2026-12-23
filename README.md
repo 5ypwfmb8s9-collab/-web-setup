@@ -29,6 +29,10 @@ Lernen steht vor Spielen.
   für Zug erkunden, was in echten Partien gespielt wird und was davon schwach ist.
 - **Partie-Analyse:** Kurve, Genauigkeit und die drei wichtigsten Fehler als Übung.
 - **Fortschritt:** Tagesserie, Wertung, Stärken und Schwächen, Vorschlag für die nächste Übung.
+- **Bewegungsunschärfe:** Figuren ziehen beim Gleiten und Ziehen einen weichen Schweif hinter sich her, je schneller,
+  desto länger. Wer am Gerät „Bewegung reduzieren“ einstellt, sieht ihn nicht.
+- **Tagesziel und Aufstellung:** Mit sechs Übungen am Tag läuft ein Bauer bis zur Dame. 16 größere Ziele stellen nach
+  und nach deine weißen Figuren auf.
 
 ## Als App installieren
 
@@ -113,6 +117,7 @@ https://github.com/lichess-org/chess-openings. Wie sie aufgerufen werden, steht 
 | `scripts/eroeffnungen.mjs` | Eröffnungsbuch für den Coach (`src/eroeffnung/buch.json`) |
 | `scripts/kurse_pruefen.mjs` | prüft jeden Zug der Eröffnungskurse mit Stockfish |
 | `scripts/stellungen.mjs` | ruhige Stellungen für das Strategie-Training |
+| `scripts/startbilder.mjs` | Startbilder fürs iPhone aus dem App-Symbol (`public/startbild`), trägt sie in `index.html` ein |
 
 ## Veröffentlichung
 
