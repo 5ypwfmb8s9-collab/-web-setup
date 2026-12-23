@@ -15,7 +15,7 @@ Lernen steht vor Spielen.
 - **Zeichnen:** Pfeile und Felder auf jedem Brett, mit der Maus wie bei chess.com, am Handy mit dem Stift.
 - **Lernmodus:** stellt vor jedem Zug eine Frage und gibt Tipps in drei Stufen.
 - **Felder-Ansicht:** schwache Felder, Außenposten, offene Diagonalen, gute und schlechte Läufer, Zentrum.
-- **20 Lektionen** mit Aufgaben zum Mitspielen.
+- **20 Lektionen** mit einem Beispiel auf dem Brett und Aufgaben zum Mitspielen.
 - **5986 Taktikaufgaben** nach Themen, passend zu deiner Wertung, dazu Aufgabe des Tages und Aufgaben-Sturm.
 - **Strategie:** ruhige Stellungen aus echten Partien. Plan erkennen, passenden Zug finden, Fortsetzung ansehen.
 - **Meine Fehler:** Fehler gegen Stockfish werden gemerkt, nach Art gezählt und in wachsenden Abständen wieder vorgelegt.

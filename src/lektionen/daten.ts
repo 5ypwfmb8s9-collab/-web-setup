@@ -1,5 +1,7 @@
 // Die 20 Lektionen. Jede Aufgabe hat eine Stellung, akzeptierte Lösungen in UCI-Notation
-// und optional Fehlzüge mit Erklärung. Die Tests prüfen alle Züge gegen chess.js.
+// und optional Fehlzüge mit Erklärung. Die Tests prüfen alle Züge und Bilder gegen chess.js.
+import type { Square } from 'chess.js'
+import type { Pfeil } from '../brett/Brett'
 
 export type Kapitel = 'Grundlagen' | 'Regeln' | 'Figuren und Zentrum' | 'Taktik' | 'Strategie'
 
@@ -17,11 +19,23 @@ export interface Aufgabe {
   falsch?: { zug: string; text: string; erwartet?: 'patt' }[]
 }
 
+/** Das Brett zum Text einer Lektion. */
+export interface Bild {
+  fen: string
+  /** Was zu sehen ist. */
+  text: string
+  /** Von dieser Figur markiert das Brett alle erlaubten Felder. */
+  figur?: Square
+  felder?: Square[]
+  pfeile?: Pfeil[]
+}
+
 export interface Lektion {
   id: number
   kapitel: Kapitel
   titel: string
   text: string[]
+  bild: Bild
   aufgaben: Aufgabe[]
 }
 
@@ -36,6 +50,11 @@ export const LEKTIONEN: Lektion[] = [
       'Das Brett hat 64 Felder in acht Reihen und acht Linien. Jedes Feld hat einen Namen: ein Buchstabe von a bis h für die Linie und eine Zahl von 1 bis 8 für die Reihe.',
       'Weiß beginnt unten. Die Felder a1 und h8 sind dunkel, a8 und h1 sind hell.',
     ],
+    bild: {
+      fen: '4k3/8/8/8/4P3/8/8/4K3 w - - 0 1',
+      text: 'Der Bauer steht auf e4. Dort kreuzen sich die Linie e und die Reihe 4.',
+      felder: ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'a4', 'b4', 'c4', 'd4', 'f4', 'g4', 'h4'],
+    },
     aufgaben: [
       {
         anweisung: 'Ziehe den weißen Turm auf das Feld a5.',
@@ -54,6 +73,11 @@ export const LEKTIONEN: Lektion[] = [
       'Bauern ziehen ein Feld geradeaus nach vorn. Im Startzug dürfen sie auch zwei Felder ziehen.',
       'Sie schlagen nur schräg nach vorn. Rückwärts ziehen Bauern nie.',
     ],
+    bild: {
+      fen: '4k3/8/8/3p1p2/4P3/8/P7/4K3 w - - 0 1',
+      text: 'Der Bauer auf e4 darf nach e5 ziehen oder schräg auf d5 und f5 schlagen. Der auf a2 steht noch am Start und darf gleich bis a4.',
+      pfeile: [{ von: 'e4', nach: 'd5', farbe: 'gruen' }, { von: 'e4', nach: 'f5', farbe: 'gruen' }, { von: 'e4', nach: 'e5', farbe: 'weg' }, { von: 'a2', nach: 'a4', farbe: 'weg' }],
+    },
     aufgaben: [
       {
         anweisung: 'Schlage den schwarzen Bauern auf d5.',
@@ -73,6 +97,11 @@ export const LEKTIONEN: Lektion[] = [
       'Der Springer zieht in einem L: zwei Felder in eine Richtung und eins seitlich.',
       'Er ist die einzige Figur, die über andere Figuren springen darf.',
     ],
+    bild: {
+      fen: '4k3/8/8/8/3N4/8/8/4K3 w - - 0 1',
+      text: 'Von d4 aus erreicht der Springer acht Felder. Alle liegen gleich weit entfernt.',
+      figur: 'd4',
+    },
     aufgaben: [
       {
         anweisung: 'Ziehe den Springer auf c3, d2 oder a3.',
@@ -89,8 +118,13 @@ export const LEKTIONEN: Lektion[] = [
     titel: 'Der Läufer',
     text: [
       'Läufer ziehen diagonal, so weit sie wollen, solange der Weg frei ist.',
-      'Ein Läufer bleibt sein ganzes Spiel lang auf Feldern seiner Farbe.',
+      'Er wechselt nie die Feldfarbe: Ein Läufer auf dunklen Feldern bleibt die ganze Partie auf dunklen Feldern.',
     ],
+    bild: {
+      fen: '4k3/8/8/8/3B4/8/8/4K3 w - - 0 1',
+      text: 'Von d4 aus erreicht der Läufer 13 Felder, und alle sind dunkel.',
+      figur: 'd4',
+    },
     aufgaben: [
       {
         anweisung: 'Ziehe den Läufer auf das Feld h6.',
@@ -109,6 +143,11 @@ export const LEKTIONEN: Lektion[] = [
       'Der Turm zieht waagerecht und senkrecht. Die Dame vereint Turm und Läufer: Sie zieht waagerecht, senkrecht und diagonal.',
       'Die Dame ist die stärkste Figur, deshalb muss man sie gut schützen.',
     ],
+    bild: {
+      fen: '4k3/8/8/8/3Q4/8/8/4K3 w - - 0 1',
+      text: 'Von d4 aus erreicht die Dame 27 Felder. Ein Turm käme von dort nur auf 14.',
+      figur: 'd4',
+    },
     aufgaben: [
       {
         anweisung: 'Ziehe die Dame auf das Feld h5.',
@@ -124,9 +163,15 @@ export const LEKTIONEN: Lektion[] = [
     kapitel: 'Grundlagen',
     titel: 'Der König und Schach',
     text: [
-      'Der König zieht ein Feld in jede Richtung. Er darf sich nie in ein Feld begeben, das angegriffen ist.',
-      'Steht der König angegriffen, ist das Schach. Schach muss sofort beendet werden.',
+      'Der König zieht ein Feld in jede Richtung. Auf ein angegriffenes Feld darf er nie.',
+      'Ist der König angegriffen, steht er im Schach. Das muss der nächste Zug beenden.',
     ],
+    bild: {
+      fen: 'R3k3/8/8/8/8/8/8/4K3 b - - 0 1',
+      text: 'Der Turm auf a8 gibt Schach. Der König muss die Reihe verlassen: nach d7, e7 oder f7.',
+      figur: 'e8',
+      pfeile: [{ von: 'a8', nach: 'e8', farbe: 'rot' }],
+    },
     aufgaben: [
       {
         anweisung: 'Ziehe den König auf das Feld e2.',
@@ -153,6 +198,11 @@ export const LEKTIONEN: Lektion[] = [
       'Schachmatt ist, wenn der König im Schach steht und keinen Zug hat, der das Schach beendet.',
       'Ein typisches Muster: Der König steht auf der letzten Reihe, und die eigenen Bauern versperren die Fluchtfelder.',
     ],
+    bild: {
+      fen: 'R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1',
+      text: 'Der Turm greift die ganze achte Reihe an, und die eigenen Bauern stehen dem König im Weg: matt.',
+      pfeile: [{ von: 'a8', nach: 'g8', farbe: 'rot' }],
+    },
     aufgaben: [
       {
         anweisung: 'Setze den schwarzen König matt. Ziehe den Turm auf d8.',
@@ -170,8 +220,13 @@ export const LEKTIONEN: Lektion[] = [
     titel: 'Patt: Der Gewinn kann verloren gehen',
     text: [
       'Patt liegt vor, wenn die Seite am Zug nicht im Schach steht, aber keinen erlaubten Zug hat. Dann endet die Partie remis.',
-      'Gewinnstellungen gehen so schnell verloren. Vor jedem Zug prüfen: Hat der Gegner danach noch einen Zug?',
+      'So ist schon manche gewonnene Partie nur remis ausgegangen. Prüf deshalb vor jedem Zug: Kann der Gegner danach noch ziehen?',
     ],
+    bild: {
+      fen: 'k7/2Q5/2K5/8/8/8/8/8 b - - 0 1',
+      text: 'Schwarz ist am Zug und steht nicht im Schach. Auf a7, b7 und b8 darf der König nicht: patt, also Remis.',
+      felder: ['a7', 'b7', 'b8'],
+    },
     aufgaben: [
       {
         anweisung: 'Gewinne mit der Dame. Ziehe sie so, dass Schwarz matt steht.',
@@ -198,6 +253,12 @@ export const LEKTIONEN: Lektion[] = [
       'Bei der Rochade zieht der König zwei Felder zum Turm, der Turm springt über den König auf das Feld daneben.',
       'Dafür müssen König und Turm noch nicht gezogen haben, die Felder dazwischen müssen frei sein, und der König darf nicht im Schach stehen oder über angegriffene Felder ziehen.',
     ],
+    bild: {
+      fen: 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1',
+      text: 'Der König zieht nach g1 (kurze Rochade) oder nach c1 (lange Rochade). Der Turm landet daneben, auf f1 oder d1.',
+      felder: ['f1', 'd1'],
+      pfeile: [{ von: 'e1', nach: 'g1', farbe: 'gruen' }, { von: 'e1', nach: 'c1', farbe: 'gruen' }],
+    },
     aufgaben: [
       {
         anweisung: 'Rochiere kurz: Der König zieht nach g1.',
@@ -217,6 +278,11 @@ export const LEKTIONEN: Lektion[] = [
       'Erreicht ein Bauer die letzte Reihe, wird er zu einer Figur deiner Wahl: Dame, Turm, Läufer oder Springer.',
       'Meist ist die Dame die beste Wahl, weil sie am stärksten ist.',
     ],
+    bild: {
+      fen: '8/4P3/8/8/8/8/k7/4K3 w - - 0 1',
+      text: 'Der Bauer auf e7 braucht noch einen Schritt. Auf e8 wird er zur Dame.',
+      pfeile: [{ von: 'e7', nach: 'e8', farbe: 'gruen' }],
+    },
     aufgaben: [
       {
         anweisung: 'Wandle den Bauern auf a8 in eine Dame um.',
@@ -236,6 +302,11 @@ export const LEKTIONEN: Lektion[] = [
       'Als Faustregel gelten: Bauer 1, Springer 3, Läufer 3, Turm 5, Dame 9. Der König ist unbezahlbar, weil er nie geschlagen werden darf.',
       'Ein Tausch ist gut, wenn du mehr Wert bekommst als du abgibst.',
     ],
+    bild: {
+      fen: '4k3/8/4p3/3r4/4B3/8/8/4K3 w - - 0 1',
+      text: 'Der Läufer schlägt den Turm (5 Punkte), danach schlägt der Bauer den Läufer (3 Punkte). Ein guter Tausch für Weiß.',
+      pfeile: [{ von: 'e4', nach: 'd5', farbe: 'gruen' }, { von: 'e6', nach: 'd5', farbe: 'rot' }],
+    },
     aufgaben: [
       {
         anweisung: 'Schlage die schwarze Dame auf d5.',
@@ -254,6 +325,11 @@ export const LEKTIONEN: Lektion[] = [
       'Die Mitte des Bretts sind die Felder d4, e4, d5 und e5. Figuren im Zentrum haben mehr Züge und können schneller auf beide Seiten wechseln.',
       'Bauern im Zentrum sind ein guter Start, weil sie Platz für deine Figuren schaffen.',
     ],
+    bild: {
+      fen: START,
+      text: 'Die vier markierten Felder sind das Zentrum.',
+      felder: ['d4', 'e4', 'd5', 'e5'],
+    },
     aufgaben: [
       {
         anweisung: 'Ziehe einen Bauern auf ein Zentrumsfeld, d4 oder e4.',
@@ -272,6 +348,11 @@ export const LEKTIONEN: Lektion[] = [
       'Entwickeln heißt, die Figuren aus der Grundreihe auf gute Felder zu bringen, bevor man angreift.',
       'Springer und Läufer zuerst, die Dame später. Randbauern ziehen bringt in der Eröffnung meist nichts.',
     ],
+    bild: {
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      text: 'Springer nach f3, Läufer nach c4: Zwei Figuren sind im Spiel, und der Weg zur kurzen Rochade ist frei.',
+      pfeile: [{ von: 'g1', nach: 'f3', farbe: 'gruen' }, { von: 'f1', nach: 'c4', farbe: 'gruen' }],
+    },
     aufgaben: [
       {
         anweisung: 'Entwickle einen Springer auf f3 oder c3.',
@@ -291,6 +372,11 @@ export const LEKTIONEN: Lektion[] = [
       'Bei einer Gabel greift eine Figur zwei gegnerische Figuren gleichzeitig an.',
       'Der Springer ist dafür besonders gut geeignet, weil seine Züge schwer zu sehen sind.',
     ],
+    bild: {
+      fen: '3q4/6k1/4N3/8/8/8/8/4K3 b - - 0 1',
+      text: 'Der Springer auf e6 greift König und Dame zugleich an. Der König muss aus dem Schach, dann fällt die Dame.',
+      pfeile: [{ von: 'e6', nach: 'g7', farbe: 'rot' }, { von: 'e6', nach: 'd8', farbe: 'rot' }],
+    },
     aufgaben: [
       {
         anweisung: 'Springe auf c7 und gabele König und Turm.',
@@ -307,9 +393,14 @@ export const LEKTIONEN: Lektion[] = [
     kapitel: 'Taktik',
     titel: 'Fesselung',
     text: [
-      'Eine Figur ist gefesselt, wenn sie nicht ziehen darf, ohne dass dahinter eine wichtigere Figur oder der König angegriffen wird.',
-      'Ein Läufer, der auf der gleichen Diagonale wie der König steht, fesselt gern gegnerische Figuren.',
+      'Eine Figur ist gefesselt, wenn hinter ihr der König oder eine wertvollere Figur steht. Zöge sie weg, wäre die dahinter angegriffen.',
+      'Fesseln können Läufer, Turm und Dame, weil sie auf langen Linien wirken.',
     ],
+    bild: {
+      fen: '4k3/4n3/8/8/8/8/8/4R1K1 b - - 0 1',
+      text: 'Der Turm auf e1 fesselt den Springer auf e7. Er darf nicht ziehen, sonst stünde der König im Schach.',
+      pfeile: [{ von: 'e1', nach: 'e7', farbe: 'rot' }],
+    },
     aufgaben: [
       {
         anweisung: 'Fessle den schwarzen Springer auf c6 an den König auf e8.',
@@ -329,6 +420,11 @@ export const LEKTIONEN: Lektion[] = [
       'Beim Abzugsschach zieht eine Figur weg und gibt damit eine Linie frei, auf der eine andere Figur Schach gibt.',
       'Das ist oft stark, weil der Gegner zuerst das Schach beenden muss.',
     ],
+    bild: {
+      fen: '4k3/8/8/8/4B3/8/8/4R1K1 w - - 0 1',
+      text: 'Der Läufer steht vor dem Turm. Zieht er weg, zum Beispiel nach d3, gibt der Turm Schach.',
+      pfeile: [{ von: 'e4', nach: 'd3', farbe: 'weg' }, { von: 'e1', nach: 'e8', farbe: 'weg' }],
+    },
     aufgaben: [
       {
         anweisung: 'Ziehe den Springer von e4. Der Turm auf e1 gibt dann Schach auf e8.',
@@ -349,6 +445,11 @@ export const LEKTIONEN: Lektion[] = [
       'Eine ungedeckte Figur ist ein Ziel. Wenn du sie angreifst und der Gegner sie nicht schützen kann, gewinnst du Material.',
       'Prüfe bei jeder Figur: Wer greift sie an, und wer deckt sie?',
     ],
+    bild: {
+      fen: '4k3/1p6/2n5/8/6b1/8/8/2R1K1R1 w - - 0 1',
+      text: 'Den Läufer auf g4 deckt niemand, den kannst du schlagen. Den Springer auf c6 deckt der Bauer auf b7.',
+      pfeile: [{ von: 'g1', nach: 'g4', farbe: 'gruen' }, { von: 'b7', nach: 'c6', farbe: 'rot' }],
+    },
     aufgaben: [
       {
         anweisung: 'Schlage den schwarzen Springer auf d4. Er ist nicht gedeckt.',
@@ -367,6 +468,11 @@ export const LEKTIONEN: Lektion[] = [
       'Ein Freibauer hat auf seiner Linie und den Nachbarlinien keinen gegnerischen Bauern mehr vor sich. Er kann ungehindert zur Umwandlung ziehen.',
       'Freibauern werden stark, wenn man sie unterstützt. Der Gegner muss sie aufhalten.',
     ],
+    bild: {
+      fen: '4k3/p6p/8/3P4/8/8/8/4K3 w - - 0 1',
+      text: 'Der Bauer auf d5 ist frei: Auf den Linien c, d und e steht kein schwarzer Bauer mehr.',
+      pfeile: [{ von: 'd5', nach: 'd8', farbe: 'weg' }],
+    },
     aufgaben: [
       {
         anweisung: 'Schiebe den Freibauer auf e5 weiter nach e6.',
@@ -386,6 +492,11 @@ export const LEKTIONEN: Lektion[] = [
       'Ein Außenposten ist ein Feld tief im gegnerischen Lager, das von keinem gegnerischen Bauern angegriffen werden kann.',
       'Ein Springer auf einem Außenposten, der von einem eigenen Bauern gestützt wird, ist oft sehr stark.',
     ],
+    bild: {
+      fen: '4k3/pp3ppp/3p4/3N4/4P3/8/PPP2PPP/4K3 w - - 0 1',
+      text: 'Der Springer auf d5 steht fest: Der Bauer auf e4 deckt ihn, und auf den Linien c und e hat Schwarz keinen Bauern mehr, der ihn vertreiben könnte.',
+      pfeile: [{ von: 'e4', nach: 'd5', farbe: 'gruen' }],
+    },
     aufgaben: [
       {
         anweisung: 'Bringe den Springer auf den Außenposten d5. Der Bauer auf c4 stützt ihn.',
@@ -404,6 +515,11 @@ export const LEKTIONEN: Lektion[] = [
       'Angriffe gelingen, wenn mehrere Figuren zusammenwirken. Die Dame allein kann selten matt setzen, zusammen mit anderen Figuren wird es gefährlich.',
       'Achte darauf, dass die Dame auf einem Feld steht, das der Gegner nicht schlagen kann.',
     ],
+    bild: {
+      fen: '5rk1/5ppp/8/8/8/3Q4/2B2PPP/6K1 w - - 0 1',
+      text: 'Dame und Läufer zielen gemeinsam auf h7. Die Dame setzt dort matt, weil der Läufer sie deckt.',
+      pfeile: [{ von: 'd3', nach: 'h7', farbe: 'gruen' }],
+    },
     aufgaben: [
       {
         anweisung: 'Gib mit der Dame Schach von g6 aus.',

@@ -7,6 +7,7 @@ import { Brett } from '../brett/Brett'
 import { useStift } from '../brett/stift'
 import { Stiftleiste } from '../brett/Stiftleiste'
 import { spieleUci } from '../game/notation'
+import { zielfelder } from '../game/rules'
 import { LEKTIONEN, type Lektion } from '../lektionen/daten'
 import { gehe, useOrt } from '../navigation'
 import { warumUnerlaubt } from '../partie/regeln'
@@ -40,14 +41,16 @@ function Ablauf({ l }: { l: Lektion }) {
     />
   )
   if (nr === null) {
-    const fen = l.aufgaben[erste].fen
+    const { fen, figur, felder = [], pfeile } = l.bild
+    const markiert = figur ? [...felder, ...zielfelder(new Chess(fen), figur)] : felder
     return (
       <BrettSeite
         kopf={kopf}
-        brett={<Brett fen={fen} unten={fen.split(' ')[1] === 'b' ? 'b' : 'w'} />}
+        brett={<Brett fen={fen} pfeile={pfeile} markierungen={new Map(markiert.map((f) => [f, { farbe: 'var(--brett-tipp)', art: 'tipp' }]))} />}
         seite={(
           <section aria-label="Lektion" className="rollen min-h-0 flex-1 px-4 pt-4 pb-4 text-[16px] leading-[23px]">
-            {l.text.map((t) => <p key={t} className="mb-2.5">{t}</p>)}
+            <p><b className="font-semibold text-weg">Auf dem Brett: </b>{l.bild.text}</p>
+            {l.text.map((t) => <p key={t} className="mt-2.5">{t}</p>)}
           </section>
         )}
         leiste={(
