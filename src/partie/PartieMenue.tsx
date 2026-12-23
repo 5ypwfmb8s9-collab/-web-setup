@@ -4,6 +4,7 @@ import { Blatt, Schalter } from '../bausteine/Bedienung'
 import { Karte, Zeile } from '../bausteine/Liste'
 import { stufeZu } from '../engine/stufen'
 import { erstellePgn } from '../game/pgn'
+import { haptikArt } from '../haptik/haptik'
 import { gehe } from '../navigation'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
 import { partie } from './laufend'
@@ -17,6 +18,7 @@ function beobachteVollbild(f: () => void) {
 
 export function PartieMenue({ z, offen, onZu }: { z: PartieZustand; offen: boolean; onZu: () => void }) {
   const ton = useEinstellung('ton')
+  const haptik = useEinstellung('haptik')
   const vollbild = useSyncExternalStore(beobachteVollbild, () => document.fullscreenElement !== null)
   /** Was die Partie beendet, braucht ein zweites Tippen. */
   const [sicher, setSicher] = useState<'neustart' | 'aufgeben' | null>(null)
@@ -44,6 +46,7 @@ export function PartieMenue({ z, offen, onZu }: { z: PartieZustand; offen: boole
       <Karte>
         <Schalter an={z.lernmodus} onChange={(an) => { partie.setzeLernmodus(an); aendere('spiel', { lernmodus: an }) }} titel="Lernmodus" text="Vor jedem Zug eine Frage zur Stellung" />
         <Schalter an={ton.an} onChange={(an) => aendere('ton', { an })} titel="Ton" />
+        {haptikArt() && <Schalter an={haptik.an} onChange={(an) => aendere('haptik', { an })} titel="Vibration" />}
       </Karte>
       <Karte className="mt-3">
         <Zeile icon={RotateCcw} titel={sicher === 'neustart' ? 'Noch einmal tippen: Partie verwerfen' : 'Neustart'} text="Von vorn, mit gleicher Stärke und Farbe" pfeil={false} onClick={() => frage('neustart', () => partie.neustart())} />

@@ -8,6 +8,7 @@ import { lese, speichere } from './db'
 
 export interface Einstellungen {
   ton: { an: boolean; trotzStumm: boolean }
+  haptik: { an: boolean }
   brett: { koordinaten: boolean; zielfelder: boolean }
   engine: { netz: Netz; gruendlichkeit: 'schnell' | 'normal' | 'gruendlich' }
   ki: { schluessel: string; modell: KiModellId; automatisch: boolean; hinweisWeg: boolean }
@@ -27,6 +28,7 @@ export type KiModellId = 'claude-opus-5-6' | 'claude-sonnet-5-6' | 'claude-haiku
 
 export const STANDARD: Einstellungen = {
   ton: { an: true, trotzStumm: false },
+  haptik: { an: true },
   brett: { koordinaten: true, zielfelder: true },
   engine: { netz: 'lite', gruendlichkeit: 'normal' },
   ki: { schluessel: '', modell: 'claude-opus-5-6', automatisch: true, hinweisWeg: false },

@@ -2,6 +2,7 @@
 // Deshalb wird die Tonausgabe bei der ersten Bedienung freigeschaltet und nach jeder
 // Unterbrechung (Anruf, App im Hintergrund) bei der nächsten Bedienung wieder geweckt.
 import { Chess, type Move } from 'chess.js'
+import { vibriere } from '../haptik/haptik'
 import { einstellung } from '../speicher/einstellungen'
 import { erzeugeKlang, type Klang } from './klang'
 
@@ -71,7 +72,9 @@ export function letzterKlang(): Klang | null {
   return zuletzt
 }
 
+/** Spielt den Klang und lässt ihn auf dem Handy auch spüren. */
 export function spiele(klang: Klang, verzoegerungMs = 0): void {
+  vibriere(klang, verzoegerungMs)
   if (!bedient || !einstellung('ton').an) return
   const c = hole()
   if (!c || !ausgang) return

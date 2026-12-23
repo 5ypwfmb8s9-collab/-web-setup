@@ -5,6 +5,7 @@ import { Karte, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
 import { GRUENDLICH_TEXT } from '../engine/stufen'
 import { SPRACHEN } from '../coach/niveau'
+import { haptikArt, vibriere } from '../haptik/haptik'
 import { modellZu } from '../ki/modelle'
 import { laeuftAlsApp } from '../installieren'
 import { Zeichenerklaerung } from '../partie/Zeichenerklaerung'
@@ -26,11 +27,13 @@ const HOERPROBEN: { klang: Klang; text: string }[] = [
 
 export function Mehr() {
   const ton = useEinstellung('ton')
+  const haptik = useEinstellung('haptik')
   const brett = useEinstellung('brett')
   const ki = useEinstellung('ki')
   const engine = useEinstellung('engine')
   const coach = useEinstellung('coach')
   const [mitStumm] = useState(kannTrotzStumm)
+  const [spuerbar] = useState(haptikArt)
   const [blatt, setBlatt] = useState<'sprache' | 'zeichen' | null>(null)
   return (
     <TabSeite titel="Mehr">
@@ -42,8 +45,21 @@ export function Mehr() {
         <Zeile icon={CircleQuestionMark} titel="Was bedeuten die Zeichen?" text="Vom brillanten Zug bis zum Patzer" onClick={() => setBlatt('zeichen')} />
       </Karte>
 
-      <Ueberschrift>Ton</Ueberschrift>
+      <Ueberschrift>{spuerbar ? 'Ton und Vibration' : 'Ton'}</Ueberschrift>
       <Karte>
+        {spuerbar && (
+          <Schalter
+            an={haptik.an}
+            onChange={(an) => {
+              aendere('haptik', { an })
+              if (an) vibriere('zug')
+            }}
+            titel="Vibration"
+            text={spuerbar === 'schalter'
+              ? 'Du spürst, wenn du eine Figur nimmst und wo sie hin darf. Am iPhone muss dafür unter „Töne & Haptik“ die System-Haptik an sein'
+              : 'Du spürst Züge, Schach und Fehler, auch wenn der Ton aus ist'}
+          />
+        )}
         <Schalter
           an={ton.an}
           onChange={(an) => {

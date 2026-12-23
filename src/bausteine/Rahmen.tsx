@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { ChevronLeft, GraduationCap, House, Menu, Puzzle, TrendingUp, type LucideIcon } from 'lucide-react'
+import { vibriere } from '../haptik/haptik'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { gehe, tabVon, useOrt, zurueck, type Tab } from '../navigation'
 
 const TABS: { tab: Tab; pfad: string; text: string; icon: LucideIcon }[] = [
@@ -119,9 +121,10 @@ export function BrettSeite({ kopf, brett, unter, seite, leiste }: {
 /** Knopf der Werkzeugleiste unter dem Brett. */
 export function Werkzeug({ icon: Icon, text, onClick, disabled, aktiv }: { icon: LucideIcon; text: string; onClick: () => void; disabled?: boolean; aktiv?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={aktiv} className={`flex h-[52px] flex-col items-center justify-center gap-[3px] text-[11.5px] transition-colors hover:bg-karte active:bg-karte-hoch disabled:opacity-35 knapp:h-[42px] knapp:flex-row knapp:gap-1.5 ${aktiv ? 'text-orange' : 'text-[#d8d8d8]'}`}>
+    <button type="button" onClick={() => { vibriere('tick'); onClick() }} disabled={disabled} aria-pressed={aktiv} className={`flex h-[52px] flex-col items-center justify-center gap-[3px] text-[11.5px] transition-colors hover:bg-karte active:bg-karte-hoch disabled:opacity-35 knapp:h-[42px] knapp:flex-row knapp:gap-1.5 ${aktiv ? 'text-orange' : 'text-[#d8d8d8]'}`}>
       <Icon aria-hidden="true" className="size-[22px] knapp:size-[18px]" strokeWidth={1.9} />
       {text}
+      {!disabled && <Tipphaptik />}
     </button>
   )
 }

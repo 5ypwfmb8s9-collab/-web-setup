@@ -3,6 +3,7 @@ import { Chess, type Color, type Square } from 'chess.js'
 import type { SymbolArt } from '../coach/symbole'
 import { NAME } from '../coach/sprache'
 import { zielfelder, zugPruefen, type Umwandlung } from '../game/rules'
+import { legeTastbrett, useHaptik, vibriere, type Tastbrett } from '../haptik/haptik'
 import { istHell } from '../lernen/felder'
 import { useEinstellung } from '../speicher/einstellungen'
 import { ersterAbgleich, gleicheAb } from './abgleich'
@@ -49,6 +50,8 @@ const WAHL: { art: Umwandlung; name: string }[] = [
 const ZIEHSCHWELLE = 5
 const SYMBOL_GROESSE = 5.4
 const IST_MAC = /Mac/.test(navigator.platform)
+/** So nah am Bildschirmrand deutet iOS eine Berührung als „zurück“. */
+const WISCHRAND = 32
 
 interface Griff {
   feld: Square
@@ -59,6 +62,8 @@ interface Griff {
   zieht: boolean
   warGewaehlt: boolean
   finger: boolean
+  /** Über diesem Feld schwebt die Figur gerade. */
+  ueber: Square | null
 }
 
 function lage(feld: string, unten: Color): string {
@@ -122,17 +127,33 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     zielRef.current?.removeAttribute('data-sichtbar')
   }, [fen])
 
-  // iOS deutet eine Berührung am linken Rand sonst als „zurück“. Auf dem Brett heißt sie „ziehen“.
   const beruehrbar = amZug !== null || stift.an
+  const mitTastbrett = useHaptik() === 'schalter' && beruehrbar
+  const tastbrett = useRef<Tastbrett | null>(null)
+  useEffect(() => {
+    const el = brettRef.current
+    if (!el || !mitTastbrett) return
+    const t = legeTastbrett(el)
+    tastbrett.current = t
+    return () => {
+      tastbrett.current = null
+      t.entferne()
+    }
+  }, [mitTastbrett])
+  // iOS deutet eine Berührung am Rand sonst als „zurück“. Auf dem Brett heißt sie „ziehen“.
   useEffect(() => {
     const el = brettRef.current
     if (!el || !beruehrbar) return
     const halt = (e: TouchEvent) => {
-      if (e.cancelable && !(e.target as Element).closest('button')) e.preventDefault()
+      if (!e.cancelable || (e.target as Element).closest('button')) return
+      // Abseits vom Rand braucht der Schalter die Berührung selbst, sonst klopft er nicht.
+      const x = e.touches[0]?.clientX ?? 0
+      if (mitTastbrett && x > WISCHRAND && x < innerWidth - WISCHRAND) return
+      e.preventDefault()
     }
     el.addEventListener('touchstart', halt, { passive: false })
     return () => el.removeEventListener('touchstart', halt)
-  }, [beruehrbar])
+  }, [beruehrbar, mitTastbrett])
 
   function feldAn(e: PointerEvent, rect: DOMRect): Square | null {
     return feldBei(
@@ -196,9 +217,10 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       e.currentTarget.setPointerCapture(e.pointerId)
       griff.current = {
         feld, el, rect, startX: e.clientX, startY: e.clientY, zieht: false,
-        warGewaehlt: auswahl === feld, finger: e.pointerType === 'touch',
+        warGewaehlt: auswahl === feld, finger: e.pointerType === 'touch', ueber: feld,
       }
       setWahl({ fen, feld })
+      vibriere('tick')
       return
     }
     getippt.current = auswahl ? feld : null
@@ -213,6 +235,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     if (!g.zieht) {
       if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < ZIEHSCHWELLE) return
       g.zieht = true
+      tastbrett.current?.klopfe()
       g.el.style.transition = 'none'
       g.el.setAttribute('data-zieht', '')
     }
@@ -222,6 +245,14 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     const y = e.clientY - g.rect.top - q / 2 - (g.finger ? q * 0.85 : 0)
     g.el.style.transform = `translate(${x}px, ${y}px) scale(${g.finger ? 1.75 : 1.08})`
     const ziel = feldAn(e, g.rect)
+    if (ziel !== g.ueber) {
+      g.ueber = ziel
+      // Über jedem erlaubten Feld rastet die Figur spürbar ein.
+      if (ziel && ziele.has(ziel)) {
+        vibriere('tick')
+        tastbrett.current?.klopfe()
+      }
+    }
     const anzeige = zielRef.current
     if (!anzeige) return
     if (ziel) {
@@ -236,7 +267,10 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       ansatz.current = null
       setEntwurf(null)
       // Wer neben dem Brett loslässt, hat es sich anders überlegt.
-      if (strich) stift.zeichne(strich)
+      if (!strich) return
+      stift.zeichne(strich)
+      vibriere('tick')
+      tastbrett.current?.bestaetige()
       return
     }
     const g = griff.current
@@ -246,12 +280,15 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       const feld = getippt.current
       getippt.current = null
       if (!feld || !auswahl) return
-      if (feldAn(e, e.currentTarget.getBoundingClientRect()) === feld && ziele.has(feld)) versuche(auswahl, feld)
-      else setWahl(null)
+      if (feldAn(e, e.currentTarget.getBoundingClientRect()) === feld && ziele.has(feld)) {
+        tastbrett.current?.bestaetige()
+        versuche(auswahl, feld)
+      } else setWahl(null)
       return
     }
     if (!g.zieht) {
       if (g.warGewaehlt) setWahl(null)
+      else tastbrett.current?.bestaetige()
       return
     }
     g.el.removeAttribute('data-zieht')

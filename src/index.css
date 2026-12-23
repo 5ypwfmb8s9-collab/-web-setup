@@ -73,6 +73,21 @@
   button:disabled {
     cursor: default;
   }
+  /* Auf dem iPhone liegt über wichtigen Knöpfen eine unsichtbare Beschriftung, die sie klopfen lässt. */
+  button:has(> .tipphaptik) {
+    position: relative;
+  }
+  .tipphaptik {
+    position: absolute;
+    inset: 0;
+  }
+  .tipphaptik input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    visibility: hidden;
+  }
   :focus-visible {
     outline: 3px solid var(--color-orange);
     outline-offset: 2px;
@@ -229,6 +244,25 @@
   position: absolute;
   inset: 0;
   z-index: 10;
+}
+/* Nur auf dem iPhone: durchsichtiger Schalter über dem Brett, siehe haptik.ts. */
+.tastbrett {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: clip;
+  opacity: 0.01;
+  pointer-events: none;
+}
+.tastbrett input {
+  position: absolute;
+  top: 0;
+  width: 400%;
+  height: 100%;
+  margin: 0;
+  direction: ltr;
+  pointer-events: auto;
+  touch-action: none;
 }
 .umwandlung-grund {
   position: absolute;

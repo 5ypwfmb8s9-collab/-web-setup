@@ -55,6 +55,7 @@ const QUELLEN: { name: string; wofuer: string; lizenz: string; adresse: string }
   { name: 'Schachfiguren von Cburnett', wofuer: 'Aus Wikimedia Commons, unverändert.', lizenz: 'CC BY-SA 3.0', adresse: 'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces' },
   { name: 'chess.js', wofuer: 'Prüft alle Schachregeln.', lizenz: 'BSD 2-Clause', adresse: 'https://github.com/jhlywa/chess.js' },
   { name: 'Anthropic SDK', wofuer: 'Verbindung zu Claude.', lizenz: 'Apache 2.0', adresse: 'https://github.com/anthropics/anthropic-sdk-typescript' },
+  { name: 'ios-haptics', wofuer: 'Verfahren, mit dem das iPhone beim Ziehen klopft.', lizenz: 'MIT', adresse: 'https://github.com/tijnjh/ios-haptics' },
   { name: 'Lucide', wofuer: 'Symbole der Oberfläche.', lizenz: 'ISC', adresse: 'https://lucide.dev' },
   { name: 'React', wofuer: 'Grundlage der Oberfläche.', lizenz: 'MIT', adresse: 'https://react.dev' },
 ]
