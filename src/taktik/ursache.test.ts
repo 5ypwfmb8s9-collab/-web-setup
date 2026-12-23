@@ -2,6 +2,7 @@ import { Chess, type Move } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { spieleUci } from '../game/notation'
 import roh from './aufgaben.json'
+import eigene from './eigene.json'
 import { THEMEN, motive, type Thema } from './themen'
 import { SIGNAL, ursachen, zwischen } from './ursache'
 
@@ -44,7 +45,11 @@ describe('Warum war die Taktik möglich?', () => {
   it('findet zu fast jeder Aufgabe einen Grund, und jede Aussage stimmt mit der Stellung überein', () => {
     const NAMEN = { König: 'k', Dame: 'q', Turm: 'r', Läufer: 'b', Springer: 'n', Bauer: 'p', Bauern: 'p' } as const
     let mitGrund = 0
-    const auswahl = (roh.aufgaben as unknown as [string, string, string, number, number, string][]).filter((_, i) => i % 7 === 0)
+    type Zeile = [string, string, string, number, number, string]
+    const auswahl = [
+      ...(roh.aufgaben as unknown as Zeile[]).filter((_, i) => i % 14 === 0),
+      ...(eigene.aufgaben as unknown as Zeile[]).filter((_, i) => i % 4 === 0),
+    ]
     for (const [id, fen, uci, , , themen] of auswahl) {
       const spiel = new Chess(fen)
       const alle = uci.split(' ').map((z) => spieleUci(spiel, z)!) as Move[]
@@ -73,7 +78,7 @@ describe('Warum war die Taktik möglich?', () => {
       }
     }
     expect(mitGrund / auswahl.length).toBeGreaterThan(0.8)
-  }, 30_000)
+  }, 120_000)
 })
 
 describe('Hilfen', () => {
