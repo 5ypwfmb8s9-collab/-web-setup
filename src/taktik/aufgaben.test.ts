@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import { spieleUci } from '../game/notation'
-import { aufgabeDesTages, aufgabenStellung, jeEroeffnung, ladeAufgaben, loeserFarbe, naechsteAufgabe, neueWertung, pruefeZug, tagesZahl } from './aufgaben'
+import { aufgabeDesTages, aufgabenStellung, imFach, jeEroeffnung, ladeAufgaben, lichessAdresse, loeserFarbe, naechsteAufgabe, neueWertung, pruefeZug, tagesZahl, type Raetsel } from './aufgaben'
 import { baueVerzeichnis } from '../eroeffnung/verzeichnis'
 import verzeichnis from '../eroeffnung/verzeichnis.json'
 import { bonusSekunden, bonusZiel, sturmFolge } from './sturm'
@@ -47,6 +47,46 @@ describe('Aufgabendaten (Lichess, CC0)', () => {
     const schwarz = alle.filter((r) => loeserFarbe(r) === 'b').length / alle.length
     expect(schwarz).toBeGreaterThan(0.35)
     expect(schwarz).toBeLessThan(0.65)
+  })
+})
+
+describe('Eigene Aufgaben (scripts/eigene_aufgaben.mjs)', () => {
+  const eigene = alle.filter((r) => r.eigen)
+
+  it('stehen in ihrer Rubrik und bei ihrer Eröffnung, aber nie im Mix, bei einem Thema, im Sturm oder als Aufgabe des Tages', () => {
+    expect(eigene.length).toBeGreaterThan(1000)
+    for (const r of eigene) {
+      expect(imFach(r, 'eigen')).toBe(true)
+      expect(imFach(r, 'mix')).toBe(false)
+      expect(r.themen.some((t) => imFach(r, t))).toBe(false)
+      expect(r.tag).toBe(false)
+    }
+    const eine = eigene.find((r) => r.eroeffnung)!
+    expect(imFach(eine, { eroeffnung: eine.eroeffnung! })).toBe(true)
+    expect(naechsteAufgabe(alle, 'eigen', 1000, new Set())?.eigen).toBe(true)
+  })
+
+  it('wiederholen keine Stellung, auch keine von Lichess', () => {
+    const stellung = (r: Raetsel) => r.fen.split(' ').slice(0, 4).join(' ')
+    const vonLichess = new Set(alle.filter((r) => !r.eigen).map(stellung))
+    expect(eigene.filter((r) => vonLichess.has(stellung(r))).map((r) => r.id)).toEqual([])
+    expect(new Set(eigene.map(stellung)).size).toBe(eigene.length)
+  })
+
+  it('lohnen sich: Wer mit einem Zug fertig ist, setzt matt oder gewinnt eine Figur', () => {
+    const einzueger = eigene.filter((r) => r.zuege.length === 2)
+    expect(einzueger.length / eigene.length).toBeLessThan(0.45)
+    for (const r of einzueger) {
+      const spiel = new Chess(r.fen)
+      const [davor, loesung] = r.zuege.map((u) => spieleUci(spiel, u)!)
+      expect(spiel.isCheckmate() || (loesung.captured && loesung.captured !== 'p' && loesung.to !== (davor.captured && davor.to)), r.id).toBeTruthy()
+    }
+  })
+
+  it('führen auf Lichess zu dem Zug, mit dem sie beginnen', () => {
+    const r = eigene[0]
+    const halbzug = (Number(r.fen.split(' ')[5]) - 1) * 2 + (r.fen.split(' ')[1] === 'w' ? 0 : 1)
+    expect(lichessAdresse(r)).toBe(`https://lichess.org/${r.id.slice(1, 9)}#${halbzug + 1}`)
   })
 })
 

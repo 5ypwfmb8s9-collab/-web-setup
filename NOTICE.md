@@ -12,6 +12,8 @@
   Partien vom März 2016. `scripts/stellungen.mjs` wählt sie aus, die Varianten hat Stockfish 19 berechnet.
   In 348.619 dieser Partien zählt `scripts/verzeichnis.mjs`, wie oft jede Eröffnung und jeder Zug gespielt wird
   (`src/eroeffnung/verzeichnis.json`, `src/eroeffnung/zuege.json`). Schwache Züge hat Stockfish 19 markiert.
+  Aus denselben Partien stammen die eigenen Taktikaufgaben (`src/taktik/eigene.json`). `scripts/eigene_aufgaben.mjs`
+  hat sie gefunden, Lösungen, Motive und Schwierigkeit sind selbst berechnet und nicht von Lichess.
 - **Eröffnungsnamen** (`src/eroeffnung/buch.json`, `src/eroeffnung/verzeichnis.json`): Sammlung „chess-openings“ von Lichess,
   https://github.com/lichess-org/chess-openings. Lizenz CC0 (gemeinfrei). `scripts/eroeffnungen.mjs`
   rechnet daraus das Eröffnungsbuch der App, `scripts/eroeffnungsnamen.mjs` überträgt die Namen ins Deutsche.

@@ -18,6 +18,8 @@ Lernen steht vor Spielen.
 - **20 Lektionen** mit einem Beispiel auf dem Brett und Aufgaben zum Mitspielen.
 - **24.489 Taktikaufgaben** nach Themen, Mattbildern, Endspielen und nach 104 Eröffnungen, passend zu deiner Wertung,
   dazu Aufgabe des Tages und Aufgaben-Sturm.
+- **1.715 eigene Aufgaben**, in echten Partien gefunden und von Stockfish nachgerechnet. Ihre Schwierigkeit ist
+  geschätzt, deshalb ändern sie deine Wertung nicht.
 - **Strategie:** ruhige Stellungen aus echten Partien. Plan erkennen, passenden Zug finden, Fortsetzung ansehen.
 - **Meine Fehler:** Fehler gegen Stockfish werden gemerkt, nach Art gezählt und in wachsenden Abständen wieder vorgelegt.
 - **51 Eröffnungskurse mit 134 Varianten** ab der Grundstellung, jeder Zug mit Begründung, erst mit Pfeilen und dann
