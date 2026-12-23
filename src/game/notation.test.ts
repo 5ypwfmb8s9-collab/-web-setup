@@ -48,8 +48,9 @@ describe('Zug mit Erklärung', () => {
   const zug = (fen: string, uci: string) => spieleUci(new Chess(fen), uci)!
   it('nennt das Schlagen nur einmal', () => {
     const z = zug('4k3/8/8/8/3n4/8/4Q3/4K3 b - - 0 1', 'd4e2')
-    expect(zugMitGrund(z, 'Schlägt die Dame auf e2 und gewinnt dabei Material.')).toEqual({ zug: 'Springer', grund: 'schlägt die Dame auf e2 und gewinnt dabei Material.' })
-    expect(zugMitGrund(z, 'Gewinnt die Dame auf e2.')).toEqual({ zug: 'Springer', grund: 'gewinnt die Dame auf e2.' })
+    expect(zugMitGrund(z, 'Schlägt die Dame auf e2 und gewinnt dabei Material.')).toEqual({ zug: 'Der Springer', grund: 'schlägt die Dame auf e2 und gewinnt dabei Material.' })
+    expect(zugMitGrund(z, 'Gewinnt die Dame auf e2.')).toEqual({ zug: 'Der Springer', grund: 'gewinnt die Dame auf e2.' })
+    expect(zugMitGrund(zug('4k3/8/8/8/8/8/4q3/R3Q1K1 w - - 0 1', 'e1e2'), 'Gewinnt die Dame auf e2.').zug).toBe('Die Dame')
     expect(zugMitGrund(z, 'Gewinnt Raum.').zug).toBe('Springer schlägt auf e2.')
     expect(zugMitGrund(z, 'Gabelt König und Dame.')).toEqual({ zug: 'Springer schlägt auf e2.', grund: 'Gabelt König und Dame.' })
   })

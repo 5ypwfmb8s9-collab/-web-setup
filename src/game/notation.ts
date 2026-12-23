@@ -60,9 +60,9 @@ export function zugInWorten(zug: Move): string {
   return zug.promotion ? `${kern}, wird ${FIGUR_NAME[zug.promotion]}` : kern
 }
 
-/** Zug und Erklärung hintereinander, ohne das Schlagen zweimal zu nennen: „Springer schlägt die Dame auf e2 …“. */
+/** Zug und Erklärung hintereinander, ohne das Schlagen zweimal zu nennen: „Der Springer schlägt die Dame auf e2 …“. */
 export function zugMitGrund(zug: Move, grund: string): { zug: string; grund: string } {
-  if (zug.captured && !zug.promotion && /^(Schlägt (auf|den|die) |Gewinnt (den|die) \S+ auf )/.test(grund)) return { zug: FIGUR_NAME[zug.piece], grund: grund[0].toLowerCase() + grund.slice(1) }
+  if (zug.captured && !zug.promotion && /^(Schlägt (auf|den|die) |Gewinnt (den|die) \S+ auf )/.test(grund)) return { zug: `${zug.piece === 'q' ? 'Die' : 'Der'} ${FIGUR_NAME[zug.piece]}`, grund: grund[0].toLowerCase() + grund.slice(1) }
   return { zug: `${zugInWorten(zug)}.`, grund }
 }
 
