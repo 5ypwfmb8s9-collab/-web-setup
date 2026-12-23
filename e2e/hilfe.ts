@@ -132,6 +132,11 @@ export async function setzeFort(page: Page, uci: string, saat: Saat = {}): Promi
 
 export const coach = (page: Page): Locator => page.getByRole('region', { name: 'Coach' })
 export const ideen = (page: Page): Locator => page.getByRole('group', { name: 'Die nächsten Züge' })
+/** Öffnet den Reiter „Dein Plan“ und wartet, bis Stockfish ein Ziel und die besten Züge gefunden hat. */
+export async function planOeffnen(page: Page, timeout = 20_000): Promise<void> {
+  await page.getByRole('radio', { name: 'Dein Plan' }).click()
+  await expect(coach(page).getByRole('region', { name: 'Dein Ziel' })).toBeVisible({ timeout })
+}
 
 // ---------- Aufgaben ----------
 let vorrat: Map<string, Raetsel> | null = null

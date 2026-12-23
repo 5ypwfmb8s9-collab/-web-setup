@@ -71,8 +71,8 @@ test('iPhone: Das Brett bleibt mit dem Schalter darüber voll bedienbar', async 
   await anDerReihe(page)
 
   // Knöpfe mit unsichtbarer Beschriftung lösen genau einmal aus.
-  await page.getByRole('radio', { name: 'Nächste Züge' }).tap()
-  await expect(coach(page).getByText('Dein Plan:')).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('radio', { name: 'Dein Plan' }).tap()
+  await expect(coach(page).getByRole('region', { name: 'Dein Ziel' })).toBeVisible({ timeout: 20_000 })
   const vorher = await fen(page)
   await knopf(page, 'Zug zurück').tap()
   await expect(figurAuf(page, 'a2')).toBeVisible()

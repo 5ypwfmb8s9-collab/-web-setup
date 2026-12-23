@@ -17,8 +17,13 @@ export interface Folgezug {
   nachher: string
 }
 
-/** Die nächsten Halbzüge einer Variante als Zugliste. */
+const bekannt = new Map<string, Folgezug[]>()
+
+/** Die nächsten Halbzüge einer Variante als Zugliste. Mehrere Teile des Coachs fragen dieselben Varianten ab. */
 export function folgezuege(fen: string, pv: string[], maximal = 10): Folgezug[] {
+  const schluessel = `${fen}|${pv.slice(0, maximal).join(' ')}`
+  const schon = bekannt.get(schluessel)
+  if (schon) return schon
   const spiel = new Chess(fen)
   const liste: Folgezug[] = []
   for (const uci of pv.slice(0, maximal)) {
@@ -26,6 +31,8 @@ export function folgezuege(fen: string, pv: string[], maximal = 10): Folgezug[] 
     if (!zug) break
     liste.push({ uci, san: zug.san, farbe: zug.color, zug, vorher: zug.before, nachher: zug.after })
   }
+  if (bekannt.size > 60) bekannt.clear()
+  bekannt.set(schluessel, liste)
   return liste
 }
 

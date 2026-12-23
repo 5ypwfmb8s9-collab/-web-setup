@@ -7,23 +7,27 @@ import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
 import { useStift } from '../brett/stift'
 import { Stiftleiste } from '../brett/Stiftleiste'
+import { absicht as absichtZu, stellungFuerDrohung } from '../coach/bester'
 import type { Bewertung } from '../coach/einstufung'
 import { niveauAusStufe } from '../coach/niveau'
 import { tipps, type Tipp } from '../coach/tipp'
 import { gewinnVon } from '../engine/gewinn'
 import { stufeZu } from '../engine/stufen'
+import { eroeffnungDer } from '../eroeffnung/buch'
 import { planAuftrag, zugAuftrag } from '../ki/auftrag'
 import { useKiText } from '../ki/useKiText'
-import { erzeugeLernfrage } from '../lernen/frage'
+import { erzeugeLernfrage, type Lernfrage } from '../lernen/frage'
 import type { FelderArt } from '../lernen/felderArten'
 import { markierungen } from '../lernen/markierungen'
+import { erzeugePlanfrage } from '../lernen/planfrage'
 import { gehe } from '../navigation'
 import { CoachZug } from '../partie/CoachZug'
 import { FelderBlatt } from '../partie/FelderBlatt'
 import { ideenAus, lageKurz, lageText, type Ideen } from '../partie/ideen'
 import { LernFrage } from '../partie/LernFrage'
-import { NaechsteZuege } from '../partie/NaechsteZuege'
 import { PartieMenue } from '../partie/PartieMenue'
+import { planZu } from '../partie/plan'
+import { PlanTafel } from '../partie/PlanTafel'
 import { warumUnerlaubt } from '../partie/regeln'
 import { partie, useEngineStatus, usePartie } from '../partie/laufend'
 import { stellungAus, type PartieEnde, type PartieZustand } from '../partie/steuerung'
@@ -39,6 +43,8 @@ const MELDUNG_MS = 4200
 const TIPP_TIEFE = 16
 /** Ab dieser Suchtiefe ändert sich der beste Zug nur noch selten. Dann lohnt es sich, ihn erklären zu lassen. */
 const KI_TIEFE = 18
+/** So lange (in Halbzügen) steht die Eröffnung beim Plan. */
+const EROEFFNUNG_BIS = 24
 const TIPP_FARBE = 'rgb(220 135 54 / 0.75)'
 
 export function PartieSeite() {
@@ -63,8 +69,10 @@ function Partie({ z }: { z: PartieZustand }) {
   const [tipp, setTipp] = useState<{ basis: number; stufe: number; liste: Tipp[] | null } | null>(null)
   const [frageFertig, setFrageFertig] = useState(-1)
   const [frageOffen, setFrageOffen] = useState<number | null>(null)
+  const [planLernfrage, setPlanLernfrage] = useState<{ basis: number; frage: Lernfrage | null } | null>(null)
   const [meldung, setMeldung] = useState<{ text: string } | null>(null)
   const [ideeUci, setIdeeUci] = useState<string | null>(null)
+  const [absichtBei, setAbsichtBei] = useState<string | null>(null)
   const [felder, setFelder] = useState<ReadonlySet<FelderArt>>(new Set())
   const [blatt, setBlatt] = useState<'felder' | 'menue' | null>(null)
 
@@ -111,11 +119,27 @@ function Partie({ z }: { z: PartieZustand }) {
   const hier = erklaert?.stellung === stellung ? erklaert : null
   const ideen = v && fest?.stellung === stellung ? fest.ideen : (hier?.ideen ?? frisch)
   const gewaehlt = Math.max(0, ideen?.ideen.findIndex((i) => i.folge[0].uci === ideeUci) ?? 0)
+  // Der Plan gehört zu genau den Zügen, die daneben stehen.
+  const bisher = useMemo(() => z.zuege.slice(0, gezeigt), [z.zuege, gezeigt])
+  const kurs = useMemo(() => (ideen && ideen.ideen.length > 0 ? planZu(stellung, bisher, { varianten: ideen.ideen.map((i) => i.zeile) }) : null), [ideen, stellung, bisher])
+  const drohung = live ? z.drohung : partie.drohungNach(gezeigt)
+  const absicht = useMemo(() => {
+    const fenGegner = drohung && stellungFuerDrohung(new Chess(stellung))
+    return fenGegner && ideen?.ideen[0] ? absichtZu(fenGegner, drohung, ideen.ideen[0].zeile) : null
+  }, [drohung, ideen, stellung])
+  const absichtAn = absicht !== null && absichtBei === stellung
+  const eroeffnung = useMemo(() => (gezeigt > 0 && gezeigt <= EROEFFNUNG_BIS ? eroeffnungDer(bisher) : null), [bisher, gezeigt])
 
   // ---------- Reiter ----------
-  const frage = useMemo(() => (z.lernmodus && live && amZug ? erzeugeLernfrage(spiel) : null), [z.lernmodus, live, amZug, spiel])
-  const offeneFrage = frage && frageFertig !== anzahl ? frage : null
   const eigene = z.zuege.map((_, i) => i).filter((i) => i < gezeigt && z.zuege[i].color === ich)
+  const brettfrage = useMemo(() => (z.lernmodus && live && amZug ? erzeugeLernfrage(spiel) : null), [z.lernmodus, live, amZug, spiel])
+  // Bei jedem zweiten Zug geht es um den Plan, außer es hängt gerade etwas. Dafür muss Stockfish fertig sein.
+  // Eine Frage, die schon offen ist, wird nicht mehr ausgetauscht.
+  if (brettfrage && !['gefahr', 'beute'].includes(brettfrage.art) && eigene.length % 2 === 1 && planLernfrage?.basis !== anzahl && frageOffen !== anzahl && z.analyse && (!z.rechnet || z.analyse.tiefe >= TIPP_TIEFE)) {
+    setPlanLernfrage({ basis: anzahl, frage: erzeugePlanfrage(stellung, z.analyse.varianten, z.zuege.at(-1)) })
+  }
+  const frage = brettfrage && ((planLernfrage?.basis === anzahl && planLernfrage.frage) || brettfrage)
+  const offeneFrage = frage && frageFertig !== anzahl ? frage : null
   const besprochen = live ? (eigene.at(-1) ?? (anzahl > 0 ? anzahl - 1 : null)) : gezeigt > 0 ? gezeigt - 1 : null
   // Im Lernmodus kommt erst der Rückblick auf den letzten Zug, dann die neue Frage.
   const zeigeFrage = offeneFrage !== null && (frageOffen === anzahl || eigene.length === 0)
@@ -220,7 +244,9 @@ function Partie({ z }: { z: PartieZustand }) {
   if (tippAktiv?.pfeil) pfeile.push({ ...tippAktiv.pfeil, farbe: 'gruen' })
   else if (!v && reiter === 'naechste' && tippStufe === 0 && ideen?.ideen[gewaehlt]) {
     const { from, to } = ideen.ideen[gewaehlt].folge[0].zug
+    if (gewaehlt === 0) for (const w of kurs?.wege ?? []) if (w.von !== from || w.nach !== to) pfeile.push({ ...w, farbe: 'weg' })
     pfeile.push({ von: from, nach: to, farbe: gewaehlt === 0 ? 'gruen' : 'blau' })
+    if (absichtAn) pfeile.push({ von: absicht.von, nach: absicht.nach, farbe: 'rot' })
   }
   const flaechen = useMemo(() => {
     const karte = new Map<string, { farbe: string; art: string }>(markierungen(new Chess(fen), felder, ich))
@@ -313,7 +339,7 @@ function Partie({ z }: { z: PartieZustand }) {
                   wahl={[
                     ...(offeneFrage ? [{ wert: 'frage' as const, text: 'Frage' }] : []),
                     { wert: 'zug', text: 'Dein Zug' },
-                    { wert: 'naechste', text: 'Nächste Züge' },
+                    { wert: 'naechste', text: 'Dein Plan' },
                   ]}
                 />
               </div>
@@ -332,7 +358,9 @@ function Partie({ z }: { z: PartieZustand }) {
                 <LernFrage key={anzahl} frage={offeneFrage} onFertig={() => { setFrageFertig(anzahl); setFrageOffen(null) }} />
               ) : reiter === 'naechste' && !z.ende ? (
                 ideen && ideen.ideen.length > 0 ? (
-                  <NaechsteZuege
+                  <PlanTafel
+                    fen={stellung}
+                    kurs={kurs}
                     ideen={ideen}
                     gewaehlt={gewaehlt}
                     onIdee={(i) => { vorschau.schliesse(); setIdeeUci(ideen.ideen[i].folge[0].uci) }}
@@ -341,6 +369,11 @@ function Partie({ z }: { z: PartieZustand }) {
                     ich={ich}
                     vorzug={z.zuege[gezeigt - 1]}
                     laeuft={vorschau.laeuft}
+                    absicht={absicht}
+                    absichtAn={absichtAn}
+                    onAbsicht={() => { vorschau.schliesse(); setAbsichtBei(absichtAn ? null : stellung) }}
+                    eroeffnung={eroeffnung}
+                    niveau={niveau}
                     ki={kiPlan}
                     onAbspielen={() => {
                       if (!v) setFest({ stellung, ideen })
@@ -362,7 +395,7 @@ function Partie({ z }: { z: PartieZustand }) {
                 <div className="text-[15px] leading-[21px]">
                   <h2 className="text-[17px] leading-6 font-semibold">{amZug ? 'Eröffne die Partie' : 'Stockfish eröffnet die Partie'}</h2>
                   <p className="mt-1.5">Nach jedem deiner Züge steht hier, wie gut er war, warum das so ist und was besser gewesen wäre.</p>
-                  <p className="mt-1.5 text-leise">Unter „Nächste Züge“ findest du einen Plan mit den nächsten fünf Zügen.</p>
+                  <p className="mt-1.5 text-leise">Unter „Dein Plan“ steht, wohin du gerade gehst und welche Züge dorthin führen.</p>
                 </div>
               )}
             </div>

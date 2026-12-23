@@ -10,7 +10,7 @@ import { mattMitSchach } from './matt'
 import { WERT, beute, differenz, materialText, materialbilanz, tauschgewinn, umgekehrt } from './material'
 import { nachteile } from './nachteile'
 import { bauernAus, begriff, type Niveau } from './niveau'
-import { DEN, gross, liste } from './sprache'
+import { DEN, gross, liste, prozent, zuegeText } from './sprache'
 import { folgenUnterschied } from './vergleich'
 
 export interface CoachText {
@@ -60,8 +60,6 @@ function einstiegZu(urteil: Zugurteil, fakten: Fakt[], schluessel: string, bishe
 }
 
 const OHNE_NAMEN = 'Eröffnungstheorie'
-const prozent = (n: number) => `${Math.round(n)}`
-const zuegeText = (n: number) => (n === 1 ? 'im nächsten Zug' : `in ${n} Zügen`)
 
 function zugMit(fen: string, uci: string | undefined | null): { spiel: Chess; zug: Move } | null {
   if (!uci) return null

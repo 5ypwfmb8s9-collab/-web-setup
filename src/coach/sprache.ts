@@ -59,6 +59,11 @@ export function liste(teile: string[]): string {
   return `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}`
 }
 
+export const prozent = (n: number) => `${Math.round(n)}`
+
+/** „im nächsten Zug“ oder „in 3 Zügen“. */
+export const zuegeText = (n: number) => (n === 1 ? 'im nächsten Zug' : `in ${n} Zügen`)
+
 /** Bauernwert mit Vorzeichen und Komma, z. B. „+1,2“. */
 export function formatBauern(cp: number): string {
   const b = (Math.abs(cp) / 100).toFixed(1).replace('.', ',')

@@ -10,8 +10,8 @@ Lernen steht vor Spielen.
 
 - **Partie** auf einer eigenen Vollbild-Seite: acht Spielstärken, Weiß oder Schwarz, Ziehen oder Antippen,
   gleitende Figuren und Töne, Zug zurück, Zugliste zum Zurückblättern, PGN-Export.
-- **Coach:** bewertet jeden Zug mit einem Symbol und erklärt ihn. „Nächste Züge“ zeigt die drei besten Ideen
-  mit Plan und den folgenden Zügen, auch als Vorschau auf dem Brett.
+- **Coach:** bewertet jeden Zug in elf Kategorien und erklärt ihn. „Dein Plan“ zeigt, wohin es geht und warum,
+  die drei besten Züge mit ihrer Fortsetzung auf dem Brett und was der Gegner vorhat.
 - **Lernmodus:** stellt vor jedem Zug eine Frage und gibt Tipps in drei Stufen.
 - **Felder-Ansicht:** schwache Felder, Außenposten, offene Diagonalen, gute und schlechte Läufer, Zentrum.
 - **20 Lektionen** mit Aufgaben zum Mitspielen.

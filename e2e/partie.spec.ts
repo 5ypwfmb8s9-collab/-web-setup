@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { anDerReihe, brett, coach, expect, feld, fen, figurAuf, ideen, knopf, oeffne, schalte, setzeFort, starte, test, tippe, ziehe } from './hilfe'
+import { anDerReihe, brett, coach, expect, feld, fen, figurAuf, ideen, knopf, oeffne, planOeffnen, schalte, setzeFort, starte, test, tippe, ziehe } from './hilfe'
 
 const ANFANG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -147,16 +147,16 @@ test('Zug zurück und Neustart', async ({ page }) => {
   await expect(brett(page)).toHaveAttribute('data-fen', ANFANG)
 })
 
-test('Nächste Züge: Plan, Tabelle und Vorschau auf dem Brett', async ({ page }) => {
+test('Dein Plan: Ziel, beste Züge und Vorschau auf dem Brett', async ({ page }) => {
   await starte(page)
   await tippe(page, 'e2', 'e4')
   await anDerReihe(page)
-  await page.getByRole('radio', { name: 'Nächste Züge' }).click()
-  await expect(coach(page).getByText('Dein Plan:')).toBeVisible({ timeout: 20_000 })
+  await planOeffnen(page)
+  await expect(coach(page).getByRole('region', { name: 'Beste Züge' })).toContainText('Bester Zug: ')
   await expect(page.getByRole('radiogroup', { name: 'Idee wählen' }).getByRole('radio')).toHaveCount(3)
   // Die Suche wird noch genauer. Erst wenn sie steht, sind immer fünf Züge je Seite da.
   await expect(ideen(page).getByRole('button')).toHaveCount(10, { timeout: 20_000 })
-  await expect(page.locator('[data-pfeil]')).toHaveCount(1)
+  await expect(page.locator('[data-pfeil][data-farbe="gruen"]')).toHaveCount(1)
 
   const vorher = await fen(page)
   await ideen(page).getByRole('button').nth(1).click()

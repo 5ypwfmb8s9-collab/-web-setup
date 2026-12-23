@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { VOLL_BYTES } from '../src/engine/netz'
 import { GUT, SCHLUESSEL, stelleNach } from './claude'
-import { anDerReihe, aufgabeAufDemBrett, coach, expect, knopf, loese, oeffne, starte, test as basis, tippe, wechsle } from './hilfe'
+import { anDerReihe, aufgabeAufDemBrett, coach, expect, knopf, loese, oeffne, planOeffnen, starte, test as basis, tippe, wechsle } from './hilfe'
 import { BAU, pages, type Pages } from './pages'
 
 const test = basis.extend<{ server: Pages }>({
@@ -22,10 +22,7 @@ const OHNE_NETZ = [/ERR_CONNECTION_REFUSED/, /ERR_INTERNET_DISCONNECTED/, /ERR_C
 /** Wartet, bis der Service Worker alles gespeichert hat und die Seite bedient. */
 const bereitFuerOffline = (page: Page) => page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
 const speicher = (page: Page) => page.evaluate(() => caches.keys())
-const vorschlaege = async (page: Page) => {
-  await page.getByRole('radio', { name: 'Nächste Züge' }).click()
-  await expect(coach(page)).toContainText('Dein Plan:', { timeout: 40_000 })
-}
+const vorschlaege = (page: Page) => planOeffnen(page, 40_000)
 const laufendeEngines = (page: Page) => page.workers().map((w) => new URL(w.url()).pathname.split('/').pop())
 /** Der Coach rechnet mit diesem Netz. Der Gegner benutzt immer das kleine und läuft daneben. */
 const rechnetNurMit = (page: Page, datei: string) => expect.poll(() => laufendeEngines(page).sort(), { timeout: 20_000 }).toEqual([datei, 'stockfish.js'].sort())
@@ -107,7 +104,7 @@ test('Großes Netz: laden, ohne Internet damit rechnen, wieder löschen', async 
   await wechsle(page, '/partie')
   await tippe(page, 'e2', 'e4')
   await anDerReihe(page)
-  await expect(coach(page)).toContainText('Dein Plan:', { timeout: 40_000 })
+  await expect(coach(page).getByRole('region', { name: 'Dein Ziel' })).toBeVisible({ timeout: 40_000 })
   await rechnetNurMit(page, 'stockfish.js')
 })
 

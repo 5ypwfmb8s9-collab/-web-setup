@@ -4,6 +4,8 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import type { Ergebnis, SuchAuftrag, Suche } from '../engine/EngineClient'
 import { stufeZu, type Spielstaerke } from '../engine/stufen'
+import type { Analysezeile } from '../engine/uci'
+import { stellungFuerDrohung } from '../coach/bester'
 import { beurteile, type Zugurteil } from '../coach/einstufung'
 import { gewinnVon } from '../engine/gewinn'
 import { spieleUci, uciVon } from '../game/notation'
@@ -32,6 +34,8 @@ export interface PartieZustand {
   analyse: Ergebnis | null
   /** Rechnet Stockfish noch an dieser Stellung? */
   rechnet: boolean
+  /** Was der Gegner spielen würde, wenn er noch einmal am Zug wäre, aus seiner Sicht bewertet. */
+  drohung: Analysezeile | null
   stoerung: boolean
 }
 
@@ -73,6 +77,9 @@ const URTEIL_TIEFE = 15
 const MELDE_ABSTAND_MS = 900
 /** Suche nach dem eigenen Zug, während der Gegner überlegt. */
 const NACHHER_MS = 900
+/** Kurze Suche nach der Absicht des Gegners, bevor die eigentliche Analyse beginnt. */
+const DROH_MS = 300
+const DROH_TIEFE = 14
 /** Der Gegner antwortet nie schneller, damit der eigene Zug in Ruhe ankommt. */
 const GEGNER_PAUSE_MS = 550
 
@@ -81,6 +88,8 @@ export class PartieSteuerung {
   private z: PartieZustand | null = null
   private hoerer = new Set<() => void>()
   private analysen = new Map<string, Ergebnis>()
+  private drohungen = new Map<string, Analysezeile>()
+  private drohSuche: Suche | null = null
   /** Alle Suchen, deren Ergebnis noch aussteht, die neueste zuletzt. */
   private offen: OffeneSuche[] = []
   /** Steigt bei jeder Änderung der Zugfolge. Alte Antworten erkennt man an der alten Nummer. */
@@ -118,6 +127,7 @@ export class PartieSteuerung {
   lade(p: PartieSicherung, rechnen = true): void {
     this.verwerfeSuchen()
     this.analysen.clear()
+    this.drohungen.clear()
     const spiel = new Chess()
     const zuege: Move[] = []
     for (const u of p.uci) {
@@ -128,7 +138,7 @@ export class PartieSteuerung {
     this.z = {
       id: p.id, beginn: p.beginn, farbe: p.farbe, stufe: p.stufe, lernmodus: p.lernmodus,
       zuege, urteile: zuege.map((_, i) => p.urteile[i] ?? null),
-      ende: null, gegnerDenkt: false, analyse: null, rechnet: false, stoerung: false,
+      ende: null, gegnerDenkt: false, analyse: null, drohung: null, rechnet: false, stoerung: false,
     }
     if (rechnen) this.nachAenderung()
     else this.setze({})
@@ -165,7 +175,8 @@ export class PartieSteuerung {
     if (!this.z) return
     // Die Suche der alten Stellung wird nicht verworfen: Ihr Ergebnis braucht der Coach für das Urteil.
     void this.beendeVorherSuche()
-    this.z = { ...this.z, zuege: [...this.z.zuege, zug], urteile: [...this.z.urteile, null], analyse: null, rechnet: false }
+    this.verwerfeDrohsuche()
+    this.z = { ...this.z, zuege: [...this.z.zuege, zug], urteile: [...this.z.urteile, null], analyse: null, drohung: null, rechnet: false }
     this.nachAenderung()
   }
 
@@ -176,7 +187,7 @@ export class PartieSteuerung {
     let n = zuege.length - 1
     while (n > 0 && (n % 2 === 0 ? 'w' : 'b') !== farbe) n--
     this.verwerfeSuchen()
-    this.z = { ...this.z, zuege: zuege.slice(0, n), urteile: urteile.slice(0, n), ende: null, analyse: null, rechnet: false }
+    this.z = { ...this.z, zuege: zuege.slice(0, n), urteile: urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false }
     this.nachAenderung()
   }
 
@@ -303,12 +314,16 @@ export class PartieSteuerung {
     const amZug = this.spielerAmZug
     const bekannt = this.analysen.get(schluessel)
     if (bekannt) {
-      if (amZug) this.setze({ analyse: bekannt, rechnet: false })
+      if (amZug) {
+        this.setze({ analyse: bekannt, rechnet: false })
+        void this.sucheDrohung(lauf, schluessel)
+      }
       this.urteileNach(zuege.length)
       return
     }
     let gemeldet = 0
     const grenzen = this.d.grenzen()
+    if (amZug) void this.sucheDrohung(lauf, schluessel)
     const auftrag: SuchAuftrag = {
       zuege,
       optionen: { MultiPV: VARIANTEN },
@@ -342,6 +357,27 @@ export class PartieSteuerung {
     this.urteileNach(zuege.length + 1)
   }
 
+  /** Was hat der Gegner vor? Dafür rechnet Stockfish kurz so, als dürfte er noch einmal ziehen. */
+  private async sucheDrohung(lauf: number, schluessel: string): Promise<void> {
+    const bekannt = this.drohungen.get(schluessel)
+    if (bekannt) return this.setze({ drohung: bekannt })
+    const fen = stellungFuerDrohung(this.spiel)
+    if (!fen) return
+    const suche = this.d.analyse({ fen, optionen: { MultiPV: 1 }, tiefe: DROH_TIEFE, bedenkzeitMs: DROH_MS })
+    this.drohSuche = suche
+    const ergebnis = await suche.ergebnis
+    if (this.drohSuche === suche) this.drohSuche = null
+    const zeile = ergebnis?.varianten[0]
+    if (!zeile) return
+    this.drohungen.set(schluessel, zeile)
+    if (lauf === this.lauf) this.setze({ drohung: zeile })
+  }
+
+  private verwerfeDrohsuche(): void {
+    this.drohSuche?.verwerfen()
+    this.drohSuche = null
+  }
+
   /** Beurteilt den Zug, der zur Stellung mit `n` Zügen geführt hat, sobald beide Analysen da sind. */
   private urteileNach(n: number, zwischenstand?: Ergebnis): void {
     if (!this.z || n < 1 || n > this.z.zuege.length || this.z.urteile[n - 1]) return
@@ -368,6 +404,12 @@ export class PartieSteuerung {
   private verwerfeSuchen(): void {
     for (const o of this.offen) o.suche.verwerfen()
     this.offen = []
+    this.verwerfeDrohsuche()
+  }
+
+  /** Absicht des Gegners in einer früheren Stellung dieser Partie, falls noch bekannt. */
+  drohungNach(n: number): Analysezeile | null {
+    return this.drohungen.get(this.uci.slice(0, n).join(' ')) ?? null
   }
 
   /** Analyse einer früheren Stellung dieser Partie, falls noch bekannt. */

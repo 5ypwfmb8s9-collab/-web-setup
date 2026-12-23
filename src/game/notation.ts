@@ -4,9 +4,9 @@ import type { Chess, Move, PieceSymbol, Square } from 'chess.js'
 
 const BUCHSTABE: Record<string, string> = { N: 'S', B: 'L', R: 'T', Q: 'D' }
 
-/** "Nf3" wird zu "Sf3", "exd8=Q+" zu "exd8=D+". */
+/** "Nf3" wird zu "Sf3", "exd8=Q+" zu "exd8=D+", "O-O" zu "0-0". */
 export function sanDeutsch(san: string): string {
-  return san.replace(/[NBRQ]/g, (b) => BUCHSTABE[b])
+  return san.startsWith('O') ? san.replaceAll('O', '0') : san.replace(/[NBRQ]/g, (b) => BUCHSTABE[b])
 }
 
 /** Zug als UCI, z. B. "e2e4" oder "a7a8q". */
@@ -45,7 +45,7 @@ export function zugNummer(halbzug: number, startNummer = 1, startFarbe: 'w' | 'b
 /** Figur und Rest eines Zuges getrennt, damit die Anzeige ein Figurenbild zeigen kann. */
 export function sanTeile(san: string): { figur: PieceSymbol; rest: string } {
   const erster = san[0]
-  if (erster === 'O') return { figur: 'k', rest: san }
+  if (erster === 'O') return { figur: 'k', rest: sanDeutsch(san) }
   if ('NBRQK'.includes(erster)) return { figur: erster.toLowerCase() as PieceSymbol, rest: sanDeutsch(san.slice(1)) }
   return { figur: 'p', rest: sanDeutsch(san) }
 }

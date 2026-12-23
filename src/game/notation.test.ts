@@ -11,15 +11,16 @@ describe('Deutsche Notation', () => {
     expect(sanDeutsch('exd8=Q+')).toBe('exd8=D+')
     expect(sanDeutsch('Kf1')).toBe('Kf1')
   })
-  it('lässt Bauernzüge auf der b-Linie und die Rochade unverändert', () => {
+  it('lässt Bauernzüge auf der b-Linie unverändert und schreibt die Rochade mit Nullen', () => {
     expect(sanDeutsch('bxc3')).toBe('bxc3')
     expect(sanDeutsch('b4')).toBe('b4')
-    expect(sanDeutsch('O-O-O')).toBe('O-O-O')
+    expect(sanDeutsch('O-O-O')).toBe('0-0-0')
+    expect(sanDeutsch('O-O+')).toBe('0-0+')
   })
   it('trennt Figur und Rest', () => {
     expect(sanTeile('Nbd7')).toEqual({ figur: 'n', rest: 'bd7' })
     expect(sanTeile('exd8=Q')).toEqual({ figur: 'p', rest: 'exd8=D' })
-    expect(sanTeile('O-O')).toEqual({ figur: 'k', rest: 'O-O' })
+    expect(sanTeile('O-O')).toEqual({ figur: 'k', rest: '0-0' })
   })
 })
 

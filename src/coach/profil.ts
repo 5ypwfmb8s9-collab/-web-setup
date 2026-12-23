@@ -72,6 +72,14 @@ export function bauernVon(spiel: Chess, farbe: Color): Square[] {
   return spiel.board().flat().flatMap((f) => (f?.type === 'p' && f.color === farbe ? [f.square] : []))
 }
 
+/** Sind die Türme auf der Grundreihe verbunden, also ohne Figur dazwischen? */
+export function verbundeneTuerme(spiel: Chess, farbe: Color): boolean {
+  const r = farbe === 'w' ? 1 : 8
+  const reihe = [0, 1, 2, 3, 4, 5, 6, 7].map((l) => spiel.get(feldAus(l, r) as Square))
+  const tuerme = reihe.flatMap((f, i) => (f?.type === 'r' && f.color === farbe ? [i] : []))
+  return tuerme.length === 2 && reihe.slice(tuerme[0] + 1, tuerme[1]).every((f) => !f)
+}
+
 /** Felder rund um den König, mit einer Reihe Vorsprung in Richtung Gegner. */
 export function koenigszone(koenig: Square, farbe: Color): Square[] {
   const l = linieVon(koenig)

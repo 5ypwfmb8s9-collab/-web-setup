@@ -5,7 +5,7 @@ import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'che
 import { sanDeutsch } from '../game/notation'
 import { fesselungen, type Anrede, type Fakt, type FaktArt } from './fakten'
 import { WERT, mitZugrecht, tauschgewinn } from './material'
-import { andere, bauernVon, bauernstruktur, eigeneReihe, feldAus, linieVon, reiheVon } from './profil'
+import { andere, bauernVon, bauernstruktur, eigeneReihe, feldAus, linieVon, reiheVon, verbundeneTuerme } from './profil'
 import { DEN, DES, liste } from './sprache'
 
 const RICHTUNGEN = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]
@@ -31,14 +31,6 @@ const nachbarn = (feld: Square) => RICHTUNGEN.map(([l, r]) => feldAus(linieVon(f
 
 function koenigVon(spiel: Chess, farbe: Color): Square {
   return spiel.board().flat().find((f) => f?.type === 'k' && f.color === farbe)!.square
-}
-
-/** Sind die Türme auf der Grundreihe verbunden, also ohne Figur dazwischen? */
-function verbunden(spiel: Chess, farbe: Color): boolean {
-  const r = farbe === 'w' ? 1 : 8
-  const reihe = [0, 1, 2, 3, 4, 5, 6, 7].map((l) => spiel.get(feldAus(l, r) as Square))
-  const tuerme = reihe.flatMap((f, i) => (f?.type === 'r' && f.color === farbe ? [i] : []))
-  return tuerme.length === 2 && reihe.slice(tuerme[0] + 1, tuerme[1]).every((f) => !f)
 }
 
 export function stilleFakten(vorher: Chess, nachher: Chess, zug: Move, sie: Anrede): Fakt[] {
@@ -97,7 +89,7 @@ export function stilleFakten(vorher: Chess, nachher: Chess, zug: Move, sie: Anre
     const versperrt = bauernVon(nachher, farbe).some((b) => b[0] === ziel[0] && eigeneReihe(b, farbe) > eigeneReihe(ziel, farbe))
     if (partner && !versperrt) dazu('linie', 37, zug.piece === 'r' ? `verdoppelt die Türme auf der ${ziel[0]}-Linie` : `stellt die Dame zum Turm auf die ${ziel[0]}-Linie`)
   }
-  if (!rochade && zug.piece !== 'r' && verbunden(nachher, farbe) && !verbunden(vorher, farbe)) dazu('linie', 21, 'verbindet die Türme')
+  if (!rochade && zug.piece !== 'r' && verbundeneTuerme(nachher, farbe) && !verbundeneTuerme(vorher, farbe)) dazu('linie', 21, 'verbindet die Türme')
 
   // Weg für die kurze oder lange Rochade.
   const rechte = nachher.getCastlingRights(farbe)

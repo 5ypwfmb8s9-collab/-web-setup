@@ -15,7 +15,8 @@ import { Zugsymbol } from './Zugsymbol'
 export interface Pfeil {
   von: string
   nach: string
-  farbe?: 'gruen' | 'blau' | 'rot'
+  /** „weg“ zeigt schwach, wohin es später geht. */
+  farbe?: 'gruen' | 'blau' | 'rot' | 'weg'
 }
 export interface Markierung {
   farbe: string
@@ -42,7 +43,7 @@ interface Props {
   onAntippen?: () => void
 }
 
-const PFEILFARBE = { gruen: '#1d8a3a', blau: '#2d6cc0', rot: '#b8281d' }
+const PFEILFARBE = { gruen: '#1d8a3a', blau: '#2d6cc0', rot: '#b8281d', weg: '#1d8a3a' }
 const WAHL: { art: Umwandlung; name: string }[] = [
   { art: 'q', name: 'Dame' }, { art: 'n', name: 'Springer' }, { art: 'r', name: 'Turm' }, { art: 'b', name: 'Läufer' },
 ]
@@ -418,11 +419,12 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
         <svg className="pfeile" viewBox="0 0 8 8" aria-hidden="true">
           {pfeile.map((p) => (
             <path
-              key={p.von + p.nach}
+              key={(p.farbe ?? '') + p.von + p.nach}
               data-pfeil={p.von + p.nach}
+              data-farbe={p.farbe ?? 'gruen'}
               d={pfeilPfad(punktVon(p.von, unten), punktVon(p.nach, unten))}
               fill={PFEILFARBE[p.farbe ?? 'gruen']}
-              opacity="0.82"
+              opacity={p.farbe === 'weg' ? 0.38 : 0.82}
             />
           ))}
         </svg>

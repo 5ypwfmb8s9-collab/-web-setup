@@ -10,7 +10,7 @@ export function ZugBild({ san, farbe, className, bild = 'size-[21px]' }: { san: 
   return (
     <span className={`inline-flex items-center gap-[1px] whitespace-nowrap tabular-nums ${className ?? ''}`}>
       {!rochade && <img src={figurBild(farbe, figur)} alt="" className={`${bild} shrink-0 ${farbe === 'b' ? '[filter:drop-shadow(0_0_0.7px_#fff)_drop-shadow(0_0_0.7px_#ddd)]' : ''}`} />}
-      <span>{rochade ? san.replaceAll('O', '0') : rest}</span>
+      <span>{rest}</span>
     </span>
   )
 }

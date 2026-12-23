@@ -55,7 +55,7 @@ test('Claude erklärt den Zug und den Plan, gesendet werden nur Schachdaten', as
   await expect(coach(page)).toContainText('Der Gegner will dir die Mitte nicht überlassen.', { timeout: 20_000 })
   await expect(stand(page)).toHaveText('Erklärt von Claude, berechnet von Stockfish')
 
-  await page.getByRole('radio', { name: 'Nächste Züge' }).click()
+  await page.getByRole('radio', { name: 'Dein Plan' }).click()
   await expect(coach(page)).toContainText('Bring deine Leichtfiguren ins Spiel und rochiere bald.', { timeout: 20_000 })
 
   const koerper = JSON.parse(claude.anfragen[0].postData()!)

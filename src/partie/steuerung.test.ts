@@ -6,7 +6,10 @@ import { PartieSteuerung, type Dienste, type PartieSicherung, type PartieZustand
 
 /** Engine-Ersatz: Der Test entscheidet, wann welche Antwort kommt. */
 function aufbau(antworten: string[] = []) {
-  const suchen: { zuege: string[]; stand?: SuchAuftrag['beiStand']; fertig: (e: Ergebnis | null) => void; gestoppt: boolean; verworfen: boolean }[] = []
+  type Offen = { zuege: string[]; fen?: string; stand?: SuchAuftrag['beiStand']; fertig: (e: Ergebnis | null) => void; gestoppt: boolean; verworfen: boolean }
+  const suchen: Offen[] = []
+  /** Suchen nach der Absicht des Gegners. Sie rechnen an einer Stellung statt an einer Zugfolge. */
+  const drohsuchen: Offen[] = []
   const gesichert: (PartieSicherung | null)[] = []
   const beendet: PartieZustand[] = []
   let gegnerAufrufe = 0
@@ -14,8 +17,8 @@ function aufbau(antworten: string[] = []) {
     analyse: (a: SuchAuftrag) => {
       let fertig!: (e: Ergebnis | null) => void
       const ergebnis = new Promise<Ergebnis | null>((r) => (fertig = r))
-      const s = { zuege: a.zuege ?? [], stand: a.beiStand, fertig, gestoppt: false, verworfen: false }
-      suchen.push(s)
+      const s = { zuege: a.zuege ?? [], fen: a.fen, stand: a.beiStand, fertig, gestoppt: false, verworfen: false }
+      ;(a.fen ? drohsuchen : suchen).push(s)
       return { ergebnis, stoppen: () => { s.gestoppt = true }, verwerfen: () => { s.verworfen = true; fertig(null) } }
     },
     gegnerZug: () => {
@@ -36,7 +39,7 @@ function aufbau(antworten: string[] = []) {
     const zug = best ?? uciVon(spiel.moves({ verbose: true })[0])
     suchen.findLast((s) => s.zuege.join() === zuege.join())!.fertig({ bestzug: zug, tiefe: 16, varianten: [{ tiefe: 16, cp, pv: [zug] }] })
   }
-  return { p, suchen, gesichert, beendet, antworte, aufrufe: () => gegnerAufrufe }
+  return { p, suchen, drohsuchen, gesichert, beendet, antworte, aufrufe: () => gegnerAufrufe }
 }
 const ruhe = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
 
@@ -69,6 +72,33 @@ describe('Partie gegen Stockfish', () => {
     a.antworte([], 30, 'd2d4')
     await ruhe()
     expect(a.p.zustand()).toMatchObject({ rechnet: false, analyse: { bestzug: 'd2d4' } })
+  })
+
+  it('fragt Stockfish in eigener Suche, was der Gegner vorhat, und merkt es sich', async () => {
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    // Dieselbe Stellung, aber Schwarz am Zug.
+    expect(a.drohsuchen[0].fen).toMatch(/ b KQkq /)
+    a.drohsuchen[0].fertig({ bestzug: 'd7d5', tiefe: 14, varianten: [{ tiefe: 14, cp: 40, pv: ['d7d5'] }] })
+    a.antworte([], 30, 'e2e4')
+    await ruhe()
+    expect(a.p.zustand()?.drohung?.pv).toEqual(['d7d5'])
+    a.p.ziehe('e2', 'e4')
+    expect(a.p.zustand()?.drohung).toBeNull()
+    await ruhe()
+    const vorher = a.drohsuchen.length
+    a.p.zurueck()
+    expect(a.p.zustand()?.drohung?.pv).toEqual(['d7d5'])
+    expect(a.drohsuchen).toHaveLength(vorher)
+    expect(a.p.drohungNach(0)?.pv).toEqual(['d7d5'])
+  })
+
+  it('verwirft die Suche nach der Absicht des Gegners, sobald man zieht', async () => {
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    a.p.ziehe('e2', 'e4')
+    expect(a.drohsuchen[0].verworfen).toBe(true)
+    await ruhe()
+    expect(a.p.drohungNach(0)).toBeNull()
+    expect(a.p.zustand()?.stoerung).toBe(false)
   })
 
   it('beurteilt den Gegnerzug, sobald die laufende Suche tief genug ist', async () => {
