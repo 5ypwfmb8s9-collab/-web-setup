@@ -73,7 +73,7 @@ describe('Warum war die Taktik möglich?', () => {
       }
     }
     expect(mitGrund / auswahl.length).toBeGreaterThan(0.8)
-  })
+  }, 30_000)
 })
 
 describe('Hilfen', () => {

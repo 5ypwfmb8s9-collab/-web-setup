@@ -28,7 +28,7 @@ THEMEN = [
     'promotion', 'advancedPawn', 'enPassant',
 ]
 THEMEN_MENGE = set(THEMEN)
-JE_BEREICH = 10
+JE_BEREICH = 35
 BEREICH = 200
 VON, BIS = 400, 2400
 TAGESAUFGABEN = 400
