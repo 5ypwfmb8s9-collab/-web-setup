@@ -28,6 +28,7 @@ import { ANFANG, neuesErgebnis, restZuege, stellung, weiter, werIstDran, type Er
 import { useAufgaben } from '../taktik/nutzung'
 import { THEMA_ICON } from '../taktik/symbole'
 import { THEMEN, THEMEN_GRUPPEN, istThema, motive, type Thema } from '../taktik/themen'
+import { SIGNAL, leitmotiv, ursachen, type Ursache } from '../taktik/ursache'
 import { bereiteVor, erklaereFehler, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
 
@@ -162,6 +163,10 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   const tipp = stand.tippJetzt > 0 ? tippListe[stand.tippJetzt - 1] : undefined
 
   const loesung = useMemo(() => (fertig && stand.zuege[0] ? folgezuege(stand.zuege[0].after, stand.zuege.slice(1).map(uciVon)) : []), [fertig, stand.zuege])
+  const warum = useMemo(() => (fertig && stand.zuege[0] ? ursachen(stand.zuege[0], stand.zuege.slice(1), r.themen) : []), [fertig, stand.zuege, r.themen])
+  /** Dieser Grund ist gerade in der Ausgangsstellung markiert. */
+  const [grund, setGrund] = useState<Ursache | null>(null)
+  const gezeigterGrund = v?.schritt === 0 ? grund : null
   const ki = useKiText(
     useMemo(
       () => (fertig ? aufgabenAuftrag({ r, zuege: stand.zuege, versuch: stand.letzterFehler, gruende: gruende?.texte ?? [], aufgedeckt: stand.aufgedeckt }) : null),
@@ -179,7 +184,10 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   const symbole = v ? [] : stand.falsch ? [{ feld: stand.falsch.to, art: 'falsch' as const }]
     : letzterRichtiger?.color === farbe && !stand.aufgedeckt ? [{ feld: letzterRichtiger.to, art: 'richtig' as const }] : []
   const pfeile: Pfeil[] = tipp?.pfeil ? [tipp.pfeil] : []
-  const markierungen = new Map(tipp?.feld ? [[tipp.feld, { farbe: TIPP_FARBE, art: 'tipp' }]] : [])
+  const markierungen = new Map(
+    gezeigterGrund ? gezeigterGrund.felder.map((f) => [f as string, { farbe: TIPP_FARBE, art: 'grund' }])
+      : tipp?.feld ? [[tipp.feld, { farbe: TIPP_FARBE, art: 'tipp' }]] : [],
+  )
 
   function naechste() {
     if (quelle.art === 'fehler') {
@@ -226,7 +234,20 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
         seite={(
           <section aria-label="Aufgabe" key={fertig ? 'fertig' : 'laeuft'} className="rollen min-h-0 flex-1 px-4 pt-4 pb-4 knapp:pt-2.5">
             {fertig ? (
-              <Geschafft r={r} aufgedeckt={stand.aufgedeckt} fehler={stand.fehler} gewertet={gewertet} ki={ki}>
+              <Geschafft
+                r={r}
+                aufgedeckt={stand.aufgedeckt}
+                fehler={stand.fehler}
+                gewertet={gewertet}
+                ki={ki}
+                warum={warum}
+                gezeigt={gezeigterGrund}
+                onGrund={(g) => {
+                  if (g) vorschau.zeige(loesung, 0)
+                  else vorschau.schliesse()
+                  setGrund(g)
+                }}
+              >
                 {loesung.length > 0 && (
                   <>
                     {loesung.length > 1 && <LinienRaster folge={loesung} ich={farbe} spalten={Math.ceil(loesung.length / 2)} schritt={v?.schritt ?? loesung.length} onSchritt={(n) => vorschau.zeige(loesung, n)} />}
@@ -314,7 +335,18 @@ function Lage({ phase, fehler, weiter: teilweise, farbe, auftrag }: { phase: Pha
   )
 }
 
-function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, children }: { r: Raetsel; aufgedeckt: boolean; fehler: number; gewertet: { ergebnis: Ergebnis; aenderung: number | null } | null; ki: KiStand<AufgabenText>; children: ReactNode }) {
+function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrund, children }: {
+  r: Raetsel
+  aufgedeckt: boolean
+  fehler: number
+  gewertet: { ergebnis: Ergebnis; aenderung: number | null } | null
+  ki: KiStand<AufgabenText>
+  /** Was in der Ausgangsstellung nicht in Ordnung war. */
+  warum: Ursache[]
+  gezeigt: Ursache | null
+  onGrund: (u: Ursache | null) => void
+  children: ReactNode
+}) {
   const motiv = motive(r.themen)
   const sauber = !aufgedeckt && fehler === 0
   const aenderung = gewertet?.aenderung ?? null
@@ -332,8 +364,21 @@ function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, children }: { r: Raets
       </div>
       {children}
       {ki.text?.idee && <p className="ki-text text-[15px] leading-[21px]"><b className="font-semibold">Warum es klappt: </b>{ki.text.idee}</p>}
+      {warum.length > 0 && (
+        <section aria-label="Warum war das möglich?">
+          <h3 className="mb-0.5 text-[15px] leading-[21px] font-semibold">Warum war das möglich?</h3>
+          <ul className="flex flex-col gap-1">
+            {warum.map((u) => (
+              <li key={u.text} className="flex items-start gap-2.5 text-[15px] leading-[21px]">
+                <span className="flex-1">{u.text}</span>
+                <button type="button" aria-pressed={gezeigt === u} onClick={() => onGrund(gezeigt === u ? null : u)} className="-my-2 min-h-10 shrink-0 px-1 text-[14.5px] text-orange">{gezeigt === u ? 'Ausblenden' : 'Zeigen'}</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {ki.text?.versuch && <p className="ki-text text-[15px] leading-[21px]"><b className="font-semibold">Dein Versuch: </b>{ki.text.versuch}</p>}
-      {ki.text?.merksatz && <p className="ki-text text-[15px] leading-[21px]"><b className="font-semibold text-orange">Merke dir: </b>{ki.text.merksatz}</p>}
+      <p key={ki.text?.merksatz ? 'ki' : 'app'} className={`text-[15px] leading-[21px] ${ki.text?.merksatz ? 'ki-text' : ''}`}><b className="font-semibold">Beim nächsten Mal: </b>{ki.text?.merksatz ?? SIGNAL[leitmotiv(r.themen)]}</p>
       {ki.phase !== 'aus' && <div className="-mt-3"><KiFuss stand={ki} /></div>}
       <p className="text-[15px] leading-[21px]"><b className="font-semibold">{THEMEN[motiv[0]].name}: </b>{THEMEN[motiv[0]].text}{motiv.length > 1 && <span className="text-leise"> Außerdem: {motiv.slice(1).map((t) => THEMEN[t].name).join(', ')}.</span>}</p>
       <a href={`https://lichess.org/training/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex min-h-9 items-center gap-1.5 self-start text-[14px] text-orange"><ExternalLink aria-hidden="true" className="size-4" />Aufgabe auf Lichess öffnen</a>
