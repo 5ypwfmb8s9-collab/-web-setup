@@ -39,7 +39,7 @@ const TAKT: Partial<Record<Phase, { ms: number; ereignis: Ereignis }>> = {
   zeigen: { ms: 850, ereignis: { art: 'naechster' } },
   falsch: { ms: 900, ereignis: { art: 'zuruecknehmen' } },
 }
-const TIPP_FARBE = 'rgb(220 135 54 / 0.75)'
+const TIPP_FARBE = 'var(--brett-tipp)'
 /** Übersprungene Aufgaben kommen erst nach einem Neustart der App wieder dran. */
 const uebersprungen = new Set<string>()
 
@@ -169,8 +169,8 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   const gezeigterGrund = v?.schritt === 0 ? grund : null
   const ki = useKiText(
     useMemo(
-      () => (fertig ? aufgabenAuftrag({ r, zuege: stand.zuege, versuch: stand.letzterFehler, gruende: gruende?.texte ?? [], aufgedeckt: stand.aufgedeckt }) : null),
-      [fertig, r, stand.zuege, stand.letzterFehler, stand.aufgedeckt, gruende],
+      () => (fertig ? aufgabenAuftrag({ r, zuege: stand.zuege, versuch: stand.letzterFehler, gruende: gruende?.texte ?? [], ursachen: warum.map((u) => u.text), aufgedeckt: stand.aufgedeckt, niveau }) : null),
+      [fertig, r, stand.zuege, stand.letzterFehler, stand.aufgedeckt, gruende, warum, niveau],
     ),
     true,
   )

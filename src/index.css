@@ -96,6 +96,9 @@
 
 /* ---------- Brett ---------- */
 .brett {
+  /* Hervorgehobene Felder: Tipp und Ziel des Plans. */
+  --brett-tipp: rgb(220 135 54 / 0.75);
+  --brett-ziel: rgb(70 130 200 / 0.5);
   position: relative;
   display: grid;
   grid-template-columns: repeat(8, 1fr);

@@ -45,7 +45,7 @@ const TIPP_TIEFE = 16
 const KI_TIEFE = 18
 /** So lange (in Halbzügen) steht die Eröffnung beim Plan. */
 const EROEFFNUNG_BIS = 24
-const TIPP_FARBE = 'rgb(220 135 54 / 0.75)'
+const TIPP_FARBE = 'var(--brett-tipp)'
 
 export function PartieSeite() {
   const z = usePartie()
@@ -154,16 +154,20 @@ function Partie({ z }: { z: PartieZustand }) {
     if (hier === null || ueberholt) setErklaert({ stellung, ideen: frisch, tiefe: analyse.tiefe, nachtrag: ueberholt })
   }
   const planFrage = useMemo(
-    () => (hier && mitKi ? planAuftrag({ fen: stellung, zuege: z.zuege.slice(0, gezeigt), ich, ideen: hier.ideen, tiefe: hier.tiefe }) : null),
-    [hier, mitKi, stellung, z.zuege, gezeigt, ich],
+    () => (hier && mitKi ? planAuftrag({ fen: stellung, zuege: bisher, ich, ideen: hier.ideen, tiefe: hier.tiefe, kurs, absicht, niveau }) : null),
+    [hier, mitKi, stellung, bisher, ich, kurs, absicht, niveau],
   )
   const kiPlan = useKiText(planFrage, live && !hier?.nachtrag && reiter === 'naechste')
   const zugFrage = useMemo(() => {
     if (!mitKi || besprochen === null) return null
     // Erst mit der bewerteten Antwort des Gegners ist das Bild vollständig.
     const vollstaendig = z.urteile[besprochen + 1] || z.ende
-    return vollstaendig ? zugAuftrag({ zuege: z.zuege, urteile: z.urteile, index: besprochen, ich }) : null
-  }, [mitKi, besprochen, z.urteile, z.ende, z.zuege, ich])
+    if (!vollstaendig) return null
+    const vorher = partie.analyseNach(besprochen)
+    const zug = z.zuege[besprochen]
+    const kursVorher = vorher && zug.color === ich ? planZu(zug.before, z.zuege.slice(0, besprochen), vorher) : null
+    return zugAuftrag({ zuege: z.zuege, urteile: z.urteile, index: besprochen, ich, niveau, kurs: kursVorher })
+  }, [mitKi, besprochen, z.urteile, z.ende, z.zuege, ich, niveau])
   const kiZug = useKiText(zugFrage, live && reiter === 'zug' && tipp === null)
 
   function waehle(r: Reiter) {

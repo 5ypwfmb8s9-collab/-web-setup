@@ -100,7 +100,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
   const urteil = gezeigt > 0 ? a?.zuege[gezeigt - 1] : undefined
   const fen = v ? (folgezug?.nachher ?? v.folge[0].vorher) : stellung
   const stift = useStift(fen)
-  const kiZug = useKiText(useMemo(() => (a && gezeigt > 0 ? zugAuftrag({ zuege, urteile: a.zuege, index: gezeigt - 1, ich }) : null), [a, gezeigt, zuege, ich]), false)
+  const kiZug = useKiText(useMemo(() => (a && gezeigt > 0 ? zugAuftrag({ zuege, urteile: a.zuege, index: gezeigt - 1, ich, niveau }) : null), [a, gezeigt, zuege, ich, niveau]), false)
 
   useEffect(() => {
     if (!meldung) return
@@ -329,7 +329,7 @@ function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a:
   const gut = versuch?.ausgang === 'gut'
   const eigenerText = useMemo(() => textZumZug(z.fen, z.uci, z, { vorzug: davor, niveau }), [z, davor, niveau])
   // Erst nach der Lösung, sonst verrät der Text den Zug.
-  const ki = useKiText(useMemo(() => (gut ? zugAuftrag({ zuege, urteile: a.zuege, index: h, ich: z.farbe }) : null), [gut, zuege, a, h, z.farbe]), true)
+  const ki = useKiText(useMemo(() => (gut ? zugAuftrag({ zuege, urteile: a.zuege, index: h, ich: z.farbe, niveau }) : null), [gut, zuege, a, h, z.farbe, niveau]), true)
 
   async function pruefe(zug: Move) {
     setMeldung(null)
@@ -377,7 +377,7 @@ function FehlerUebung({ a, h, zuege, niveau, nummer, onZurueck, onWeiter }: { a:
           onUnerlaubt={(von, nach) => { spiele('unerlaubt'); setMeldung(warumUnerlaubt(z.fen, von, nach)) }}
           symbole={aufBrett && versuch && versuch.ausgang !== 'prueft' ? [{ feld: aufBrett.to, art: gut ? 'richtig' : 'falsch' }] : []}
           pfeile={aufBrett ? [] : loesung ? [{ von: ziel.slice(0, 2), nach: ziel.slice(2, 4), farbe: 'gruen' }] : aktiv?.pfeil ? [aktiv.pfeil] : []}
-          markierungen={!aufBrett && aktiv?.feld ? new Map([[aktiv.feld, { farbe: 'rgb(220 135 54 / 0.75)', art: 'tipp' }]]) : undefined}
+          markierungen={!aufBrett && aktiv?.feld ? new Map([[aktiv.feld, { farbe: 'var(--brett-tipp)', art: 'tipp' }]]) : undefined}
           stift={stift}
         />
       )}

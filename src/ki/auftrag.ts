@@ -1,9 +1,12 @@
 // Was Claude gefragt wird: Anweisung, Daten aus Stellung und Stockfish, Antwortform und Prüfung.
-import { Chess, type Color, type Move, type PieceSymbol } from 'chess.js'
+import { Chess, DEFAULT_POSITION, type Color, type Move, type PieceSymbol } from 'chess.js'
+import { besterZug, type Absicht } from '../coach/bester'
 import { SCHLECHT, type Zugurteil } from '../coach/einstufung'
 import { zugFakten } from '../coach/fakten'
 import { beute, materialText, materialbilanz, umgekehrt } from '../coach/material'
 import { nachteile } from '../coach/nachteile'
+import type { Niveau } from '../coach/niveau'
+import { aussicht, type Kurs } from '../coach/strategie'
 import { KATEGORIEN } from '../coach/kategorien'
 import { folgezuege, plan, type Folgezug } from '../coach/folge'
 import { gewinnVon } from '../engine/gewinn'
@@ -27,11 +30,11 @@ export interface Auftrag<T> {
 /** Erklärung zu einem gespielten Zug und der Antwort darauf. */
 export interface ZugText { urteil?: string; besser?: string; gegner?: string; merksatz?: string }
 /** Erklärung zu den nächsten Zügen. Die Nummern zählen ab 0. */
-export interface PlanText { plan?: string; zuege: Record<number, string>; andere: Record<number, string>; achtung?: string }
+export interface PlanText { plan?: string; bester?: string; zuege: Record<number, string>; andere: Record<number, string>; achtung?: string }
 /** Erklärung zu einer gelösten Aufgabe. */
 export interface AufgabenText { idee?: string; zuege: Record<number, string>; versuch?: string; merksatz?: string }
 
-const GRUND = `Du bist Schachtrainer in einer deutschen Lern-App. Vor dir sitzt jemand, der die Regeln kennt, aber noch wenig Erfahrung hat. Nach deiner Erklärung soll die Person verstehen, welche Idee hinter einem Zug steckt, und beim nächsten Mal selbst darauf kommen.
+const GRUND = `Du bist Schachtrainer in einer deutschen Lern-App. Vor dir sitzt jemand, der besser werden will. Wie viel Erfahrung die Person hat, steht am Anfang der Daten. Nach deiner Erklärung soll sie verstehen, welche Idee hinter einem Zug steckt, und beim nächsten Mal selbst darauf kommen.
 
 Die App zeigt deinen Text in einem kleinen Feld unter dem Brett. Deshalb zählt jeder Satz: Nenne den wichtigsten Grund zuerst, konkret mit Figuren und Feldern. Lass weg, was auf jede beliebige Stellung passen würde. Sprich die Person mit „du“ an und schreib kurze, einfache Sätze in normaler Sprache, ohne Aufzählungen und ohne Fettschrift. Brauchst du einen Fachbegriff, erkläre ihn in ein paar Worten mit. Lobe nur, wenn der Zug es verdient, und dann mit dem Grund.
 
@@ -40,6 +43,7 @@ Deine Grundlage sind allein die Daten in der Nachricht. Sie stammen vom Schachpr
 - Schreibst du, dass eine Figur auf einem Feld steht, muss das zu einer Stellung in den Daten passen. Achte darauf, wem sie gehört: „dein“ ist der Spieler, „gegnerisch“ der Gegner.
 - Matt, Gabel, Fesselung, Spieß, Abzug, Opfer, Freibauer und Materialgewinn nennst du nur, wenn die Daten sie nennen.
 - Prozentwerte übernimmst du unverändert oder lässt sie weg.
+- Nennen die Daten ein berechnetes Ziel, richte deine Erklärung danach aus. Erfinde keinen anderen Plan.
 - Reichen die Daten für einen taktischen Grund nicht aus, erkläre den Zug mit dem, was sicher zu sehen ist: Entwicklung, Zentrum, Königssicherheit, gedeckte und angegriffene Figuren, offene Wege.`
 
 const ZUG_AUFGABE = `Der Spieler hat gerade gezogen. Erkläre seinen Zug und die Antwort des Gegners. Die App zeigt den Zug und seine Einstufung schon als Überschrift, wiederhole beides nicht.
@@ -49,7 +53,8 @@ const ZUG_AUFGABE = `Der Spieler hat gerade gezogen. Erkläre seinen Zug und die
 - merksatz: Eine Regel, die sich an dieser Stellung zeigt und in anderen Partien hilft. Ein Satz, höchstens 18 Wörter.`
 
 const PLAN_AUFGABE = `Der Spieler ist am Zug und möchte wissen, wie es weitergeht. Erkläre ihm die Idee von Stockfish so, dass er sie nachspielen und verstehen kann.
-- plan: Was die nächsten Züge erreichen sollen und warum das gerade in dieser Stellung richtig ist. Ein bis zwei Sätze, höchstens 35 Wörter.
+- plan: Wohin es strategisch geht: das berechnete Ziel, was in dieser Stellung dafür spricht und wie die nächsten Züge dorthin führen. Zwei Sätze, höchstens 40 Wörter.
+- bester: Warum der erste Zug der beste ist: was er erreicht und was die anderen Ideen nicht schaffen. Ein bis zwei Sätze, höchstens 35 Wörter.
 - zuege: Zu jedem Zug der besten Fortsetzung die Idee dahinter, auch zu den Zügen des Gegners. Genau ein Eintrag je Zug, in derselben Reihenfolge und mit derselben Nummer wie in den Daten. Ein Satz, höchstens 16 Wörter. Der Zug selbst steht schon daneben, wiederhole ihn nicht.
 - andere: Zu jeder anderen Idee, was sie vorhat und worin sie sich von der besten unterscheidet. Ein Satz, höchstens 25 Wörter, mit der Nummer aus den Daten. Leer, wenn die Daten keine andere Idee nennen.
 - achtung: Worauf der Spieler in dieser Stellung aufpassen muss. Ein Satz, höchstens 20 Wörter. null, wenn die Daten keine Gefahr zeigen.`
@@ -66,7 +71,7 @@ const objekt = (felder: Record<string, unknown>) => ({ type: 'object', propertie
 const nummeriert = { type: 'array', items: objekt({ nr: { type: 'integer' }, text: satz }) }
 
 const ZUG_SCHEMA = objekt({ urteil: satz, besser: satzOderNichts, gegner: satzOderNichts, merksatz: satz })
-const PLAN_SCHEMA = objekt({ plan: satz, zuege: nummeriert, andere: nummeriert, achtung: satzOderNichts })
+const PLAN_SCHEMA = objekt({ plan: satz, bester: satz, zuege: nummeriert, andere: nummeriert, achtung: satzOderNichts })
 const AUFGABE_SCHEMA = objekt({ idee: satz, zuege: nummeriert, versuch: satzOderNichts, merksatz: satz })
 
 // ---------- Daten ----------
@@ -99,6 +104,20 @@ class Akte {
   mattIn(n: number): number {
     this.matt.add(n)
     return n
+  }
+
+  /** Schreibt fertige Sätze des eigenen Coachs. Ihre Prozentwerte darf Claude übernehmen. */
+  saetze(titel: string, ...texte: (string | null | undefined | false)[]) {
+    const da = texte.filter((t): t is string => Boolean(t))
+    if (da.length === 0) return
+    for (const [, a, b] of da.join(' ').matchAll(/(\d+)(?: statt (\d+))? Prozent/g)) for (const n of [a, b]) if (n) this.prozente.add(Number(n))
+    this.schreibe(`${titel}: ${da.join(' ')}`)
+  }
+
+  /** Ein Zug, der nicht gespielt wurde, aber genannt werden darf. */
+  erlaube(zug: Move) {
+    this.zuege.push(zug)
+    this.stellungen.push(zug.before, zug.after)
   }
 
   stellung(fen: string, titel: string) {
@@ -146,12 +165,29 @@ class Akte {
   }
 }
 
-function kopfzeile(ich: Color): string {
-  return `Der Spieler hat ${ich === 'w' ? 'Weiß' : 'Schwarz'}, der Gegner ${ich === 'w' ? 'Schwarz' : 'Weiß'}.`
+/** Für wen der Text ist. */
+const LESER: Record<Niveau, string> = {
+  einfach: 'Erfahrung des Spielers: steht am Anfang. Vermeide Fachwörter oder erkläre sie in ein paar Worten mit.',
+  mittel: 'Erfahrung des Spielers: kennt Fachwörter wie Gabel, Fesselung und Freibauer, übersieht aber noch oft etwas.',
+  stark: 'Erfahrung des Spielers: spielt regelmäßig und kennt die Fachwörter. Nenne den genauen Grund ohne Grundlagen.',
 }
 
-/** Die letzten Züge der Partie mit Nummern. */
+function kopfzeile(ich: Color, niveau: Niveau): string {
+  return `${LESER[niveau]}\nDer Spieler hat ${ich === 'w' ? 'Weiß' : 'Schwarz'}, der Gegner ${ich === 'w' ? 'Schwarz' : 'Weiß'}.`
+}
+
+/** Das Ziel, das der eigene Coach aus den Varianten von Stockfish berechnet hat. */
+function zielZeilen(akte: Akte, titel: string, kurs: Kurs | null | undefined) {
+  if (!kurs) return
+  akte.saetze(`${titel}, zuerst`, kurs.zuerst && `${kurs.zuerst.titel}. ${kurs.zuerst.warum}`)
+  akte.saetze(titel, kurs.ziel && `${kurs.ziel.titel}. ${kurs.ziel.warum}`)
+  for (const s of kurs.ziel?.schritte ?? []) akte.schreibe(`- Schritt${s.erledigt ? ' (schon geschafft)' : ''}: ${s.text}`)
+  akte.saetze('Danach', kurs.danach)
+}
+
+/** Die letzten Züge der Partie. Beginnt die Liste nicht am Anfang, stammt die Stellung aus dem Training. */
 function verlauf(zuege: Move[], anzahl = 16): string {
+  if (zuege.length > 0 && zuege[0].before !== DEFAULT_POSITION) return 'Die Stellung stammt aus einer fremden Partie und dient zum Üben.'
   const ab = Math.max(0, zuege.length - anzahl)
   const teile = zuege.slice(ab).map((z, i) => {
     const n = ab + i
@@ -194,20 +230,29 @@ function leser(g: Grundlage, roh: Record<string, unknown>) {
 // ---------- Die drei Aufträge ----------
 
 /** Erklärt den Zug mit der Nummer `index` und, falls schon gespielt, die Antwort darauf. */
-export function zugAuftrag({ zuege, urteile, index, ich }: { zuege: Move[]; urteile: (Zugurteil | null)[]; index: number; ich: Color }): Auftrag<ZugText> | null {
+export function zugAuftrag({ zuege, urteile, index, ich, niveau, kurs }: {
+  zuege: Move[]
+  urteile: (Zugurteil | null)[]
+  index: number
+  ich: Color
+  niveau: Niveau
+  /** Der Plan in der Stellung vor dem Zug, wenn er bekannt ist. */
+  kurs?: Kurs | null
+}): Auftrag<ZugText> | null {
   const zug = zuege[index]
   const urteil = urteile[index]
   if (!zug || !urteil || zug.color !== ich) return null
   const antwort = zuege[index + 1]
   return {
-    id: `zug:${zuege.slice(0, index + 2).map(uciVon).join(' ')}`,
+    id: `zug:${niveau}:${zuege.slice(0, index + 2).map(uciVon).join(' ')}`,
     bau: () => {
       const davor = zuege[index - 1]
       const uci = uciVon(zug)
       const akte = new Akte(ich)
       const schwach = SCHLECHT.includes(urteil.bewertung)
-      akte.schreibe(kopfzeile(ich), verlauf(zuege.slice(0, index + 1)))
+      akte.schreibe(kopfzeile(ich, niveau), verlauf(zuege.slice(0, index + 1)))
       akte.stellung(zug.before, 'Stellung vor dem Zug des Spielers')
+      zielZeilen(akte, 'Berechnetes Ziel vor dem Zug', kurs)
       akte.schreibe('', `Gespielter Zug: ${sanDeutsch(zug.san)} (${akte.wirkung(zug, davor, 5)})`)
       akte.schreibe(`Einstufung: ${KATEGORIEN[urteil.bewertung].name}. Gewinnchance des Spielers bei bestem Spiel vorher ${akte.prozent(urteil.gewinnVorher)}, nach dem Zug ${akte.prozent(urteil.gewinnNachher)}.`)
       if (urteil.verlust >= 1) akte.schreibe(`Der Zug kostet ${akte.prozent(urteil.verlust)}punkte Gewinnchance.`)
@@ -251,22 +296,37 @@ export function zugAuftrag({ zuege, urteile, index, ich }: { zuege: Move[]; urte
 }
 
 /** Erklärt die besten Fortsetzungen, wenn der Spieler am Zug ist. */
-export function planAuftrag({ fen, zuege, ich, ideen: { ideen, hinweis }, tiefe }: { fen: string; zuege: Move[]; ich: Color; ideen: Ideen; tiefe: number }): Auftrag<PlanText> | null {
+export function planAuftrag({ fen, zuege, ich, ideen: { ideen, hinweis }, tiefe, kurs, absicht, niveau }: {
+  fen: string
+  zuege: Move[]
+  ich: Color
+  ideen: Ideen
+  tiefe: number
+  kurs: Kurs | null
+  absicht: Absicht | null
+  niveau: Niveau
+}): Auftrag<PlanText> | null {
   if (ideen.length === 0) return null
   const [beste, ...weitere] = ideen
   return {
-    id: `plan:${fen}:${ideen.map((i) => i.folge.map((f) => f.uci).join(' ')).join('|')}`,
+    id: `plan:${niveau}:${fen}:${ideen.map((i) => i.folge.map((f) => f.uci).join(' ')).join('|')}`,
     bau: () => {
       const davor = zuege.at(-1)
       const akte = new Akte(ich)
-      akte.schreibe(`${kopfzeile(ich)} Der Spieler ist am Zug.`, zuege.length > 0 ? verlauf(zuege) : 'Die Partie beginnt gerade.')
+      akte.schreibe(`${kopfzeile(ich, niveau)} Der Spieler ist am Zug.`, zuege.length > 0 ? verlauf(zuege) : 'Die Partie beginnt gerade.')
       akte.stellung(fen, 'Stellung')
       if (davor) akte.schreibe('', `Letzter Zug des Gegners: ${sanDeutsch(davor.san)} (${akte.wirkung(davor, zuege.at(-2), 3)})`)
       const wert = (i: Idee) => gewinnVon(i.zeile)
       akte.schreibe(`Gewinnchance des Spielers bei bestem Spiel: ${akte.prozent(wert(beste))}.`, mattSatz(akte, beste.zeile.matt ?? null, 'Bei bestem Spiel'))
+      akte.schreibe('')
+      zielZeilen(akte, 'Berechnetes Ziel', kurs)
+      if (absicht) akte.erlaube(absicht.zug)
+      akte.saetze(absicht?.droht ? 'Drohung des Gegners' : 'Absicht des Gegners', absicht?.text)
       akte.schreibe('', `Beste Fortsetzung laut Stockfish (Suchtiefe ${tiefe}):`)
       akte.folge(beste.folge, davor)
-      akte.schreibe(`Berechneter Plan: ${plan(beste.folge, beste.zeile, ich, davor)}`, hinweis && `Hinweis: ${hinweis}`)
+      const warum = besterZug(fen, ideen.map((i) => i.zeile), davor ?? null)
+      akte.saetze('Warum der erste Zug der beste ist', warum?.wirkung, warum?.vergleich)
+      akte.saetze('Was die Fortsetzung erreicht', plan(beste.folge, beste.zeile, ich, davor), ...aussicht(fen, beste.zeile.pv, ich, davor ?? null), hinweis)
       weitere.forEach((idee, i) => {
         const weniger = wert(beste) - wert(idee)
         akte.schreibe('', `Andere Idee Nummer ${i + 2}, ${weniger < 1 ? 'fast genauso gut' : `${akte.prozent(weniger)}punkte weniger Gewinnchance`}:`)
@@ -278,7 +338,7 @@ export function planAuftrag({ fen, zuege, ich, ideen: { ideen, hinweis }, tiefe 
         schema: PLAN_SCHEMA,
         lies: (roh) => {
           const l = leser(akte.grundlage, roh)
-          return { text: { plan: l.satz('plan'), zuege: l.nummern('zuege', 1), andere: l.nummern('andere', 1), achtung: l.satz('achtung') }, verworfen: l.verworfen }
+          return { text: { plan: l.satz('plan'), bester: l.satz('bester'), zuege: l.nummern('zuege', 1), andere: l.nummern('andere', 1), achtung: l.satz('achtung') }, verworfen: l.verworfen }
         },
       }
     },
@@ -286,21 +346,32 @@ export function planAuftrag({ fen, zuege, ich, ideen: { ideen, hinweis }, tiefe 
 }
 
 /** Erklärt eine beendete Taktikaufgabe. `zuege` beginnt mit dem Zug des Gegners, der sie eröffnet. */
-export function aufgabenAuftrag({ r, zuege, versuch, gruende, aufgedeckt }: { r: Raetsel; zuege: Move[]; versuch: Move | null; gruende: string[]; aufgedeckt: boolean }): Auftrag<AufgabenText> | null {
+export function aufgabenAuftrag({ r, zuege, versuch, gruende, ursachen, aufgedeckt, niveau }: {
+  r: Raetsel
+  zuege: Move[]
+  versuch: Move | null
+  /** Warum der Versuch nicht reicht. */
+  gruende: string[]
+  /** Warum die Kombination möglich war. */
+  ursachen: string[]
+  aufgedeckt: boolean
+  niveau: Niveau
+}): Auftrag<AufgabenText> | null {
   const [davor, ...loesung] = zuege
   if (!davor || loesung.length === 0) return null
   const ich = loeserFarbe(r)
   return {
-    id: `aufgabe:${r.id}:${versuch?.lan ?? ''}`,
+    id: `aufgabe:${niveau}:${r.id}:${versuch?.lan ?? ''}`,
     bau: () => {
       const akte = new Akte(ich)
-      akte.schreibe(`${kopfzeile(ich)} Die Aufgabe stammt aus einer echten Partie.`, aufgedeckt ? 'Der Spieler hat sich die Lösung zeigen lassen.' : 'Der Spieler hat die Lösung gefunden.')
+      akte.schreibe(`${kopfzeile(ich, niveau)} Die Aufgabe stammt aus einer echten Partie.`, aufgedeckt ? 'Der Spieler hat sich die Lösung zeigen lassen.' : 'Der Spieler hat die Lösung gefunden.')
       akte.schreibe(`Motive laut Lichess: ${motive(r.themen).map((t) => THEMEN[t].name).join(', ')}.`)
       akte.stellung(davor.after, 'Stellung der Aufgabe')
       akte.schreibe('', `Letzter Zug des Gegners: ${sanDeutsch(davor.san)} (${akte.wirkung(davor, null, 3)})`)
       akte.schreibe('', 'Lösung:')
       akte.folge(folgezuege(davor.after, loesung.map(uciVon)), davor)
       if (loesung.at(-1)?.san.endsWith('#')) akte.schreibe(`Die Lösung setzt in ${akte.mattIn(Math.ceil(loesung.length / 2))} Zügen matt.`)
+      akte.saetze('Warum die Kombination möglich war', ...ursachen)
       if (versuch) akte.schreibe('', `Falscher Versuch des Spielers: ${sanDeutsch(versuch.san)} (${akte.wirkung(versuch, davor, 3)})`, gruende.length > 0 && `Warum er nicht reicht: ${gruende.join(' ')}`)
       return {
         system: `${GRUND}\n\n${AUFGABE_AUFGABE}`,

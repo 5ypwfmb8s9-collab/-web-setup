@@ -50,7 +50,7 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
   const aktiv = idee.folge[index]
   const ziel = kurs?.ziel
   const kiPlan = beste ? ki.text?.plan : undefined
-  const kiZug = beste ? ki.text?.zuege[index] : ki.text?.andere[gewaehlt]
+  const kiZug = beste ? ((schritt === 0 ? ki.text?.bester : undefined) ?? ki.text?.zuege[index]) : ki.text?.andere[gewaehlt]
   const weniger = gewinnVon(ideen[0].zeile) - gewinnVon(idee.zeile)
   const zumZug = schritt > 0 || !beste ? erklaerung : (warum?.wirkung ?? erklaerung)
   const zusatz = schritt > 0 ? null
@@ -104,7 +104,7 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
         <p className="min-h-[42px] text-[15px] leading-[21px]" aria-live="polite">
           <b className="font-semibold">{schritt > 0 || !beste ? '' : 'Bester Zug: '}{zugInWorten(aktiv.zug)}. </b>
           {kiZug ?? zumZug}
-          {zusatz && <span className="text-leise"> {zusatz}</span>}
+          {zusatz && !(schritt === 0 && beste && ki.text?.bester) && <span className="text-leise"> {zusatz}</span>}
         </p>
         <LinienRaster folge={idee.folge} ich={ich} schritt={schritt} onSchritt={onSchritt} />
         <button type="button" onClick={onAbspielen} className="flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-karte px-3 text-[14.5px] text-orange hover:bg-karte-hoch">
