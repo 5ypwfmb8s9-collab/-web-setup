@@ -7,13 +7,13 @@ export const GLEIT_MS = 210
 const GLEIT_KURVE = 'cubic-bezier(0.3, 0.1, 0.25, 1)'
 
 /** So weit hängt das Ende des Schweifs der Figur nach, beim Gleiten und beim Ziehen von Hand. */
-const LAENGE_GLEITEN = 62
-const LAENGE_ZIEHEN = 80
-const KOPIEN_ZIEHEN = 10
+const LAENGE_GLEITEN = 72
+const LAENGE_ZIEHEN = 92
+const KOPIEN_ZIEHEN = 11
 /** Je weiter der Zug, desto mehr Kopien. Zu wenige sähen aus wie einzelne Geisterfiguren statt wie Unschärfe. */
-const kopienFuer = (felder: number) => Math.min(14, 4 + Math.ceil(felder * 1.7))
+const kopienFuer = (felder: number) => Math.min(16, 4 + Math.ceil(felder * 1.9))
 /** Kopie `i` von `n`: vorn dichter und schärfer, hinten blasser und weicher. */
-const deckkraft = (i: number, n: number) => 0.3 * (1 - i / n) + 0.03
+const deckkraft = (i: number, n: number) => 0.35 * (1 - i / n) + 0.04
 const unschaerfe = (i: number, n: number) => 0.45 + (i / n) * 1.1
 
 export interface Punkt {
@@ -58,7 +58,7 @@ export function gleitSchweif(ebene: HTMLElement, figur: HTMLImageElement, von: s
     const weg = () => el.remove()
     el.animate({ opacity: [0, deckkraft(i, n), deckkraft(i, n), 0], offset: [0, 0.12, 0.6, 1] }, zeit).finished.then(weg, weg)
   })
-  figur.animate({ filter: ['blur(0)', 'blur(0.4cqw)', 'blur(0)'], offset: [0, 0.3, 0.85] }, { duration: GLEIT_MS })
+  figur.animate({ filter: ['blur(0)', 'blur(0.48cqw)', 'blur(0)'], offset: [0, 0.3, 0.85] }, { duration: GLEIT_MS })
 }
 
 export interface Ziehschweif {
@@ -85,7 +85,7 @@ export function ziehSchweif(ebene: HTMLElement, figur: HTMLImageElement, feld: n
       // Liegt die Kopie noch unter der Figur, ist von ihr nichts zu sehen.
       el.style.opacity = String(Math.min(1, weg / (feld * 0.4)) * deckkraft(i, n))
     })
-    figur.style.setProperty('--unschaerfe', `${Math.min(feld * 0.045, weg * 0.02).toFixed(2)}px`)
+    figur.style.setProperty('--unschaerfe', `${Math.min(feld * 0.05, weg * 0.022).toFixed(2)}px`)
     // Alles, was älter ist als der Schweif, wird nicht mehr gebraucht.
     const grenze = jetzt - LAENGE_ZIEHEN
     while (spur.length > 1 && spur[1].t < grenze) spur = spur.slice(1)
