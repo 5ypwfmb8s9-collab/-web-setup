@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChartNoAxesColumn, History, Repeat, Timer } from 'lucide-react'
+import { BookOpen, ChartNoAxesColumn, History, Repeat, Timer } from 'lucide-react'
 import { Knopf, Reiter } from '../bausteine/Bedienung'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
@@ -39,6 +39,9 @@ function Taktik() {
   const eigene = useEinstellung('eigeneFehler')
   const [jetzt] = useState(() => new Date())
   const offen = faellige(eigene, jetzt).length
+  const gesehen = useGesehen()
+  const eigeneAufgaben = useMemo(() => alle?.filter((r) => r.eigen) ?? [], [alle])
+  const lichess = (alle?.length ?? 0) - eigeneAufgaben.length
   const aktivitaeten = useAktivitaeten()
   const stand = useMemo(() => new Map(themenStand(aktivitaeten).map((s) => [s.thema, s])), [aktivitaeten])
   const zeile = (t: Thema) => {
@@ -56,7 +59,9 @@ function Taktik() {
       )}
       <Liste className="mt-6">
         <Zeile icon={Repeat} titel="Meine Fehler" text={eigene.length === 0 ? 'Aufgaben aus deinen eigenen Partien' : offen === 0 ? 'Für heute alles geübt' : 'Stellungen aus deinen Partien, die heute anstehen'} wert={offen > 0 ? <span aria-label={`${offen} offen`}>{offen}</span> : undefined} zu="/aufgaben/meine" />
-        {zeile('mix')}
+        <Zeile icon={THEMA_ICON.mix} titel={THEMEN.mix.name} text={alle ? `${lichess.toLocaleString('de-DE')} Aufgaben, passend zu deiner Wertung. Du weißt vorher nicht, welches Motiv kommt.` : THEMEN.mix.text} zu="/aufgaben/t/mix" />
+        <Zeile icon={BookOpen} titel="Taktik nach Eröffnung" text="Aufgaben aus Partien, die mit deiner Eröffnung begonnen haben" zu="/aufgaben/eroeffnungen" />
+        {eigeneAufgaben.length > 0 && <Zeile icon={THEMA_ICON.eigen} titel={THEMEN.eigen.name} text={THEMEN.eigen.text} wert={<span aria-label={`${eigeneAufgaben.filter((r) => gesehen.has(r.id)).length} von ${eigeneAufgaben.length} gesehen`}>{eigeneAufgaben.filter((r) => gesehen.has(r.id)).length}/{eigeneAufgaben.length}</span>} zu="/aufgaben/t/eigen" />}
         <Zeile icon={Timer} titel="Aufgaben-Sturm" text="Löse in 3 Minuten so viele Aufgaben wie möglich" zu="/aufgaben/sturm" wert={rekord > 0 ? <span aria-label={`Rekord ${rekord}`}>{rekord}</span> : undefined} />
         <Zeile icon={ChartNoAxesColumn} titel="Aufgabenübersicht" text="Deine Wertung, Stärken und Schwächen" zu="/aufgaben/uebersicht" />
         <Zeile icon={History} titel="Aufgabenverlauf" text="Sieh dir deine letzten Versuche noch einmal an" zu="/aufgaben/verlauf" />

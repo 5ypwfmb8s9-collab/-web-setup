@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test as basis, type Locator, type Page } from '@playwright/test'
 import { Chess } from 'chess.js'
-import { aufgabenStellung, type Raetsel } from '../src/taktik/aufgaben'
+import { aufgabenStellung, ausDaten, type Aufgabendaten, type Raetsel } from '../src/taktik/aufgaben'
 import type { Einstellungen } from '../src/speicher/einstellungen'
 import type { Aktivitaet } from '../src/fortschritt/statistik'
 import type { GespeichertePartie } from '../src/speicher/partien'
@@ -144,11 +144,8 @@ let vorrat: Map<string, Raetsel> | null = null
 /** Alle Aufgaben, auffindbar über die Stellung, die auf dem Brett zu lösen ist. */
 export function aufgaben(): Map<string, Raetsel> {
   if (vorrat) return vorrat
-  const roh = JSON.parse(readFileSync(new URL('../src/taktik/aufgaben.json', import.meta.url), 'utf8')) as [string, string, string, number, number, string, number][]
-  vorrat = new Map(roh.map(([id, f, zuege, wertung, gespielt, themen, tag]) => {
-    const r = { id, fen: f, zuege: zuege.split(' '), wertung, gespielt, themen: themen.split(' ') as Raetsel['themen'], tag: tag === 1 }
-    return [aufgabenStellung(r).fen, r]
-  }))
+  const lies = (datei: string) => JSON.parse(readFileSync(new URL(`../src/taktik/${datei}`, import.meta.url), 'utf8')) as Aufgabendaten
+  vorrat = new Map([...ausDaten(lies('aufgaben.json')), ...ausDaten(lies('eigene.json'), true)].map((r) => [aufgabenStellung(r).fen, r]))
   return vorrat
 }
 

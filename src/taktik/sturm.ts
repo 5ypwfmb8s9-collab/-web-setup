@@ -26,16 +26,19 @@ export function bonusZiel(serie: number): { von: number; bis: number; sekunden: 
 
 /** Aufgabenfolge: beginnt leicht und wird stetig schwerer. Nur kurze Aufgaben. */
 export function sturmFolge(alle: Raetsel[], zufall: () => number = Math.random, anzahl = 60): Raetsel[] {
-  const kurz = alle.filter((r) => r.zuege.length <= 4).sort((a, b) => a.wertung - b.wertung)
-  const benutzt = new Set<string>()
+  const kurz = alle.filter((r) => !r.eigen && r.zuege.length <= 4).sort((a, b) => a.wertung - b.wertung)
   const folge: Raetsel[] = []
-  for (let i = 0; i < anzahl; i++) {
+  for (let i = 0; i < anzahl && kurz.length > 0; i++) {
     const ziel = 550 + i * 32
-    const nah = kurz.filter((r) => !benutzt.has(r.id)).sort((a, b) => Math.abs(a.wertung - ziel) - Math.abs(b.wertung - ziel)).slice(0, 14)
-    if (nah.length === 0) break
-    const r = nah[Math.floor(zufall() * nah.length)]
-    benutzt.add(r.id)
-    folge.push(r)
+    // Aus den Aufgaben, die dem Ziel am nächsten liegen, entscheidet der Zufall.
+    let von = kurz.findIndex((r) => r.wertung >= ziel)
+    if (von < 0) von = kurz.length
+    let bis = von
+    while (bis - von < 14 && (von > 0 || bis < kurz.length)) {
+      if (bis === kurz.length || (von > 0 && ziel - kurz[von - 1].wertung <= kurz[bis].wertung - ziel)) von--
+      else bis++
+    }
+    folge.push(...kurz.splice(von + Math.floor(zufall() * (bis - von)), 1))
   }
   return folge
 }

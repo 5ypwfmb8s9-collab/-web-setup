@@ -15,21 +15,38 @@ export interface Raetsel {
   themen: Thema[]
   /** Gehört zum Vorrat für die Aufgabe des Tages. */
   tag: boolean
+  /** So begann die Partie, aus der die Stellung stammt: Name der Eröffnung im Verzeichnis. */
+  eroeffnung?: string
+  /** Von scripts/eigene_aufgaben.mjs gefunden. Die Wertung ist nur geschätzt. */
+  eigen?: true
 }
 
-type Roh = [string, string, string, number, number, string, number]
+export interface Aufgabendaten {
+  eroeffnungen: string[]
+  aufgaben: (string | number)[][]
+}
+
+export function ausDaten({ eroeffnungen, aufgaben }: Aufgabendaten, eigen = false): Raetsel[] {
+  return (aufgaben as [string, string, string, number, number, string, number, number?][]).map(([id, fen, zuege, wertung, gespielt, themen, tag, nr]) => {
+    const r: Raetsel = { id, fen, zuege: zuege.split(' '), wertung, gespielt, themen: themen.split(' ') as Thema[], tag: tag === 1 }
+    if (nr !== undefined) r.eroeffnung = eroeffnungen[nr]
+    if (eigen) r.eigen = true
+    return r
+  })
+}
 
 let geladen: Promise<Raetsel[]> | null = null
 
 export function ladeAufgaben(): Promise<Raetsel[]> {
-  geladen ??= import('./aufgaben.json').then((m) =>
-    (m.default as unknown as Roh[]).map(([id, fen, zuege, wertung, gespielt, themen, tag]) => ({
-      id, fen, zuege: zuege.split(' '), wertung, gespielt, themen: themen.split(' ') as Thema[], tag: tag === 1,
-    })),
-  )
+  geladen ??= Promise.all([import('./aufgaben.json'), import('./eigene.json')]).then(([lichess, eigene]) => [...ausDaten(lichess.default), ...ausDaten(eigene.default, true)])
   // Nach einem Netzfehler darf der nächste Versuch neu laden.
   geladen.catch(() => (geladen = null))
   return geladen
+}
+
+/** Eigene Aufgaben heißen „z“ und dann die Partie auf Lichess mit der Nummer des Halbzugs davor. */
+export function lichessAdresse(r: Raetsel): string {
+  return r.eigen ? `https://lichess.org/${r.id.slice(1, 9)}#${Number(r.id.slice(9)) + 1}` : `https://lichess.org/training/${r.id}`
 }
 
 /** Farbe, mit der man die Aufgabe löst (der Gegner zieht zuerst). */
@@ -63,19 +80,42 @@ function streuwert(text: string): number {
   return h >>> 0
 }
 
+/** Die Aufgaben je Eröffnung, mit der ihre Partie begonnen hat. */
+export function jeEroeffnung(alle: Raetsel[]): Map<string, Raetsel[]> {
+  const je = new Map<string, Raetsel[]>()
+  for (const r of alle) {
+    if (!r.eroeffnung) continue
+    const liste = je.get(r.eroeffnung)
+    if (liste) liste.push(r)
+    else je.set(r.eroeffnung, [r])
+  }
+  return je
+}
+
+/** Woraus geübt wird: ein Thema oder die Aufgaben zu einer Eröffnung. */
+export type Fach = Thema | { eroeffnung: string }
+
+export function imFach(r: Raetsel, fach: Fach): boolean {
+  if (typeof fach !== 'string') return r.eroeffnung === fach.eroeffnung
+  // Die eigenen Aufgaben haben nur eine geschätzte Wertung und bleiben deshalb unter sich.
+  if (fach === 'eigen' || r.eigen) return fach === 'eigen' && r.eigen === true
+  return fach === 'mix' || r.themen.includes(fach)
+}
+
 /**
  * Die nächste Aufgabe zu einem Thema: nah an der eigenen Wertung und noch nicht gesehen.
  * Das Ergebnis ist fest, solange sich `gesehen` nicht ändert. So öffnet die Liste genau
  * die Aufgabe, die ihr Vorschaubild zeigt.
  */
-export function naechsteAufgabe(alle: Raetsel[], thema: Thema, wertung: number, gesehen: ReadonlySet<string>, ausser?: string): Raetsel | null {
-  const passend = alle.filter((r) => (thema === 'mix' || r.themen.includes(thema)) && r.id !== ausser)
+export function naechsteAufgabe(alle: Raetsel[], fach: Fach, wertung: number, gesehen: ReadonlySet<string>, ausser?: string): Raetsel | null {
+  const passend = alle.filter((r) => imFach(r, fach) && r.id !== ausser)
   const neu = passend.filter((r) => !gesehen.has(r.id))
   const liste = neu.length > 0 ? neu : passend
+  const name = typeof fach === 'string' ? fach : fach.eroeffnung
   let beste: Raetsel | null = null
   let besterWert = Infinity
   for (const r of liste) {
-    const wert = Math.abs(r.wertung - wertung) + (streuwert(r.id + thema) % 120)
+    const wert = Math.abs(r.wertung - wertung) + (streuwert(r.id + name) % 120)
     if (wert < besterWert) {
       besterWert = wert
       beste = r

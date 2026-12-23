@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import { spieleUci } from '../game/notation'
-import { aufgabeDesTages, aufgabenStellung, ladeAufgaben, loeserFarbe, naechsteAufgabe, neueWertung, pruefeZug, tagesZahl } from './aufgaben'
+import { aufgabeDesTages, aufgabenStellung, jeEroeffnung, ladeAufgaben, loeserFarbe, naechsteAufgabe, neueWertung, pruefeZug, tagesZahl } from './aufgaben'
+import { baueVerzeichnis } from '../eroeffnung/verzeichnis'
+import verzeichnis from '../eroeffnung/verzeichnis.json'
 import { bonusSekunden, bonusZiel, sturmFolge } from './sturm'
 import { LERNFOLGE, THEMEN, THEMEN_GRUPPEN, motive, type Thema } from './themen'
 
@@ -9,7 +11,7 @@ const alle = await ladeAufgaben()
 
 describe('Aufgabendaten (Lichess, CC0)', () => {
   it('jede Lösung ist Zug für Zug legal, und Matt-Aufgaben enden mit Matt', () => {
-    expect(alle.length).toBeGreaterThan(1500)
+    expect(alle.length).toBeGreaterThan(20_000)
     for (const r of alle) {
       const spiel = new Chess(r.fen)
       for (const uci of r.zuege) expect(spieleUci(spiel, uci), `${r.id}: ${uci}`).not.toBeNull()
@@ -20,7 +22,7 @@ describe('Aufgabendaten (Lichess, CC0)', () => {
         expect(r.zuege.length, r.id).toBe(Number(matt.slice(6)) * 2)
       }
     }
-  }, 60_000)
+  }, 120_000)
 
   it('jede Aufgabe kommt nur einmal vor und hat nur bekannte Themen', () => {
     expect(new Set(alle.map((r) => r.id)).size).toBe(alle.length)
@@ -32,6 +34,13 @@ describe('Aufgabendaten (Lichess, CC0)', () => {
       const passend = alle.filter((r) => r.themen.includes(t))
       expect(passend.length, t).toBeGreaterThanOrEqual(60)
     }
+  })
+
+  it('zu jeder Eröffnung im Verzeichnis gibt es Aufgaben', () => {
+    const { familien } = baueVerzeichnis(verzeichnis as unknown as Parameters<typeof baueVerzeichnis>[0])
+    const je = jeEroeffnung(alle)
+    for (const f of familien) expect(je.get(f.name)?.length ?? 0, f.name).toBeGreaterThanOrEqual(5)
+    expect([...je.keys()].filter((name) => !familien.some((f) => f.name === name))).toEqual([])
   })
 
   it('Weiß und Schwarz kommen beide häufig dran', () => {

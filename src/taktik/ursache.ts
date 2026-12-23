@@ -6,7 +6,7 @@ import { WERT, tauschgewinn } from '../coach/material'
 import { andere, eigeneReihe, feldAus, linieVon, profil, reiheVon } from '../coach/profil'
 import { DEN, DER, NAME, gross, liste } from '../coach/sprache'
 import { sanDeutsch } from '../game/notation'
-import { motive, type Thema } from './themen'
+import type { Thema } from './themen'
 
 export interface Ursache {
   text: string
@@ -276,15 +276,10 @@ export function ursachen(fehler: Move, loesung: Move[], themen: Thema[]): Ursach
   return funde.sort((a, b) => b.gewicht - a.gewicht).filter((f) => !arten.has(f.art) && arten.add(f.art)).slice(0, 2).map(({ text, felder }) => ({ text, felder }))
 }
 
-/** Das Motiv, das am meisten über die Idee verrät: „Ersticktes Matt“ sagt mehr als „Matt in 1“. */
-export function leitmotiv(themen: Thema[]): Thema {
-  const alle = motive(themen)
-  return alle.find((t) => !t.startsWith('mateIn') && t !== 'sacrifice') ?? alle.find((t) => t.startsWith('mateIn')) ?? alle[0]
-}
-
 /** Woran man das Motiv beim nächsten Mal erkennt. */
 export const SIGNAL: Record<Thema, string> = {
   mix: 'Prüf vor jedem Zug alle Schachs, Schlagzüge und Drohungen.',
+  eigen: 'Prüf nach jedem Zug des Gegners, was er damit ungedeckt oder offen gelassen hat.',
   opening: 'Hängt in der Eröffnung eine Figur oder steht der König noch in der Mitte, such nach Taktik.',
   middlegame: 'Such nach ungedeckten Figuren und einem offenen König. Dort steckt fast immer etwas.',
   endgame: 'Rechne im Endspiel jeden Bauernlauf bis zum Ende durch.',
@@ -292,6 +287,7 @@ export const SIGNAL: Record<Thema, string> = {
   pin: 'Stehen zwei Figuren des Gegners hintereinander, stell einen Läufer, Turm oder die Dame auf dieselbe Linie.',
   skewer: 'Steht der König vor einer anderen Figur auf einer Linie, gib dort Schach.',
   discoveredAttack: 'Steht eine deiner Figuren zwischen deiner Linienfigur und einem Ziel, prüf jeden Zug, mit dem sie droht.',
+  discoveredCheck: 'Steht deine eigene Figur zwischen deiner Linienfigur und dem König, such ihren stärksten Zug. Das Schach kommt von allein dazu.',
   doubleCheck: 'Zielt eine Linienfigur hinter deiner eigenen auf den König, prüf Abzüge, die selbst Schach geben.',
   hangingPiece: 'Schau nach jedem Zug des Gegners: Was hat er damit ungedeckt gelassen?',
   trappedPiece: 'Hat eine Figur des Gegners kaum noch Felder, nimm ihr zuerst die letzten und greif sie dann an.',
@@ -302,12 +298,31 @@ export const SIGNAL: Record<Thema, string> = {
   quietMove: 'Führt kein Schach und kein Schlagen zum Ziel, such den Zug, der die Fluchtwege nimmt.',
   intermezzo: 'Bevor du zurückschlägst: Gibt es ein Schach oder eine größere Drohung, die zuerst geht?',
   defensiveMove: 'Frag dich zuerst, was der Gegner droht. Such dann den Zug, der es verhindert und selbst etwas tut.',
+  xRayAttack: 'Stehen Figuren auf einer Linie hintereinander, rechne weiter: Was trifft oder deckt deine Figur, wenn die vordere weg ist?',
+  interference: 'Deckt eine Linienfigur etwas aus der Ferne, such ein Feld dazwischen, auf das du mit einer Drohung ziehen kannst.',
+  clearance: 'Steht dir eine eigene Figur im Weg, zieh sie mit Schach oder mit einer Drohung weg.',
+  zugzwang: 'Hat der Gegner kaum noch Züge, such einen Wartezug, der alles deckt. Dann muss er selbst nachgeben.',
+  attackingF2F7: 'Zielen zwei deiner Figuren auf f7 oder f2, prüf das Schlagen dort. Oft steht der König danach offen.',
+  kingsideAttack: 'Zähl am Königsflügel deine Angreifer und seine Verteidiger. Hast du mehr, rechne Schachs und Opfer durch.',
+  exposedKing: 'Fehlen dem König die Bauern davor, prüf zuerst jedes Schach.',
   mateIn1: 'Prüf jedes Schach. Welche Fluchtfelder bleiben dem König?',
   mateIn2: 'Zähl die Fluchtfelder des Königs. Das erste Schach muss ihm die letzten nehmen.',
   mateIn3: 'Beginn mit den Schachs, auf die der Gegner nur eine Antwort hat.',
+  mateIn4: 'Rechne zuerst die Züge, auf die der Gegner nur eine einzige Antwort hat.',
   backRankMate: 'Stehen vor dem König drei eigene Bauern und bewacht niemand die Grundreihe, such ein Turm- oder Damenschach dort.',
   smotheredMate: 'Ist der König von eigenen Figuren umstellt, such ein Springerschach.',
+  operaMate: 'Deckt dein Läufer ein Feld neben dem König auf der Grundreihe, bring dort den Turm oder die Dame hin.',
+  pillsburysMate: 'Steht die Linie vor dem König offen und bewacht dein Läufer die Ecke, such das Turmschach.',
+  anastasiaMate: 'Nimmt dein Springer dem König am Rand die Felder, such ein Schach auf der Randlinie. Oft geht ein Opfer voraus.',
+  arabianMate: 'Steht der König in der Ecke und dein Springer in der Nähe, such das Turmschach direkt neben ihm.',
+  epauletteMate: 'Stehen links und rechts vom König eigene Figuren, such ein Schach von vorn.',
+  bodenMate: 'Schneiden sich deine Läuferdiagonalen beim König, nimm den letzten Schutz weg, notfalls mit einem Opfer.',
   promotion: 'Steht dein Bauer kurz vor dem Ziel, prüf zuerst, ob er durchläuft oder eine Figur ablenkt.',
   advancedPawn: 'Ein Bauer auf der sechsten oder siebten Reihe ist eine Figur wert. Prüf jeden Zug, der ihm den Weg frei macht.',
   enPassant: 'Zieht ein Bauer zwei Felder neben deinen, prüf das Schlagen im Vorbeigehen.',
+  pawnEndgame: 'Zähl die Züge bis zur Umwandlung, deine und die des Gegners. Prüf dann, ob dein König näher herankommt.',
+  rookEndgame: 'Stell den Turm hinter den Freibauern, und sperr den gegnerischen König ab.',
+  queenEndgame: 'Rechne jedes Schach durch, und achte darauf, dass der Gegner nicht patt steht.',
+  bishopEndgame: 'Stell deine Bauern auf Felder, die der gegnerische Läufer nicht angreifen kann.',
+  knightEndgame: 'Prüf vor jedem Zug die Gabelfelder: Wohin kommt ein Springer mit Schach?',
 }

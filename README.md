@@ -16,10 +16,14 @@ Lernen steht vor Spielen.
 - **Lernmodus:** stellt vor jedem Zug eine Frage und gibt Tipps in drei Stufen.
 - **Felder-Ansicht:** schwache Felder, Außenposten, offene Diagonalen, gute und schlechte Läufer, Zentrum.
 - **20 Lektionen** mit einem Beispiel auf dem Brett und Aufgaben zum Mitspielen.
-- **5986 Taktikaufgaben** nach Themen, passend zu deiner Wertung, dazu Aufgabe des Tages und Aufgaben-Sturm.
+- **24.489 Taktikaufgaben** nach Themen, Mattbildern, Endspielen und nach 104 Eröffnungen, passend zu deiner Wertung,
+  dazu Aufgabe des Tages und Aufgaben-Sturm.
 - **Strategie:** ruhige Stellungen aus echten Partien. Plan erkennen, passenden Zug finden, Fortsetzung ansehen.
 - **Meine Fehler:** Fehler gegen Stockfish werden gemerkt, nach Art gezählt und in wachsenden Abständen wieder vorgelegt.
-- **16 Eröffnungen** von Anfang an, jeder Zug mit Begründung, erst mit Pfeilen und dann aus dem Kopf.
+- **51 Eröffnungskurse mit 134 Varianten** ab der Grundstellung, jeder Zug mit Begründung, erst mit Pfeilen und dann
+  aus dem Kopf. Danach spielst du von dort gegen Stockfish weiter.
+- **863 Eröffnungen zum Nachschlagen und Üben:** nach Namen oder Zügen suchen, Ideen für beide Seiten lesen und Zug
+  für Zug erkunden, was in echten Partien gespielt wird und was davon schwach ist.
 - **Partie-Analyse:** Kurve, Genauigkeit und die drei wichtigsten Fehler als Übung.
 - **Fortschritt:** Tagesserie, Wertung, Stärken und Schwächen, Vorschlag für die nächste Übung.
 
@@ -79,7 +83,7 @@ npm run test:e2e   # Browsertests mit Playwright: Desktop, Handy und fertiger Bu
 | `src/engine` | Stockfish im Web Worker, Netze, Spielstärken |
 | `src/taktik`, `src/strategie` | Aufgaben, Wertung, Auswahl |
 | `src/fehler` | Gedächtnis für eigene Fehler |
-| `src/eroeffnung` | Eröffnungsbuch, Ideen und Kurse |
+| `src/eroeffnung` | Eröffnungsbuch, Kurse, Verzeichnis und die Ideen dazu |
 | `src/lektionen`, `src/lernen` | Lektionen, Felder-Ansicht, Lernfragen |
 | `src/analyse`, `src/fortschritt` | Partie-Analyse und Statistik |
 | `src/bausteine`, `src/ton`, `src/haptik`, `src/speicher` | Oberfläche, Töne, Vibration, IndexedDB |
@@ -91,12 +95,19 @@ Fortschritt liegen in IndexedDB auf dem Gerät. Die Projektregeln stehen in [CLA
 Die Tests zu Claude benutzen eine nachgestellte Schnittstelle. Sie prüfen, was die App sendet und wie sie
 Antworten behandelt, nicht die Güte der Texte.
 
-Die Aufgaben wählt `scripts/build_puzzles.py` aus der Datenbank von Lichess aus:
+### Daten neu berechnen
 
-```bash
-pip install zstandard
-python3 scripts/build_puzzles.py lichess_db_puzzle.csv.zst src/taktik/aufgaben.json
-```
+Die Daten der App liegen fertig im Repository. Neu berechnen muss man sie nur, wenn sich an der Auswahl etwas ändern
+soll. Die Skripte brauchen Dateien von https://database.lichess.org und die Eröffnungsliste
+https://github.com/lichess-org/chess-openings. Wie sie aufgerufen werden, steht jeweils am Anfang der Datei.
+
+| Skript | Ergebnis |
+| --- | --- |
+| `scripts/aufgaben.mjs` | Taktikaufgaben aus der Aufgaben-Datenbank (`src/taktik/aufgaben.json`) |
+| `scripts/verzeichnis.mjs` | alle Eröffnungen und die üblichen Züge, gezählt in echten Partien, mit Stockfish geprüft |
+| `scripts/eroeffnungen.mjs` | Eröffnungsbuch für den Coach (`src/eroeffnung/buch.json`) |
+| `scripts/kurse_pruefen.mjs` | prüft jeden Zug der Eröffnungskurse mit Stockfish |
+| `scripts/stellungen.mjs` | ruhige Stellungen für das Strategie-Training |
 
 ## Veröffentlichung
 
@@ -106,5 +117,5 @@ bestanden sind, geht sie auf GitHub Pages online (`.github/workflows/schachtrain
 ## Lizenz
 
 Dieses Projekt steht unter der **GNU General Public License v3.0**, siehe [LICENSE](LICENSE), ebenso Stockfish.
-Die Taktikaufgaben stammen aus der [Lichess-Puzzle-Datenbank](https://database.lichess.org/#puzzles) (CC0).
+Taktikaufgaben, Partien und Eröffnungsnamen stammen aus den offenen [Datenbanken von Lichess](https://database.lichess.org) (CC0).
 Alle Quellen und Lizenzen: [NOTICE.md](NOTICE.md).

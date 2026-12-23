@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, Lightbulb, Pencil, RotateCcw, SkipForward } from 'lucide-react'
+import { BookOpen, ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, Lightbulb, Pencil, RotateCcw, SkipForward } from 'lucide-react'
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { LinienRaster } from '../bausteine/LinienRaster'
@@ -12,6 +12,7 @@ import { Stiftleiste } from '../brett/Stiftleiste'
 import { erklaereFolgezug, folgezuege } from '../coach/folge'
 import { niveauAusWertung } from '../coach/niveau'
 import { tipps } from '../coach/tipp'
+import { kurzVon } from '../eroeffnung/verzeichnis'
 import { offeneFehler } from '../fortschritt/statistik'
 import { uciVon, zugMitGrund } from '../game/notation'
 import { aufgabenAuftrag, type AufgabenText } from '../ki/auftrag'
@@ -23,12 +24,12 @@ import { warumUnerlaubt } from '../partie/regeln'
 import { geseheneAufgaben, merkeAktivitaet, useAktivitaeten } from '../speicher/aktivitaeten'
 import { einstellung, setzeEinstellung, useEinstellung } from '../speicher/einstellungen'
 import { useNiveau } from '../speicher/niveau'
-import { aufgabeDesTages, loeserFarbe, naechsteAufgabe, neueWertung, type Raetsel } from '../taktik/aufgaben'
+import { aufgabeDesTages, lichessAdresse, loeserFarbe, naechsteAufgabe, neueWertung, type Fach, type Raetsel } from '../taktik/aufgaben'
 import { ANFANG, neuesErgebnis, restZuege, stellung, weiter, werIstDran, type Ereignis, type Ergebnis, type Phase } from '../taktik/loesen'
 import { useAufgaben } from '../taktik/nutzung'
 import { THEMA_ICON } from '../taktik/symbole'
 import { THEMEN, THEMEN_GRUPPEN, istThema, motive, type Thema } from '../taktik/themen'
-import { SIGNAL, leitmotiv, ursachen, type Ursache } from '../taktik/ursache'
+import { SIGNAL, ursachen, type Ursache } from '../taktik/ursache'
 import { bereiteVor, erklaereFehler, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
 
@@ -43,12 +44,17 @@ const TIPP_FARBE = 'var(--brett-tipp)'
 /** Übersprungene Aufgaben kommen erst nach einem Neustart der App wieder dran. */
 const uebersprungen = new Set<string>()
 
-type Quelle = { art: 'thema'; thema: Thema } | { art: 'tag' } | { art: 'verlauf' } | { art: 'fehler' }
+type Quelle = { art: 'thema'; thema: Thema } | { art: 'eroeffnung'; name: string } | { art: 'tag' } | { art: 'verlauf' } | { art: 'fehler' }
 
-function naechsteZu(alle: Raetsel[], thema: Thema, ausser?: string): Raetsel | null {
+/** Adresse der nächsten Aufgabe aus diesem Thema oder dieser Eröffnung. */
+function naechsteAdresse(alle: Raetsel[], fach: Fach, ausser?: string): string | null {
   const { wertung } = einstellung('taktikWertung')
-  return naechsteAufgabe(alle, thema, wertung, new Set([...geseheneAufgaben(), ...uebersprungen]), ausser)
+  const r = naechsteAufgabe(alle, fach, wertung, new Set([...geseheneAufgaben(), ...uebersprungen]), ausser)
+  return r && `/aufgaben/${typeof fach === 'string' ? `t/${fach}` : `e/${kurzVon(fach.eroeffnung)}`}/${r.id}`
 }
+
+/** Nach der Aufgabe des Tages geht es bunt gemischt weiter. */
+const fachVon = (q: Quelle): Fach => (q.art === 'thema' ? q.thema : q.art === 'eroeffnung' ? { eroeffnung: q.name } : 'mix')
 
 /** Findet zur Adresse die Aufgabe. */
 export function AufgabeSeite() {
@@ -58,13 +64,14 @@ export function AufgabeSeite() {
   const [heute] = useState(() => new Date())
   /** „Nochmal“ beginnt dieselbe Aufgabe von vorn. */
   const [runde, setRunde] = useState(0)
-  const quelle: Quelle = art === 'tag' ? { art: 'tag' } : art === 't' && a && istThema(a) ? { art: 'thema', thema: a } : art === 'fehler' ? { art: 'fehler' } : { art: 'verlauf' }
-  const id = art === 't' ? b : art === 'tag' ? undefined : a
+  const eroeffnung = useMemo(() => (art === 'e' ? alle?.find((r) => r.eroeffnung && kurzVon(r.eroeffnung) === a)?.eroeffnung : undefined), [alle, art, a])
+  const quelle: Quelle = art === 'tag' ? { art: 'tag' } : art === 't' && a && istThema(a) ? { art: 'thema', thema: a } : eroeffnung ? { art: 'eroeffnung', name: eroeffnung } : art === 'fehler' ? { art: 'fehler' } : { art: 'verlauf' }
+  const id = art === 't' || art === 'e' ? b : art === 'tag' ? undefined : a
   const raetsel = !alle ? null : quelle.art === 'tag' ? aufgabeDesTages(alle, heute) : (alle.find((r) => r.id === id) ?? null)
 
   // Ohne Kennung in der Adresse wird die passende Aufgabe gesucht.
   const ziel = !alle || raetsel ? null
-    : quelle.art === 'thema' ? `/aufgaben/t/${quelle.thema}/${naechsteZu(alle, quelle.thema)?.id ?? ''}`
+    : quelle.art === 'thema' || quelle.art === 'eroeffnung' ? (naechsteAdresse(alle, fachVon(quelle)) ?? '/aufgaben')
       : quelle.art === 'fehler' && !id && offeneFehler(aktivitaeten).length > 0 ? `/aufgaben/fehler/${offeneFehler(aktivitaeten)[0]}`
         : '/aufgaben'
   useEffect(() => {
@@ -105,8 +112,9 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   function werte(ergebnis: Ergebnis) {
     let aenderung: number | null = null
     let wertung = eigene.wertung
-    // Mit Tipp gelöst oder schon einmal gesehen: Das ist Übung und ändert die Wertung nicht.
-    if (!wiederholt && ergebnis !== 'hilfe') {
+    // Mit Tipp gelöst oder schon einmal gesehen: Das ist Übung und ändert die Wertung nicht. Bei den eigenen
+    // Aufgaben ist die Schwierigkeit nur geschätzt.
+    if (!wiederholt && ergebnis !== 'hilfe' && !r.eigen) {
       const neu = neueWertung(eigene, r.wertung, ergebnis === 'geloest')
       aenderung = neu.wertung - eigene.wertung
       wertung = neu.wertung
@@ -197,13 +205,12 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
       return
     }
     if (quelle.art === 'verlauf') return zurueck('/aufgaben/verlauf')
-    const thema = quelle.art === 'thema' ? quelle.thema : 'mix'
     if (!fertig && stand.fehler === 0) uebersprungen.add(r.id)
-    const n = naechsteZu(alle, thema, r.id)
-    if (n) gehe(`/aufgaben/t/${thema}/${n.id}`, { ersetzen: true, art: 'gleich' })
+    const n = naechsteAdresse(alle, fachVon(quelle), r.id)
+    if (n) gehe(n, { ersetzen: true, art: 'gleich' })
   }
 
-  const titel = quelle.art === 'tag' ? 'Aufgabe des Tages' : quelle.art === 'fehler' ? 'Fehler wiederholen' : quelle.art === 'verlauf' ? 'Aufgabe wiederholen' : (
+  const titel = quelle.art === 'tag' ? 'Aufgabe des Tages' : quelle.art === 'fehler' ? 'Fehler wiederholen' : quelle.art === 'verlauf' ? 'Aufgabe wiederholen' : quelle.art === 'eroeffnung' ? quelle.name : (
     <button type="button" onClick={() => setThemenOffen(true)} aria-haspopup="dialog" className="relative -mx-1.5 flex max-w-full items-center gap-1 rounded-[8px] px-1.5 before:absolute before:-inset-x-1 before:-inset-y-2.5 hover:bg-karte">
       <span className="truncate">{THEMEN[quelle.thema].name}</span>
       <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-weg" strokeWidth={2.4} />
@@ -214,7 +221,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   return (
     <>
       <BrettSeite
-        kopf={<Kopf titel={titel} unter={wiederholt ? 'Wiederholung, ohne Wertung' : `Deine Wertung: ${eigene.wertung}`} ziel="/aufgaben" />}
+        kopf={<Kopf titel={titel} unter={wiederholt ? 'Wiederholung, ohne Wertung' : r.eigen ? 'Übung ohne Wertung' : `Deine Wertung: ${eigene.wertung}`} ziel={quelle.art === 'eroeffnung' ? '/aufgaben/eroeffnungen' : '/aufgaben'} />}
         brett={(
           <Brett
             fen={fen}
@@ -358,7 +365,7 @@ function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrun
         <div className="flex-1">
           <h2 className="text-[19px] leading-6 font-semibold">{aufgedeckt ? 'Das war die Lösung' : sauber ? 'Gelöst' : 'Am Ende gefunden'}</h2>
           <p className="text-[14px] leading-[18px] text-leise">
-            {gewertet?.ergebnis === 'hilfe' ? 'Mit Tipp gelöst, deine Wertung bleibt gleich.' : `Aufgabe mit Wertung ${r.wertung}, ${r.gespielt.toLocaleString('de-DE')} mal gespielt`}
+            {gewertet?.ergebnis === 'hilfe' ? 'Mit Tipp gelöst, deine Wertung bleibt gleich.' : r.eigen ? `Aus einer echten Partie, geprüft von Stockfish. Schwierigkeit geschätzt: ${r.wertung}` : `Aufgabe mit Wertung ${r.wertung}, ${r.gespielt.toLocaleString('de-DE')} mal gespielt`}
           </p>
         </div>
         {aenderung !== null && <span aria-label={`Wertung ${aenderung >= 0 ? 'plus' : 'minus'} ${Math.abs(aenderung)}`} className={`text-[22px] font-semibold tabular-nums ${aenderung >= 0 ? 'text-gut' : 'text-schlecht'}`}>{aenderung >= 0 ? '+' : '−'}{Math.abs(aenderung)}</span>}
@@ -379,10 +386,13 @@ function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrun
         </section>
       )}
       {ki.text?.versuch && <p className="ki-text text-[16px] leading-[22px]"><b className="font-semibold">Dein Versuch: </b>{ki.text.versuch}</p>}
-      <p key={ki.text?.merksatz ? 'ki' : 'app'} className={`text-[16px] leading-[22px] ${ki.text?.merksatz ? 'ki-text' : ''}`}><b className="font-semibold">Beim nächsten Mal: </b>{ki.text?.merksatz ?? SIGNAL[leitmotiv(r.themen)]}</p>
+      <p key={ki.text?.merksatz ? 'ki' : 'app'} className={`text-[16px] leading-[22px] ${ki.text?.merksatz ? 'ki-text' : ''}`}><b className="font-semibold">Beim nächsten Mal: </b>{ki.text?.merksatz ?? SIGNAL[motiv[0]]}</p>
       {ki.phase !== 'aus' && <div className="-mt-3"><KiFuss stand={ki} /></div>}
       <p className="text-[16px] leading-[22px]"><b className="font-semibold">{THEMEN[motiv[0]].name}: </b>{THEMEN[motiv[0]].text}{motiv.length > 1 && <span className="text-leise"> Außerdem: {motiv.slice(1).map((t) => THEMEN[t].name).join(', ')}.</span>}</p>
-      <a href={`https://lichess.org/training/${r.id}`} target="_blank" rel="noopener noreferrer" className="flex min-h-9 items-center gap-1.5 self-start text-[14px] text-weg"><ExternalLink aria-hidden="true" className="size-4" />Aufgabe auf Lichess öffnen</a>
+      <div className="flex flex-col items-start">
+        {r.eroeffnung && <a href={`#/lernen/verzeichnis/${kurzVon(r.eroeffnung)}`} className="flex min-h-9 items-center gap-1.5 text-[14px] text-weg"><BookOpen aria-hidden="true" className="size-4" />So begann die Partie: {r.eroeffnung}</a>}
+        <a href={lichessAdresse(r)} target="_blank" rel="noopener noreferrer" className="flex min-h-9 items-center gap-1.5 text-[14px] text-weg"><ExternalLink aria-hidden="true" className="size-4" />{r.eigen ? 'Partie auf Lichess ansehen' : 'Aufgabe auf Lichess öffnen'}</a>
+      </div>
     </div>
   )
 }
@@ -395,7 +405,7 @@ function ThemenBlatt({ offen, onZu, aktuell }: { offen: boolean; onZu: () => voi
   const zeile = (t: Thema) => <Zeile key={t} icon={THEMA_ICON[t]} titel={THEMEN[t].name} pfeil={false} wert={t === aktuell ? <CircleCheck aria-label="Ausgewählt" className="size-5 text-weg" /> : undefined} onClick={() => waehle(t)} />
   return (
     <Blatt titel="Thema wählen" offen={offen} onZu={onZu}>
-      <Liste>{zeile('mix')}</Liste>
+      <Liste>{zeile('mix')}{zeile('eigen')}</Liste>
       {THEMEN_GRUPPEN.map((g) => (
         <section key={g.titel}>
           <Ueberschrift>{g.titel}</Ueberschrift>

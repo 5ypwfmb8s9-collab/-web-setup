@@ -2,8 +2,8 @@ import { Chess, type Move } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { spieleUci } from '../game/notation'
 import roh from './aufgaben.json'
-import { THEMEN, type Thema } from './themen'
-import { SIGNAL, leitmotiv, ursachen, zwischen } from './ursache'
+import { THEMEN, motive, type Thema } from './themen'
+import { SIGNAL, ursachen, zwischen } from './ursache'
 
 /** Eine Aufgabe: Stellung vor dem Fehler des Gegners und alle Züge in UCI. */
 function gruende(fen: string, zuege: string, themen = 'middlegame') {
@@ -12,7 +12,7 @@ function gruende(fen: string, zuege: string, themen = 'middlegame') {
   return ursachen(alle[0], alle.slice(1), themen.split(' ') as Thema[])
 }
 const zu = (id: string) => {
-  const r = (roh as unknown as [string, string, string, number, number, string][]).find((x) => x[0] === id)!
+  const r = (roh.aufgaben as unknown as [string, string, string, number, number, string][]).find((x) => x[0] === id)!
   return gruende(r[1], r[2], r[5]).map((u) => u.text)
 }
 
@@ -44,7 +44,7 @@ describe('Warum war die Taktik möglich?', () => {
   it('findet zu fast jeder Aufgabe einen Grund, und jede Aussage stimmt mit der Stellung überein', () => {
     const NAMEN = { König: 'k', Dame: 'q', Turm: 'r', Läufer: 'b', Springer: 'n', Bauer: 'p', Bauern: 'p' } as const
     let mitGrund = 0
-    const auswahl = (roh as unknown as [string, string, string, number, number, string][]).filter((_, i) => i % 7 === 0)
+    const auswahl = (roh.aufgaben as unknown as [string, string, string, number, number, string][]).filter((_, i) => i % 7 === 0)
     for (const [id, fen, uci, , , themen] of auswahl) {
       const spiel = new Chess(fen)
       const alle = uci.split(' ').map((z) => spieleUci(spiel, z)!) as Move[]
@@ -84,9 +84,10 @@ describe('Hilfen', () => {
     expect(zwischen('a1', 'a2')).toEqual([])
   })
   it('nennt das aussagekräftigste Motiv und zu jedem eine Regel', () => {
-    expect(leitmotiv(['mateIn1', 'opening', 'smotheredMate'])).toBe('smotheredMate')
-    expect(leitmotiv(['mateIn2', 'middlegame', 'sacrifice'])).toBe('mateIn2')
-    expect(leitmotiv(['middlegame'])).toBe('middlegame')
+    expect(motive(['mateIn1', 'opening', 'smotheredMate'])[0]).toBe('smotheredMate')
+    expect(motive(['mateIn2', 'middlegame', 'sacrifice'])[0]).toBe('mateIn2')
+    expect(motive(['middlegame'])[0]).toBe('middlegame')
+    expect(motive(['endgame', 'rookEndgame'])[0]).toBe('rookEndgame')
     for (const t of Object.keys(THEMEN) as Thema[]) expect(SIGNAL[t], t).toMatch(/[.?]$/)
   })
 })

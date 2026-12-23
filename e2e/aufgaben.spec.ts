@@ -43,6 +43,24 @@ test('Thema wechseln stellt sofort eine neue Aufgabe aufs Brett', async ({ page 
   expect((await aufgabeAufDemBrett(page)).themen).toContain('mateIn2')
 })
 
+test('Taktik nach Eröffnung: suchen, lösen, und die gelernte Eröffnung steht oben', async ({ page }) => {
+  await oeffne(page, '/aufgaben', { einstellungen: { eroeffnungen: ['italienisch:0'] as never } })
+  await page.getByRole('link', { name: /^Taktik nach Eröffnung/ }).click()
+  await expect(page.getByRole('heading', { name: 'Deine Eröffnungen' })).toBeVisible()
+  await expect(page.locator('a[href*="/aufgaben/e/"]').first()).toContainText('Italienische Partie')
+
+  await page.getByRole('searchbox', { name: 'Eröffnung suchen' }).fill('wiener')
+  await page.getByRole('link', { name: /^Wiener Partie/ }).click()
+  const erste = await aufgabeAufDemBrett(page)
+  expect(erste.eroeffnung).toBe('Wiener Partie')
+  await loese(page, erste)
+  await expect(page.getByRole('link', { name: 'So begann die Partie: Wiener Partie' })).toHaveAttribute('href', '#/lernen/verzeichnis/wiener-partie')
+  // Danach geht es mit derselben Eröffnung weiter.
+  await knopf(page, 'Nächste Aufgabe').click()
+  await expect(page).not.toHaveURL(new RegExp(erste.id))
+  expect((await aufgabeAufDemBrett(page)).eroeffnung).toBe('Wiener Partie')
+})
+
 test('Schwarz am Zug: gedrehtes Brett, falscher Zug wird erklärt, danach geht es weiter', async ({ page }) => {
   await oeffne(page, '/aufgaben/id/q3oXU')
   await expect(page.getByRole('grid', { name: 'Schachbrett, Schwarz unten' })).toBeVisible()

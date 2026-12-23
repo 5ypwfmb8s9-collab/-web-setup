@@ -365,7 +365,8 @@ export function aufgabenAuftrag({ r, zuege, versuch, gruende, ursachen, aufgedec
     bau: () => {
       const akte = new Akte(ich)
       akte.schreibe(`${kopfzeile(ich, niveau)} Die Aufgabe stammt aus einer echten Partie.`, aufgedeckt ? 'Der Spieler hat sich die Lösung zeigen lassen.' : 'Der Spieler hat die Lösung gefunden.')
-      akte.schreibe(`Motive laut Lichess: ${motive(r.themen).map((t) => THEMEN[t].name).join(', ')}.`)
+      const motivnamen = motive(r.themen).map((t) => THEMEN[t].name)
+      if (motivnamen.length > 0) akte.schreibe(`${r.eigen ? 'Motive' : 'Motive laut Lichess'}: ${motivnamen.join(', ')}.`)
       akte.stellung(davor.after, 'Stellung der Aufgabe')
       akte.schreibe('', `Letzter Zug des Gegners: ${sanDeutsch(davor.san)} (${akte.wirkung(davor, null, 3)})`)
       akte.schreibe('', 'Lösung:')
