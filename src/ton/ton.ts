@@ -33,20 +33,34 @@ export function setzeTonSitzung(): void {
   }
 }
 
+/**
+ * Treffen Töne zusammen, können sie zu laut werden. Bis 0,8 bleibt alles unverändert, darüber wird sanft abgerundet.
+ * Der Kompressor des Browsers taugt dafür nicht: Er startet zugedrückt, verschluckt den Knack der ersten Töne und
+ * verzögert jeden Ton um 6 ms.
+ */
+export function begrenze(wert: number): number {
+  const a = Math.abs(wert)
+  return a <= 0.8 ? wert : Math.sign(wert) * (0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18))
+}
+/** Die Kurve kennt nur Werte von -1 bis 1. Halb so laut hinein passt auch das Doppelte noch darauf. */
+const KURVE = Float32Array.from({ length: 4097 }, (_, i) => begrenze((i / 2048 - 1) * 2))
+
+/** Alle Töne laufen hierdurch zum Lautsprecher. */
+export function baueAusgang(c: BaseAudioContext): AudioNode {
+  const grenze = c.createWaveShaper()
+  grenze.curve = KURVE
+  const laut = c.createGain()
+  laut.gain.value = 0.95 / 2
+  laut.connect(grenze).connect(c.destination)
+  return laut
+}
+
 function hole(): AudioContext | null {
   if (ctx) return ctx
   if (typeof AudioContext === 'undefined') return null
   setzeTonSitzung()
   ctx = new AudioContext({ latencyHint: 'interactive' })
-  const grenze = ctx.createDynamicsCompressor()
-  grenze.threshold.value = -9
-  grenze.ratio.value = 8
-  grenze.attack.value = 0.002
-  grenze.release.value = 0.08
-  const laut = ctx.createGain()
-  laut.gain.value = 0.95
-  laut.connect(grenze).connect(ctx.destination)
-  ausgang = laut
+  ausgang = baueAusgang(ctx)
   void ladeFiguren(ctx)
   return ctx
 }

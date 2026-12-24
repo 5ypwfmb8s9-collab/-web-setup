@@ -36,9 +36,12 @@ chess.com bekannten Farb- und Zeichensprache. Bilder oder Töne von chess.com si
 
 Signale wie „richtig“ oder das Ende einer Partie erzeugt die App selbst (`src/ton/klang.ts`).
 
-Die Töne der Figuren (`src/ton/figuren.wav`) sind aus einer Aufnahme von freesound.org geschnitten, auf der eine
-Spielfigur auf ein Brett gesetzt wird. Sie ist gemeinfrei ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)):
-Aufnahme von zachrau, https://freesound.org/s/556387/
+Die Töne der Figuren (`src/ton/figuren.wav`) sind aus Aufnahmen von freesound.org geschnitten, auf denen Figuren und
+Steine auf ein Brett gesetzt werden. Alle sind gemeinfrei ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)):
+
+- Schlag: Spielfigur, Aufnahme von zachrau, https://freesound.org/s/556387/
+- Knacken: Go-Steine, Aufnahme von Hongsungbock, https://freesound.org/s/840425/
+- Knistern: kleine Schachfiguren, Aufnahme von IENBA, https://freesound.org/s/849792/
 
 Geschnitten, im Klang leicht angepasst und vom Nachhall befreit mit `scripts/figurentoene.py`.
 
