@@ -19,7 +19,7 @@ import { stufeZu } from '../engine/stufen'
 import { eroeffnungDer } from '../eroeffnung/buch'
 import { planAuftrag, zugAuftrag } from '../ki/auftrag'
 import { useKiText } from '../ki/useKiText'
-import { erzeugeLernfrage, type Lernfrage } from '../lernen/frage'
+import { NENNT_ZUEGE, erzeugeLernfrage, type Lernfrage } from '../lernen/frage'
 import type { FelderArt } from '../lernen/felderArten'
 import { markierungen } from '../lernen/markierungen'
 import { erzeugePlanfrage } from '../lernen/planfrage'
@@ -251,9 +251,8 @@ function Partie({ z }: { z: PartieZustand }) {
   }, [v, z.urteile, z.zuege, gezeigt])
 
   // Hat der Coach zu dieser Stellung schon Züge gezeigt, zählt der nächste eigene nicht für die Elo.
-  const geholfenBei = useRef(-1)
   const zeigtZuege = live && amZug && (tippStufe > 0 || (reiter === 'naechste' && Boolean(ideen?.ideen.length)))
-  useEffect(() => { if (zeigtZuege) geholfenBei.current = anzahl }, [zeigtZuege, anzahl])
+  useEffect(() => { if (zeigtZuege) partie.merkeHilfe() }, [zeigtZuege, anzahl])
 
   const pfeile: Pfeil[] = []
   if (tippAktiv?.pfeil) pfeile.push({ ...tippAktiv.pfeil, farbe: 'gruen' })
@@ -319,7 +318,7 @@ function Partie({ z }: { z: PartieZustand }) {
             amZug={!inDerZeit && amZug ? ich : null}
             onZug={(von, nach, um) => {
               setMeldung(null)
-              return partie.ziehe(von, nach, um, geholfenBei.current === anzahl) !== null
+              return partie.ziehe(von, nach, um) !== null
             }}
             onUnerlaubt={(von, nach) => {
               spiele('unerlaubt')
@@ -383,8 +382,7 @@ function Partie({ z }: { z: PartieZustand }) {
                 <LernFrage
                   key={anzahl}
                   frage={offeneFrage}
-                  // Nur diese beiden Fragen nennen in Tipp und Erklärung einen guten Zug.
-                  onHilfe={() => { if (offeneFrage.art === 'plan' || offeneFrage.art === 'beute') geholfenBei.current = anzahl }}
+                  onHilfe={() => { if (NENNT_ZUEGE.has(offeneFrage.art)) partie.merkeHilfe() }}
                   onFertig={() => { setFrageFertig(anzahl); setFrageOffen(null) }}
                 />
               ) : reiter === 'naechste' && !z.ende ? (

@@ -46,12 +46,12 @@ export function EloTafel({ z }: { z: PartieZustand }) {
           {hier?.mitHilfe && (
             <p className="font-medium">
               {stammVon(z.id) !== z.id
-                ? 'Hier hast du nach dem Ende von einer früheren Stellung aus weitergespielt. Solche Partien zählen nicht zu deinem Schnitt.'
-                : 'In dieser Partie hat der Coach fast alle Züge gezeigt, deshalb zählt sie nicht zu deinem Schnitt. Spiel einmal ohne „Dein Plan“, dann siehst du, wie stark du allein bist.'}
+                ? 'Hier hast du nach dem Ende noch einmal weitergespielt. Deshalb zählt die Partie nicht zu deinem Schnitt.'
+                : `Allein gefunden hast du hier weniger als ${MINDEST_ZUEGE} Züge. Deshalb zählt die Partie nicht zu deinem Schnitt.`}
             </p>
           )}
           <p>Stockfish misst, wie viel Gewinnchance deine Züge gekostet haben. Die Zahl zeigt, bei welcher Elo Spieler auf Lichess im Schnitt genauso ziehen. Ob du gewonnen hast, spielt keine Rolle.</p>
-          <p>Es zählen nur Züge, die du allein gefunden hast. Hat der Coach vorher Züge gezeigt, zählt deiner nicht. Nimmst du einen zurück, zählt der erste Versuch.</p>
+          <p>Es zählen nur Züge, die du allein findest. Hat der Coach vorher Züge gezeigt, zählt deiner nicht. Nimmst du einen zurück, zählt der erste Versuch.</p>
           <p>Eine einzelne Partie kann um 400 Punkte danebenliegen, der Schnitt aus zehn Partien ist genauer. Auf chess.com ist die Zahl bei gleicher Stärke meist etwas niedriger.</p>
         </div>
       </Blatt>

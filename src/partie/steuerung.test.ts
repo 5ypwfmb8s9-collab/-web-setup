@@ -227,26 +227,28 @@ describe('Partie gegen Stockfish', () => {
 
   describe('merkt sich für die Elo', () => {
     /** Ein eigener Zug, die Antwort und beide Urteile. */
-    async function zug(uci: string, davor: string[], antwort: string, cp: number, geholfen = false) {
+    async function zug(uci: string, davor: string[], antwort: string, cp: number) {
       a.antworte(davor, 30)
       await ruhe()
-      a.p.ziehe(uci.slice(0, 2) as Square, uci.slice(2) as Square, undefined, geholfen)
+      a.p.ziehe(uci.slice(0, 2) as Square, uci.slice(2) as Square)
       await ruhe()
       a.antworte([...davor, uci], -cp)
       a.antworte([...davor, uci, antwort], cp)
       await ruhe()
     }
+    const gezaehlt = () => eigeneWertungen(a.p.zustand()!, 0, true).length
 
-    it('Züge, zu denen der Coach etwas gezeigt hatte', async () => {
+    it('Züge, zu denen der Coach etwas gezeigt hatte, auch über das Schließen der App hinweg', async () => {
       a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
       await zug('e2e4', [], 'e7e5', 30)
-      await zug('g1f3', ['e2e4', 'e7e5'], 'b8c6', 30, true)
-      expect(a.p.zustand()?.hilfen).toEqual([2])
-      expect(eigeneWertungen(a.p.zustand()!, 0, false)).toHaveLength(2)
-      expect(eigeneWertungen(a.p.zustand()!, 0, true)).toHaveLength(1)
-      const b = aufbau()
+      a.p.merkeHilfe()
+      // Der Tipp ist gesehen, der Zug noch nicht gespielt. So geht es nach dem nächsten Öffnen weiter.
+      const b = aufbau(['b8c6'])
       b.p.lade(JSON.parse(JSON.stringify(a.gesichert.at(-1))))
       expect(b.p.zustand()?.hilfen).toEqual([2])
+      await zug('g1f3', ['e2e4', 'e7e5'], 'b8c6', 30)
+      expect(eigeneWertungen(a.p.zustand()!, 0, false)).toHaveLength(2)
+      expect(gezaehlt()).toBe(1)
     })
 
     it('beim Zurücknehmen den ersten Versuch, aber nicht den zweiten', async () => {
@@ -254,16 +256,47 @@ describe('Partie gegen Stockfish', () => {
       await zug('g2g4', [], 'e7e5', -150)
       const erster = a.p.zustand()!.urteile[0]!
       a.p.zurueck()
-      expect(a.p.zustand()).toMatchObject({ hilfen: [0], verworfen: [{ gewinnVorher: erster.gewinnVorher, verlust: erster.verlust }] })
+      expect(a.p.zustand()?.verworfen).toEqual([{ gewinnVorher: erster.gewinnVorher, verlust: erster.verlust }])
       a.p.ziehe('e2', 'e4')
       await ruhe()
       a.antworte(['e2e4'], -30)
       await ruhe()
-      expect(eigeneWertungen(a.p.zustand()!, 0, true)).toEqual([])
+      expect(gezaehlt()).toBe(0)
       // Auch wer es ein drittes Mal versucht, wird nur nach dem ersten Mal beurteilt.
       a.p.zurueck()
       expect(a.p.zustand()?.verworfen).toHaveLength(1)
-      expect(a.gesichert.at(-1)).toMatchObject({ hilfen: [0], verworfen: [{ verlust: erster.verlust }] })
+      const b = aufbau()
+      b.p.lade(JSON.parse(JSON.stringify(a.gesichert.at(-1))))
+      b.p.ziehe('d2', 'd4')
+      expect(b.p.zustand()?.hilfen).toEqual([0])
+    })
+
+    it('jede Stellung nur einmal, wenn man weit zurückgeht und dasselbe noch einmal spielt', async () => {
+      a = aufbau(['e7e5', 'b8c6', 'e7e5', 'g8f6'])
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      await zug('e2e4', [], 'e7e5', 30)
+      await zug('g1f3', ['e2e4', 'e7e5'], 'b8c6', 30)
+      a.p.weiterAb(0)
+      expect(a.p.zustand()?.verworfen).toHaveLength(2)
+      a.p.ziehe('e2', 'e4')
+      await ruhe()
+      a.p.ziehe('g1', 'f3')
+      await ruhe()
+      // Beide Züge sind Wiederholungen und stehen schon bei den zurückgenommenen.
+      expect(a.p.zustand()?.hilfen).toEqual([0, 2])
+      // Stockfish hat diesmal anders geantwortet. Ab hier ist alles neu.
+      a.p.ziehe('f1', 'c4')
+      expect(a.p.zustand()?.hilfen).toEqual([0, 2])
+    })
+
+    it('nach einem Vertipper, den man sofort zurücknimmt, den nächsten Zug', async () => {
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      a.antworte([], 30)
+      await ruhe()
+      a.p.ziehe('g2', 'g4')
+      a.p.zurueck()
+      a.p.ziehe('e2', 'e4')
+      expect(a.p.zustand()).toMatchObject({ hilfen: [], verworfen: [] })
     })
 
     it('nichts aus der alten Partie, wenn man nach dem Ende weiterspielt', async () => {
@@ -271,7 +304,24 @@ describe('Partie gegen Stockfish', () => {
       await zug('g2g4', [], 'e7e5', -150)
       a.p.aufgeben()
       a.p.weiterAb(0)
-      expect(a.p.zustand()).toMatchObject({ verworfen: [], hilfen: [0] })
+      expect(a.p.zustand()).toMatchObject({ verworfen: [], verlassen: [] })
+    })
+
+    it('auch den letzten Zug vor dem Aufgeben, selbst wenn man die Seite gleich verlässt', async () => {
+      a = aufbau([])
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      a.antworte([], 30, 'e2e4')
+      await ruhe()
+      a.p.ziehe('g2', 'g4')
+      a.p.aufgeben()
+      a.p.pausiere()
+      expect(a.beendet.map((z) => z.urteile[0])).toEqual([null])
+      await ruhe()
+      a.antworte(['g2g4'], 150)
+      await ruhe()
+      expect(a.beendet).toHaveLength(2)
+      expect(a.beendet[1].urteile[0]).not.toBeNull()
+      expect(a.beendet[1].id).toBe(a.beendet[0].id)
     })
   })
 

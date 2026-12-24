@@ -20,6 +20,9 @@ export interface Lernfrage {
   tipps: [string, string, string]
 }
 
+/** Diese Fragen nennen in Tipp und Erklärung eigene Züge. Wer sie öffnet, findet den nächsten Zug nicht mehr allein. */
+export const NENNT_ZUEGE: ReadonlySet<Lernfrage['art']> = new Set(['plan', 'beute', 'schach'])
+
 /** Feste, aber abwechslungsreiche Auswahl: dieselbe Stellung ergibt immer dieselbe Frage. */
 export function streuung(text: string): number {
   let h = 7

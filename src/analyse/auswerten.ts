@@ -5,7 +5,7 @@ import { partie } from '../partie/laufend'
 import { merkeAktivitaet } from '../speicher/aktivitaeten'
 import { ladeBuch, theorieZug } from '../eroeffnung/buch'
 import { einstellung } from '../speicher/einstellungen'
-import { partieMerken, type GespeichertePartie } from '../speicher/partien'
+import { partieLesen, partieMerken, type GespeichertePartie } from '../speicher/partien'
 import { FASSUNG, analysierePartie, type PartieAnalyse } from './partie'
 
 const JE_STELLUNG = {
@@ -42,7 +42,8 @@ export async function wertePartieAus(p: GespeichertePartie, fortschritt: (anteil
     ;(suche as Suche | null)?.verwerfen()
     return null
   }
-  await partieMerken({ ...p, auswertung: ergebnis })
+  // Inzwischen kann das Urteil über den letzten Zug dazugekommen sein. Ergänzt wird, was jetzt gespeichert ist.
+  await partieMerken({ ...((await partieLesen(p.id)) ?? p), auswertung: ergebnis })
   merkeAktivitaet({ typ: 'analyse', thema: 'analyse', richtig: true })
   return ergebnis
 }
