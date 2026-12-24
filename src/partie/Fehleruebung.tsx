@@ -41,7 +41,7 @@ export function Fehleruebung({ z, davor, kiAuftrag, niveau, nummer, ende, onZuru
     gemeldet.current = true
     onErgebnis?.(sauber)
   }
-  const [versuch, setVersuch] = useState<{ zug: Move; ausgang: 'prueft' | 'gut' | 'schlecht' } | null>(null)
+  const [versuch, setVersuch] = useState<{ zug: Move; ausgang: 'prueft' | 'gut' | 'schlecht' | 'ungeprueft' } | null>(null)
   const [aufBrett, setAufBrett] = useState<Move | null>(null)
   const [gruende, setGruende] = useState<string[]>([])
   const [tipp, setTipp] = useState(0)
@@ -52,7 +52,7 @@ export function Fehleruebung({ z, davor, kiAuftrag, niveau, nummer, ende, onZuru
     return verwerfeVorbereitung
   }, [z.fen])
   useEffect(() => {
-    if (versuch?.ausgang !== 'schlecht') return
+    if (versuch?.ausgang !== 'schlecht' && versuch?.ausgang !== 'ungeprueft') return
     const t = setTimeout(() => setAufBrett(null), 900)
     return () => clearTimeout(t)
   }, [versuch])
@@ -90,15 +90,22 @@ export function Fehleruebung({ z, davor, kiAuftrag, niveau, nummer, ende, onZuru
     }
     setVersuch({ zug, ausgang: 'prueft' })
     const u = await beurteileVersuch(z.fen, zug)
-    const taugt = u !== null && !SCHLECHT.includes(u.bewertung)
-    if (taugt) geloest(zug)
-    else {
-      setVersuch({ zug, ausgang: 'schlecht' })
+    if (!u) {
       // Ohne Antwort von Stockfish ist der Versuch nicht falsch.
-      if (u) melde(false)
+      setVersuch({ zug, ausgang: 'ungeprueft' })
+      setGruende([`Stockfish konnte ${sanDeutsch(zug.san)} gerade nicht prüfen. Versuch es noch einmal.`])
+      return
     }
-    setGruende(taugt ? [`Auch gut. Stockfish hätte ${z.bestzug ? sanDeutsch(spieleUci(new Chess(z.fen), z.bestzug)?.san ?? '') : 'anders'} gespielt.`] : u ? textZumZug(z.fen, uci, u, { vorzug: davor, niveau }).warum : ['Stockfish konnte den Zug gerade nicht prüfen. Versuch es noch einmal.'])
-    spiele(taugt ? 'geschafft' : 'falsch')
+    if (SCHLECHT.includes(u.bewertung)) {
+      setVersuch({ zug, ausgang: 'schlecht' })
+      melde(false)
+      setGruende(textZumZug(z.fen, uci, u, { vorzug: davor, niveau }).warum)
+      spiele('falsch', 130)
+      return
+    }
+    geloest(zug)
+    setGruende([`Auch gut. Stockfish hätte ${z.bestzug ? sanDeutsch(spieleUci(new Chess(z.fen), z.bestzug)?.san ?? '') : 'anders'} gespielt.`])
+    spiele('geschafft', 170)
   }
 
   const ziel = z.bestzug ?? ''
@@ -120,7 +127,7 @@ export function Fehleruebung({ z, davor, kiAuftrag, niveau, nummer, ende, onZuru
             return true
           }}
           onUnerlaubt={(von, nach) => { spiele('unerlaubt'); setMeldung(warumUnerlaubt(z.fen, von, nach)) }}
-          symbole={aufBrett && versuch && versuch.ausgang !== 'prueft' ? [{ feld: aufBrett.to, art: gut ? 'richtig' : 'falsch' }] : []}
+          symbole={aufBrett && (gut || versuch?.ausgang === 'schlecht') ? [{ feld: aufBrett.to, art: gut ? 'richtig' : 'falsch' }] : []}
           pfeile={aufBrett ? [] : loesung ? [{ von: ziel.slice(0, 2), nach: ziel.slice(2, 4), farbe: 'gruen' }] : aktiv?.pfeil ? [aktiv.pfeil] : []}
           markierungen={!aufBrett && aktiv?.feld ? new Map([[aktiv.feld, { farbe: 'var(--brett-tipp)', art: 'tipp' }]]) : undefined}
           stift={stift}
@@ -130,8 +137,10 @@ export function Fehleruebung({ z, davor, kiAuftrag, niveau, nummer, ende, onZuru
         <section aria-label="Übung" key={gut ? 'gut' : 'offen'} className="rollen min-h-0 flex-1 px-4 pt-4 pb-4 text-[16px] leading-[22px]">
           <p>In der Partie kam hier <b className="font-semibold">{sanDeutsch(z.san)}</b>. Das war {{ patzer: 'ein Patzer', fehler: 'ein Fehler', verpasst: 'eine verpasste Chance', ungenau: 'ungenau' }[z.bewertung as 'patzer' | 'fehler' | 'verpasst' | 'ungenau']}. Was ist besser?</p>
           {versuch && (
-            <div role="status" className="mt-3 flex gap-3">
-              {versuch.ausgang === 'prueft' ? <span className="flex size-8 shrink-0 items-center justify-center"><Denkpunkte /></span> : gut ? <CircleCheck aria-hidden="true" className="size-8 shrink-0 text-gut" strokeWidth={1.8} /> : <CircleX aria-hidden="true" className="size-8 shrink-0 text-schlecht" strokeWidth={1.8} />}
+            <div role="status" className={`mt-3 flex gap-3 ${versuch.ausgang === 'prueft' ? 'erst-nach-warten' : ''}`}>
+              {versuch.ausgang === 'prueft' && <span className="flex size-8 shrink-0 items-center justify-center"><Denkpunkte /></span>}
+              {gut && <CircleCheck aria-hidden="true" className="size-8 shrink-0 text-gut" strokeWidth={1.8} />}
+              {versuch.ausgang === 'schlecht' && <CircleX aria-hidden="true" className="size-8 shrink-0 text-schlecht" strokeWidth={1.8} />}
               <div className="flex flex-col gap-1">{versuch.ausgang === 'prueft' ? <p>Stockfish prüft {sanDeutsch(versuch.zug.san)}.</p> : gruende.map((g) => <p key={g}>{g}</p>)}</div>
             </div>
           )}

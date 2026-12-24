@@ -56,6 +56,29 @@ test('Plan erkennen, Zug finden und sehen, wohin es geht', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'König sichern', exact: true })).toBeVisible()
 })
 
+test('Ohne Stockfish gilt ein unbekannter Zug nicht als falsch', async ({ page, erlaubteMeldungen }) => {
+  erlaubteMeldungen.push(/engine\/stockfish/)
+  await page.route('**/engine/stockfish.js', (r) => r.abort())
+  const a = alle.find((x) => x.art === 'linie')!
+  await oeffne(page, `/aufgaben/plan/linie/${a.id}`)
+  await aufgabe(page)
+  const frage = planfrageZu(a)!
+  await seite(page).getByRole('button', { name: frage.optionen[frage.richtig], exact: true }).click()
+  await anDerReihe(page)
+  const stellung = await fen(page)
+  const bekannt = new Set([...a.varianten.map((v) => v.pv[0])])
+  const zug = new Chess(stellung).moves({ verbose: true }).find((z) => !bekannt.has(z.lan) && !z.captured)!
+  await tippe(page, zug.from, zug.to)
+  await expect(seite(page).getByRole('status')).toContainText('gerade nicht prüfen. Versuch es noch einmal.', { timeout: 20_000 })
+  await expect(page.locator('.brett [data-symbol-feld]')).toHaveCount(0)
+  await expect(page.locator('html')).not.toHaveAttribute('data-ton', 'falsch')
+  await expect(brett(page)).toHaveAttribute('data-fen', stellung)
+  await anDerReihe(page)
+  // Danach geht es ohne Abzug weiter.
+  await spieleUci(page, a.varianten[0].pv[0])
+  await expect(page.getByRole('heading', { name: 'Plan und Zug gefunden' })).toBeVisible()
+})
+
 test('Falscher Plan und falscher Zug werden erklärt, Tipps führen zur Lösung', async ({ page }) => {
   const a = alle.find((x) => x.art === 'linie')!
   await oeffne(page, `/aufgaben/plan/linie/${a.id}`)

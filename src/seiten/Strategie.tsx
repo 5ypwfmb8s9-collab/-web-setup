@@ -71,7 +71,7 @@ type Phase =
   | 'plan'
   | 'zug'
   | 'prueft' // Stockfish beurteilt einen Zug, der nicht bei den Daten liegt.
-  | 'falsch' // Der falsche Zug steht noch kurz auf dem Brett.
+  | 'falsch' // Der falsche oder nicht geprüfte Zug steht noch kurz auf dem Brett.
   | 'fertig'
 
 interface Fazit {
@@ -152,9 +152,12 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
         beende({ zug, bester: false, passt: dientZiel(fen, { tiefe: 0, cp: 0, pv: [uci, ...urteil.folge] }, ziel.id) }, false)
         return
       }
-      spiele('falsch')
-      setFehler((n) => n + 1)
-      setGruende(urteil ? textZumZug(fen, uci, urteil, { vorzug, niveau }).warum : ['Stockfish ist gerade nicht erreichbar und kennt den Zug nicht aus seinen besten Varianten.'])
+      // Ohne Antwort von Stockfish ist der Versuch nicht falsch.
+      if (urteil) {
+        spiele('falsch', 130)
+        setFehler((n) => n + 1)
+        setGruende(textZumZug(fen, uci, urteil, { vorzug, niveau }).warum)
+      }
       setPhase('falsch')
     })
     return true
@@ -194,7 +197,7 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
   if (tippJetzt?.feld) markierungen.set(tippJetzt.feld, { farbe: 'var(--brett-tipp)', art: 'tipp' })
   const pfeile: Pfeil[] = tippJetzt?.pfeil ? [{ ...tippJetzt.pfeil, farbe: 'gruen' }] : []
   if (fertig && absichtAn && absicht && !v) pfeile.push({ von: absicht.von, nach: absicht.nach, farbe: 'rot' })
-  const symbole = v ? [] : phase === 'falsch' && versuch ? [{ feld: versuch.to, art: 'falsch' as const }] : fazit && !aufgedeckt ? [{ feld: fazit.zug.to, art: 'richtig' as const }] : []
+  const symbole = v ? [] : phase === 'falsch' && versuch && gruende ? [{ feld: versuch.to, art: 'falsch' as const }] : fazit && !aufgedeckt ? [{ feld: fazit.zug.to, art: 'richtig' as const }] : []
 
   const name = wahl === 'mix' ? MIX.name : PLAENE[wahl].name
   const titel = (
@@ -270,9 +273,11 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
               <>
                 {versuch ? (
                   <div role="status" className="flex items-start gap-3">
-                    {phase === 'prueft' ? null : <CircleX aria-hidden="true" className="size-8 shrink-0 text-schlecht" strokeWidth={1.8} />}
+                    {gruende && <CircleX aria-hidden="true" className="size-8 shrink-0 text-schlecht" strokeWidth={1.8} />}
                     <div className="flex-1 text-[16px] leading-[22px]">
-                      {phase === 'prueft' || gruende === null ? <p className="flex min-h-8 items-center gap-2 text-leise">Stockfish prüft deinen Zug<Denkpunkte /></p> : (
+                      {phase === 'prueft' ? <p className="erst-nach-warten flex min-h-8 items-center gap-2 text-leise">Stockfish prüft deinen Zug<Denkpunkte /></p> : !gruende ? (
+                        <p>Stockfish konnte {zugInWorten(versuch)} gerade nicht prüfen. Versuch es noch einmal.</p>
+                      ) : (
                         <>
                           <p><b className="font-semibold">{zugInWorten(versuch)} hilft nicht. </b>{gruende.join(' ')}</p>
                           <p className="mt-1 text-leise">Dein Plan: {ziel.titel}. Versuch es noch einmal.</p>

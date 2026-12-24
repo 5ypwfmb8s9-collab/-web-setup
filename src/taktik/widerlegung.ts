@@ -1,11 +1,11 @@
 // Warum ist ein Versuch falsch? Stockfish prüft die Stellung vor und nach dem Zug,
 // daraus entsteht derselbe Coach-Text wie in der Partie – ohne die Lösung zu verraten.
-import type { Move } from 'chess.js'
-import { SCHLECHT, beurteile, type Zugurteil } from '../coach/einstufung'
+import { Chess, type Move } from 'chess.js'
+import { SCHLECHT, beurteile, sobaldFest, type Zugurteil } from '../coach/einstufung'
 import type { Niveau } from '../coach/niveau'
 import { textZumZug } from '../coach/texte'
 import { analyseEngine } from '../engine/engines'
-import type { Ergebnis } from '../engine/EngineClient'
+import type { Ergebnis, Suche } from '../engine/EngineClient'
 import { sanDeutsch, uciVon } from '../game/notation'
 
 const VORHER = { bedenkzeitMs: 900, tiefe: 18 }
@@ -31,8 +31,15 @@ export function verwerfeVorbereitung(): void {
 export async function beurteileVersuch(fen: string, zug: Move): Promise<Zugurteil | null> {
   const vorher = await bereiteVor(fen)
   if (!vorher || vorher.varianten.length === 0) return null
-  const nachher = await analyseEngine.suche({ fen: zug.after, optionen: { MultiPV: 1 }, ...NACHHER }).ergebnis
-  return beurteile({ fenVorher: fen, uci: uciVon(zug), vorher, nachher })
+  const uci = uciVon(zug)
+  const urteil = (nachher: Ergebnis | null) => beurteile({ fenVorher: fen, uci, vorher, nachher })
+  // Gehört der Versuch zu den berechneten Varianten, ist er dort schon bewertet.
+  if (vorher.varianten.some((v) => v.pv[0] === uci) || new Chess(zug.after).isGameOver()) return urteil(null)
+  const fest = sobaldFest(urteil)
+  const suche: Suche = analyseEngine.suche({ fen: zug.after, optionen: { MultiPV: 1 }, ...NACHHER, beiStand: (stand) => { if (fest(stand)) suche.stoppen() } })
+  const nachher = await suche.ergebnis
+  // Fällt Stockfish mittendrin aus, gibt es kein Urteil statt eines geratenen.
+  return nachher && urteil(nachher)
 }
 
 /** Gründe in kurzen Sätzen. Leer, wenn Stockfish nicht verfügbar ist. */
