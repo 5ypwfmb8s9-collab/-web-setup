@@ -19,6 +19,7 @@ const REGELN: { [N in keyof Einstellungen]?: (alt: Einstellungen[N], neu: Einste
   eroeffnungen: beide,
   eigeneFehler: fehler,
   sturm: (a, b) => (b.rekord > a.rekord ? b : a),
+  level: (a, b) => ({ ...a, ...Object.fromEntries(Object.entries(b).map(([nr, sterne]) => [nr, Math.max(sterne, a[Number(nr)] ?? 0)])) }),
   taktikWertung: (a, b) => (b.anzahl > a.anzahl ? b : a),
 }
 

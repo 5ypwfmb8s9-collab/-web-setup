@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
-export type Tab = 'start' | 'aufgaben' | 'lernen' | 'fortschritt' | 'mehr'
+export type Tab = 'start' | 'level' | 'aufgaben' | 'lernen' | 'fortschritt' | 'mehr'
 
 export interface Ort {
   pfad: string
@@ -36,8 +36,10 @@ let letztesZurueck = -Infinity
 const hoerer = new Set<() => void>()
 /** Rollposition je Seite, damit man nach „Zurück“ dort weiterliest, wo man war. */
 const rollstand = new Map<string, number>()
+/** Seiten, die nicht oben beginnen: Der Level-Pfad öffnet sich beim aktuellen Level. */
+const anfang = new Map<string, number>()
 
-const TABS = ['', 'aufgaben', 'lernen', 'fortschritt', 'mehr']
+const TABS = ['', 'level', 'aufgaben', 'lernen', 'fortschritt', 'mehr']
 const istTabSeite = (o: Ort) => o.teile.length === 0 || (o.teile.length === 1 && TABS.includes(o.teile[0]))
 
 function wechselArt(alt: Ort, neu: Ort, rueckwaerts: boolean): Wechsel {
@@ -63,7 +65,7 @@ function uebergang(neu: Ort, art: Wechsel, schonGezeigt = false): void {
       ort = neu
       for (const f of hoerer) f()
     })
-    window.scrollTo(0, art === 'vor' ? 0 : (rollstand.get(neu.pfad) ?? 0))
+    window.scrollTo(0, anfang.get(neu.pfad) ?? (art === 'vor' ? 0 : (rollstand.get(neu.pfad) ?? 0)))
   }
   const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!document.startViewTransition || schonGezeigt || ruhig || document.visibilityState !== 'visible') {
@@ -82,6 +84,16 @@ function uebergang(neu: Ort, art: Wechsel, schonGezeigt = false): void {
     laufend = null
     delete document.documentElement.dataset.wechsel
   })
+}
+
+/** Legt fest, wo diese Seite beim Öffnen steht, und rollt gleich dorthin. */
+export function setzeAnfang(pfad: string, y: number): void {
+  anfang.set(pfad, y)
+  window.scrollTo(0, y)
+}
+
+export function rolleZumAnfang(): void {
+  window.scrollTo({ top: anfang.get(ort.pfad) ?? 0, behavior: 'smooth' })
 }
 
 const gemerkteTiefe = () => (history.state as { tiefe?: number } | null)?.tiefe
@@ -143,7 +155,7 @@ export function useOrt(): Ort {
 
 export function tabVon(o: Ort): Tab {
   const erster = o.teile[0]
-  if (erster === 'aufgaben' || erster === 'lernen' || erster === 'fortschritt' || erster === 'mehr') return erster
+  if (erster === 'level' || erster === 'aufgaben' || erster === 'lernen' || erster === 'fortschritt' || erster === 'mehr') return erster
   return 'start'
 }
 
@@ -151,7 +163,7 @@ export function tabVon(o: Ort): Tab {
 export function istVollbild(o: Ort): boolean {
   const [a, b, c] = o.teile
   if (a === 'partie' && b === undefined) return true
-  if (a === 'analyse') return true
+  if (a === 'analyse' || (a === 'level' && b !== undefined)) return true
   if (a === 'aufgaben') return b === 't' || b === 'e' || b === 'plan' || b === 'tag' || b === 'id' || b === 'sturm' || b === 'fehler' || (b === 'meine' && c === 'ueben')
   return a === 'lernen' && b !== undefined && b !== 'eroeffnungen' && b !== 'verzeichnis'
 }

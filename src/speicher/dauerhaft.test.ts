@@ -207,6 +207,7 @@ describe('Sicherung', () => {
     app.merkeAktivitaet({ typ: 'sturm', thema: 'mix', richtig: true, punkte: 12 })
     app.setzeEinstellung('lektionen', ['1:0', '2:0'])
     app.setzeEinstellung('sturm', { rekord: 12 })
+    app.setzeEinstellung('level', { 1: 3, 2: 2 })
     app.aendere('ki', { schluessel: 'geheim-123' })
     await app.partieMerken(partie('p1'))
     return (await app.erstelleSicherung())!
@@ -222,13 +223,19 @@ describe('Sicherung', () => {
     await app.ladeAktivitaeten()
     app.setzeEinstellung('lektionen', ['5:0'])
     app.setzeEinstellung('sturm', { rekord: 20 })
+    app.setzeEinstellung('level', { 1: 1 })
     app.merkeAktivitaet(uebung('neu'))
-    expect(await app.spieleEin(text)).toEqual({ uebungen: 2, partien: 1, lektionsaufgaben: 2 })
+    expect(await app.spieleEin(text)).toEqual({ uebungen: 2, partien: 1, lektionsaufgaben: 2, sterne: 4, geaendert: true })
+    expect(app.einstellung('level')).toEqual({ 1: 3, 2: 2 })
     expect(app.einstellung('lektionen')).toEqual(['5:0', '1:0', '2:0'])
     expect(app.einstellung('sturm')).toEqual({ rekord: 20 })
     expect(app.aktivitaeten()).toHaveLength(3)
+    // Nur ein besserer Rekord: Auch das ist eine Änderung.
+    const d = JSON.parse(text)
+    d.einstellungen.sturm.rekord = 21
+    expect(await app.spieleEin(JSON.stringify(d))).toMatchObject({ uebungen: 0, sterne: 0, geaendert: true })
     // Ein zweites Mal ändert nichts mehr.
-    expect(await app.spieleEin(text)).toEqual({ uebungen: 0, partien: 0, lektionsaufgaben: 0 })
+    expect(await app.spieleEin(text)).toEqual({ uebungen: 0, partien: 0, lektionsaufgaben: 0, sterne: 0, geaendert: false })
     expect(app.aktivitaeten()).toHaveLength(3)
   })
 
@@ -240,7 +247,7 @@ describe('Sicherung', () => {
     expect(await app.erstelleSicherung()).toBeNull()
     expect(await app.spieleEin(text)).toBe('gestoert')
     streik.mockImplementation(echt)
-    expect(await app.spieleEin(text)).toEqual({ uebungen: 0, partien: 0, lektionsaufgaben: 0 })
+    expect(await app.spieleEin(text)).toEqual({ uebungen: 0, partien: 0, lektionsaufgaben: 0, sterne: 0, geaendert: false })
     expect(app.aktivitaeten()).toHaveLength(2)
   }, 20_000)
 
@@ -258,11 +265,11 @@ describe('Sicherung', () => {
     })
     const kaputt = {
       art: 'zentrum-sicherung', fassung: 1,
-      einstellungen: { lektionen: ['1:0', 7, null], sturm: { rekord: 'viel' }, eigeneFehler: [{ id: 'x', fen: 'quatsch' }, fehlerMit('8/8 w - - 0 1', 'e2e4'), fehlerMit(ANFANGSFEN, 'e2e5')], taktikWertung: 3 },
+      einstellungen: { lektionen: ['1:0', 7, null], sturm: { rekord: 'viel' }, eigeneFehler: [{ id: 'x', fen: 'quatsch' }, fehlerMit('8/8 w - - 0 1', 'e2e4'), fehlerMit(ANFANGSFEN, 'e2e5')], taktikWertung: 3, level: { 1: 9, 0: 3, 101: 3, x: 1, 4: 2 } },
       aktivitaeten: [{ zeit: 'gestern', typ: 'taktik', thema: 'fork', richtig: true }, null, { zeit: '2026-12-01T10:00:00Z', typ: 'taktik', thema: 'fork', richtig: true }],
       partien: [{ ...partie('p2'), uci: ['e9e4'] }, partie('p3')],
     }
-    expect(await app.spieleEin(JSON.stringify(kaputt))).toEqual({ uebungen: 1, partien: 1, lektionsaufgaben: 1 })
+    expect(await app.spieleEin(JSON.stringify(kaputt))).toEqual({ uebungen: 1, partien: 1, lektionsaufgaben: 1, sterne: 2, geaendert: true })
     expect(app.einstellung('eigeneFehler')).toEqual([])
     expect(app.einstellung('sturm')).toEqual({ rekord: 0 })
   })

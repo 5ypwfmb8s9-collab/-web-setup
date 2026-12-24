@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Color, PieceSymbol } from 'chess.js'
-import { BookOpen, CalendarDays, Cpu, Flag, Flame, Repeat, Swords, Timer } from 'lucide-react'
+import { BookOpen, CalendarDays, Cpu, Flag, Flame, Repeat, Route, Swords, Timer } from 'lucide-react'
 import { useHeute } from '../fortschritt/heute'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { TabSeite } from '../bausteine/Rahmen'
+import { aktuellesLevel } from '../level/stand'
+import { planVon, WELTEN } from '../level/welten'
 import { SpeicherWarnung } from '../bausteine/SpeicherWarnung'
 import { Tagesbauer } from '../bausteine/Tagesbauer'
 import { figurBild } from '../brett/figuren'
@@ -54,6 +56,9 @@ export function Start() {
   const eigene = faellige(useEinstellung('eigeneFehler'), heute).length
   const varianten = ausKursen(useEinstellung('eroeffnungen')).length
   const offen = laufend && !laufend.ende ? laufend : null
+  const levelStand = useEinstellung('level')
+  const level = aktuellesLevel(levelStand)
+  const sterne = Object.values(levelStand).reduce((a, b) => a + b, 0)
 
   return (
     <TabSeite titel="Zentrum" weit neben={serie > 0 && (
@@ -87,6 +92,7 @@ export function Start() {
                 zu="/partie"
               />
             )}
+            <Zeile icon={Route} titel={`Level ${level}`} text={`${WELTEN[planVon(level).welt].name}, ${sterne > 0 ? `${sterne} ${sterne === 1 ? 'Stern' : 'Sterne'} gesammelt` : 'hier beginnt dein Weg'}`} aktion={sterne > 0 ? 'Weiter' : 'Starten'} zu="/level" />
             {eigene > 0 && <Zeile icon={Repeat} titel="Meine Fehler" text={eigene === 1 ? 'Eine Stellung aus deinen Partien steht an' : `${eigene} Stellungen aus deinen Partien stehen an`} aktion="Üben" zu="/aufgaben/meine/ueben" />}
             <Zeile icon={CalendarDays} titel="Aufgabe des Tages" text={!tag ? 'Jeden Tag eine andere' : gesehen.has(tag.id) ? 'Schon versucht, morgen kommt eine neue' : amZugText(loeserFarbe(tag))} aktion={tag && gesehen.has(tag.id) ? 'Ansehen' : 'Lösen'} zu="/aufgaben/tag" />
             <Zeile icon={BookOpen} titel="Eröffnungen" text={varianten > 0 ? `${varianten} von ${LINIEN} Varianten gelernt` : `${KURSE.length} Eröffnungen, Zug für Zug erklärt`} aktion="Lernen" zu="/lernen/eroeffnungen" />

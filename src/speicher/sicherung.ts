@@ -7,6 +7,7 @@ import { Chess } from 'chess.js'
 import { ZUG_SYMBOLE } from '../coach/symbole'
 import { MUSTER, type Eigenfehler } from '../fehler/gedaechtnis'
 import { spieleUci } from '../game/notation'
+import { ANZAHL } from '../level/welten'
 import { aktivitaeten, ergaenzeAktivitaeten } from './aktivitaeten'
 import { stelleSicher } from './dauerhaft'
 import { einstellung, setzeEinstellung, type Einstellungen } from './einstellungen'
@@ -16,12 +17,15 @@ import { vereine } from './vereinen'
 const KENNUNG = 'zentrum-sicherung'
 const FASSUNG = 1
 /** Aus diesen Einstellungen besteht der Fortschritt. Eine laufende Partie gehört nicht in eine Sicherung. */
-const NAMEN = ['lektionen', 'eroeffnungen', 'eigeneFehler', 'sturm', 'taktikWertung'] as const satisfies readonly (keyof Einstellungen)[]
+const NAMEN = ['lektionen', 'eroeffnungen', 'eigeneFehler', 'sturm', 'taktikWertung', 'level'] as const satisfies readonly (keyof Einstellungen)[]
 
 export interface Umfang {
   uebungen: number
   partien: number
   lektionsaufgaben: number
+  sterne: number
+  /** Irgendetwas ist jetzt anders als vorher, auch wenn es keine Zahl dafür gibt, etwa ein Rekord. */
+  geaendert: boolean
 }
 
 /** Alle Partien, aber nur, wenn auch der übrige Fortschritt vollständig gelesen ist. */
@@ -116,11 +120,18 @@ export async function spieleEin(text: string): Promise<Umfang | 'fremd' | 'gesto
   if (!partien) return 'gestoert'
   const e = istObjekt(d.einstellungen) ? d.einstellungen : {}
   const lektionenVorher = einstellung('lektionen').length
+  const sterne = () => Object.values(einstellung('level')).reduce((a, b) => a + b, 0)
+  const sterneVorher = sterne()
+  const stand = () => JSON.stringify(NAMEN.map((n) => einstellung(n)))
+  const standVorher = stand()
 
   const nimm = <N extends (typeof NAMEN)[number]>(name: N, wert: Einstellungen[N]) => setzeEinstellung(name, vereine(name, einstellung(name), wert))
   nimm('lektionen', texte(e.lektionen))
   nimm('eroeffnungen', texte(e.eroeffnungen))
   nimm('eigeneFehler', liste(e.eigeneFehler).map(alsFehler).filter((f) => f !== null))
+  if (istObjekt(e.level)) {
+    nimm('level', Object.fromEntries(Object.entries(e.level).filter(([nr, s]) => /^[1-9]\d{0,2}$/.test(nr) && Number(nr) <= ANZAHL && (s === 1 || s === 2 || s === 3))) as Record<number, number>)
+  }
   if (istObjekt(e.sturm) && istZahl(e.sturm.rekord)) nimm('sturm', { rekord: e.sturm.rekord })
   if (istObjekt(e.taktikWertung) && istZahl(e.taktikWertung.wertung) && istZahl(e.taktikWertung.anzahl)) {
     nimm('taktikWertung', { wertung: e.taktikWertung.wertung, anzahl: e.taktikWertung.anzahl })
@@ -130,5 +141,5 @@ export async function spieleEin(text: string): Promise<Umfang | 'fremd' | 'gesto
   const da = new Set(partien.map((p) => p.id))
   const neu = liste(d.partien).map(alsPartie).filter((p) => p !== null && !da.has(p.id)) as GespeichertePartie[]
   for (const p of neu) await partieMerken(p)
-  return { uebungen, partien: neu.length, lektionsaufgaben: einstellung('lektionen').length - lektionenVorher }
+  return { uebungen, partien: neu.length, lektionsaufgaben: einstellung('lektionen').length - lektionenVorher, sterne: sterne() - sterneVorher, geaendert: stand() !== standVorher || uebungen > 0 || neu.length > 0 }
 }

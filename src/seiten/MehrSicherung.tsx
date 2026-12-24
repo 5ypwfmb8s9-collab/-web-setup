@@ -18,10 +18,11 @@ const zahl = (n: number, eins: string, viele: string) => `${n.toLocaleString('de
 function ergebnisText(u: Umfang): string {
   const teile = [
     u.uebungen > 0 && zahl(u.uebungen, 'Übung', 'Übungen'),
+    u.sterne > 0 && zahl(u.sterne, 'Stern', 'Sterne'),
     u.partien > 0 && zahl(u.partien, 'Partie', 'Partien'),
     u.lektionsaufgaben > 0 && zahl(u.lektionsaufgaben, 'Lektionsaufgabe', 'Lektionsaufgaben'),
   ].filter((t) => t !== false)
-  if (teile.length === 0) return 'Eingespielt. Alles aus dieser Datei war schon da.'
+  if (teile.length === 0) return u.geaendert ? 'Eingespielt. Dein Stand ist jetzt aktuell.' : 'Eingespielt. Alles aus dieser Datei war schon da.'
   return `Eingespielt. Neu dazugekommen: ${teile.join(', ')}.`
 }
 

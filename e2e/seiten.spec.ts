@@ -42,7 +42,7 @@ for (const gefuellt of [false, true]) {
 test('Hauptmenü und Zurück', async ({ page }) => {
   await oeffne(page, '/')
   const menue = page.getByRole('navigation', { name: 'Hauptmenü' })
-  for (const [name, titel] of [['Aufgaben', 'Aufgaben'], ['Lernen', 'Lernen'], ['Fortschritt', 'Fortschritt'], ['Mehr', 'Mehr'], ['Start', 'Zentrum']]) {
+  for (const [name, titel] of [['Level', 'Level'], ['Aufgaben', 'Aufgaben'], ['Lernen', 'Lernen'], ['Fortschritt', 'Fortschritt'], ['Mehr', 'Mehr'], ['Start', 'Zentrum']]) {
     await menue.getByRole('link', { name }).click()
     await expect(page.getByRole('heading', { level: 1, name: titel })).toBeVisible()
     await expect(menue.getByRole('link', { name })).toHaveAttribute('aria-current', 'page')

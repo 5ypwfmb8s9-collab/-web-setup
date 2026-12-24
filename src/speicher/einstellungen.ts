@@ -30,6 +30,18 @@ export interface Einstellungen {
   eigeneFehler: Eigenfehler[]
   /** Eröffnungen, die ohne Hilfe nachgespielt wurden, als „kennung:linie“. */
   eroeffnungen: string[]
+  /** Sterne je geschafftem Level, siehe src/level. */
+  level: Record<number, number>
+  /** Angefangene Level nach Nummer. */
+  levelLauf: Record<number, Levellauf>
+}
+
+export interface Levellauf {
+  /** So viele Aufgaben sind gelöst, so viele Sterne noch da. */
+  geloest: number
+  sterne: number
+  /** Für die nächste Aufgabe ist ein Tipp schon bezahlt. */
+  tipp?: boolean
 }
 
 export type KiModellId = 'claude-opus-5-6' | 'claude-sonnet-5-6' | 'claude-haiku-5-5'
@@ -50,6 +62,8 @@ export const STANDARD: Einstellungen = {
   laufendePartie: null,
   eigeneFehler: [],
   eroeffnungen: [],
+  level: {},
+  levelLauf: {},
 }
 
 type Name = keyof Einstellungen

@@ -17,6 +17,9 @@ Lernen steht vor Spielen.
 - **Lernmodus:** stellt vor jedem Zug eine Frage und gibt Tipps in drei Stufen.
 - **Felder-Ansicht:** schwache Felder, Außenposten, offene Diagonalen, gute und schlechte Läufer, Zentrum.
 - **20 Lektionen** mit einem Beispiel auf dem Brett und Aufgaben zum Mitspielen.
+- **100 Level** auf einem Weg aus Brettfeldern durch zehn Welten, vom Matt in einem Zug bis zu stillen Zügen. Jedes
+  Level hat drei Sterne, ein Fehler oder ein Tipp kostet einen. Die Prüfung am Ende jeder Welt ist immer offen: Wer
+  schon mehr kann, überspringt damit die Level davor.
 - **24.489 Taktikaufgaben** nach Themen, Mattbildern, Endspielen und nach 104 Eröffnungen, passend zu deiner Wertung,
   dazu Aufgabe des Tages und Aufgaben-Sturm.
 - **1.715 eigene Aufgaben**, in echten Partien gefunden und von Stockfish nachgerechnet. Ihre Schwierigkeit ist
@@ -90,6 +93,7 @@ npm run test:e2e   # Browsertests mit Playwright: Desktop, Handy und fertiger Bu
 | `src/engine` | Stockfish im Web Worker, Netze, Spielstärken |
 | `src/taktik`, `src/strategie` | Aufgaben, Wertung, Auswahl |
 | `src/fehler` | Gedächtnis für eigene Fehler |
+| `src/level` | Level-Pfad: Welten, Weg, Freischalten, Aufgaben der Level |
 | `src/eroeffnung` | Eröffnungsbuch, Kurse, Verzeichnis und die Ideen dazu |
 | `src/lektionen`, `src/lernen` | Lektionen, Felder-Ansicht, Lernfragen |
 | `src/analyse`, `src/fortschritt` | Partie-Analyse und Statistik |
@@ -116,6 +120,7 @@ https://github.com/lichess-org/chess-openings. Wie sie aufgerufen werden, steht 
 | `scripts/aufgaben.mjs` | Taktikaufgaben aus der Aufgaben-Datenbank (`src/taktik/aufgaben.json`) |
 | `scripts/eigene_aufgaben.mjs` | sucht eigene Aufgaben in echten Partien, Stockfish prüft jede Lösung (`src/taktik/eigene.json`) |
 | `scripts/motive.mjs` | erkennt das Motiv einer Aufgabe und schätzt ihre Schwierigkeit, gemessen an den Aufgaben von Lichess |
+| `scripts/level.mjs` | wählt für jedes Level die passenden Taktikaufgaben aus (`src/level/level.json`) |
 | `scripts/verzeichnis.mjs` | alle Eröffnungen und die üblichen Züge, gezählt in echten Partien, mit Stockfish geprüft |
 | `scripts/eroeffnungen.mjs` | Eröffnungsbuch für den Coach (`src/eroeffnung/buch.json`) |
 | `scripts/kurse_pruefen.mjs` | prüft jeden Zug der Eröffnungskurse mit Stockfish |

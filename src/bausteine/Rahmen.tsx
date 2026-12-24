@@ -1,14 +1,15 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
-import { ChevronLeft, GraduationCap, House, Menu, Puzzle, TrendingUp, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, GraduationCap, House, Menu, Puzzle, Route, TrendingUp, type LucideIcon } from 'lucide-react'
 import { useHeute } from '../fortschritt/heute'
 import { faellige } from '../fehler/gedaechtnis'
 import { vibriere } from '../haptik/haptik'
 import { Tipphaptik } from '../haptik/Tipphaptik'
-import { gehe, tabVon, useOrt, zurueck, type Tab } from '../navigation'
+import { gehe, rolleZumAnfang, tabVon, useOrt, zurueck, type Tab } from '../navigation'
 import { useEinstellung } from '../speicher/einstellungen'
 
 const TABS: { tab: Tab; pfad: string; text: string; icon: LucideIcon }[] = [
   { tab: 'start', pfad: '/', text: 'Start', icon: House },
+  { tab: 'level', pfad: '/level', text: 'Level', icon: Route },
   { tab: 'aufgaben', pfad: '/aufgaben', text: 'Aufgaben', icon: Puzzle },
   { tab: 'lernen', pfad: '/lernen', text: 'Lernen', icon: GraduationCap },
   { tab: 'fortschritt', pfad: '/fortschritt', text: 'Fortschritt', icon: TrendingUp },
@@ -40,7 +41,7 @@ export function TabLeiste() {
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey) return
               e.preventDefault()
-              if (ort.pfad === pfad) window.scrollTo({ top: 0, behavior: 'smooth' })
+              if (ort.pfad === pfad) rolleZumAnfang()
               else gehe(pfad)
             }}
             className={`group flex min-w-0 flex-1 flex-col items-center gap-[3px] pt-[7px] pb-1 text-[12px] leading-4 breit:min-h-[52px] breit:flex-none breit:flex-row breit:gap-3 breit:rounded-[10px] breit:p-2 breit:text-[17px] ${aktiv === tab ? 'font-medium text-text' : 'text-leise hover:text-text'}`}

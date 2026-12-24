@@ -19,6 +19,7 @@
   --color-weg: #c4b5ff;
   --color-gut: #8fc65a;
   --color-schlecht: #ff8a7a;
+  --color-stern: #ffcf5c;
   /* Felder des Bretts. Sie tauchen auch in Listen und auf der Startseite auf. */
   --color-hell: #e6e9f1;
   --color-dunkel: #7d8eb8;
@@ -372,6 +373,64 @@
 }
 .mini-letzter {
   background: rgb(28 36 66 / 0.32);
+}
+
+/* ---------- Level-Pfad ---------- */
+.welt {
+  --feld: min(20vw, 88px);
+  /* Platz für die Kante der untersten Felder. */
+  --rand: 12px;
+  --kopf: 54px;
+  --muster: color-mix(in srgb, var(--welt-dunkel) 9%, transparent);
+  padding-top: var(--kopf);
+  /* Das Land neben dem Weg ist ein Brett in der Farbe der Welt, über die ganze Breite. */
+  background: conic-gradient(var(--muster) 25%, transparent 0 50%, var(--muster) 0 75%, transparent 0) calc(50% + var(--feld) / 2) var(--kopf) / calc(var(--feld) * 2) calc(var(--feld) * 2) var(--welt-grund);
+}
+/* Die oberste Welt liegt am Anfang der Seite und lässt die Statusleiste frei. */
+.welt:last-child {
+  --kopf: calc(54px + var(--oben));
+}
+.welt-brett {
+  width: calc(var(--feld) * var(--spalten));
+  height: calc(var(--feld) * var(--reihen) + var(--rand));
+}
+/* Der Name der Welt klebt unter der Statusleiste. Nur dann füllt er auch den Streifen dahinter,
+   sonst schneidet der Rahmen seiner Welt ihn ab. */
+.welt-rahmen {
+  clip-path: inset(0);
+}
+.welt-kopf {
+  top: var(--oben);
+  background-color: var(--welt-grund);
+}
+.welt-kopf::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 calc(100% - 1px);
+  height: calc(var(--oben) + 1px);
+  background-color: inherit;
+}
+.levelfeld {
+  --oben-farbe: var(--welt-dunkel);
+  background-color: var(--oben-farbe);
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--oben-farbe) 62%, #0a0e20);
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out, filter 150ms;
+}
+.levelfeld-hell {
+  --oben-farbe: var(--welt-hell);
+}
+.levelfeld-zu {
+  background-color: color-mix(in srgb, var(--oben-farbe) 24%, var(--welt-grund));
+  box-shadow: none;
+}
+.levelfeld:hover {
+  filter: brightness(1.06);
+}
+.levelfeld:active {
+  transform: translateY(3px);
+}
+.levelfeld:focus-visible {
+  z-index: 2;
 }
 
 /* ---------- Oberfläche ---------- */

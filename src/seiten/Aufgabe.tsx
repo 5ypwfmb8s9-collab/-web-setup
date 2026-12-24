@@ -1,10 +1,11 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
-import { BookOpen, ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, Lightbulb, Pencil, RotateCcw, SkipForward } from 'lucide-react'
+import { BookOpen, Check, ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, Lightbulb, Pencil, RotateCcw, SkipForward } from 'lucide-react'
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { LinienRaster } from '../bausteine/LinienRaster'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
+import { Sterne } from '../bausteine/Sterne'
 import { Brett, type Pfeil } from '../brett/Brett'
 import { figurBild } from '../brett/figuren'
 import { useStift } from '../brett/stift'
@@ -21,15 +22,16 @@ import { useKiText, type KiStand } from '../ki/useKiText'
 import { gehe, useOrt, zurueck } from '../navigation'
 import { useVorschau } from '../partie/vorschau'
 import { warumUnerlaubt } from '../partie/regeln'
-import { geseheneAufgaben, merkeAktivitaet, useAktivitaeten } from '../speicher/aktivitaeten'
-import { einstellung, setzeEinstellung, useEinstellung } from '../speicher/einstellungen'
+import { geseheneAufgaben, useAktivitaeten } from '../speicher/aktivitaeten'
+import { einstellung, useEinstellung } from '../speicher/einstellungen'
 import { useNiveau } from '../speicher/niveau'
-import { aufgabeDesTages, lichessAdresse, loeserFarbe, naechsteAufgabe, neueWertung, type Fach, type Raetsel } from '../taktik/aufgaben'
+import { aufgabeDesTages, lichessAdresse, loeserFarbe, naechsteAufgabe, type Fach, type Raetsel } from '../taktik/aufgaben'
 import { ANFANG, neuesErgebnis, restZuege, stellung, weiter, werIstDran, type Ereignis, type Ergebnis, type Phase } from '../taktik/loesen'
 import { useAufgaben } from '../taktik/nutzung'
 import { THEMA_ICON } from '../taktik/symbole'
 import { THEMEN, THEMEN_GRUPPEN, istThema, motive, type Thema } from '../taktik/themen'
 import { SIGNAL, ursachen, type Ursache } from '../taktik/ursache'
+import { werteAufgabe } from '../taktik/werten'
 import { bereiteVor, erklaereFehler, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
 import { HeuteReihe } from './HeuteReihe'
@@ -45,7 +47,23 @@ const TIPP_FARBE = 'var(--brett-tipp)'
 /** Übersprungene Aufgaben kommen erst nach einem Neustart der App wieder dran. */
 const uebersprungen = new Set<string>()
 
-type Quelle = { art: 'thema'; thema: Thema } | { art: 'eroeffnung'; name: string } | { art: 'tag' } | { art: 'verlauf' } | { art: 'fehler' }
+/** Eine Aufgabe auf dem Level-Pfad. Dort gelten drei Sterne für alle Aufgaben zusammen. */
+interface LevelQuelle {
+  art: 'level'
+  titel: string
+  /** Motiv des Levels, oder null, wenn man es selbst erkennen soll. */
+  thema: Thema | null
+  nummer: number
+  von: number
+  sterne: number
+  /** Der Tipp zu dieser Aufgabe kostet nichts mehr. */
+  tippFrei: boolean
+  onFehler: () => void
+  onTipp: () => void
+  onGeloest: () => void
+  onWeiter: () => void
+}
+type Quelle = LevelQuelle | { art: 'thema'; thema: Thema } | { art: 'eroeffnung'; name: string } | { art: 'tag' } | { art: 'verlauf' } | { art: 'fehler' }
 
 /** Adresse der nächsten Aufgabe aus diesem Thema oder dieser Eröffnung. */
 function naechsteAdresse(alle: Raetsel[], fach: Fach, ausser?: string): string | null {
@@ -95,7 +113,7 @@ export function AufgabeSeite() {
   )
 }
 
-function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; quelle: Quelle; onNochmal: () => void }) {
+export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; quelle: Quelle; onNochmal: () => void }) {
   const farbe = loeserFarbe(r)
   const aktivitaeten = useAktivitaeten()
   const eigene = useEinstellung('taktikWertung')
@@ -109,25 +127,9 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   const vorschau = useVorschau(stand.phase)
   const v = vorschau.aktiv
   const fertig = stand.phase === 'fertig'
-
-  function werte(ergebnis: Ergebnis) {
-    let aenderung: number | null = null
-    let wertung = eigene.wertung
-    // Mit Tipp gelöst oder schon einmal gesehen: Das ist Übung und ändert die Wertung nicht. Bei den eigenen
-    // Aufgaben ist die Schwierigkeit nur geschätzt.
-    if (!wiederholt && ergebnis !== 'hilfe' && !r.eigen) {
-      const neu = neueWertung(eigene, r.wertung, ergebnis === 'geloest')
-      aenderung = neu.wertung - eigene.wertung
-      wertung = neu.wertung
-      setzeEinstellung('taktikWertung', neu)
-    }
-    merkeAktivitaet({
-      typ: 'taktik', thema: motive(r.themen)[0], themen: r.themen, richtig: ergebnis !== 'falsch', raetselId: r.id,
-      aufgabenWertung: r.wertung, wertung,
-      ...(ergebnis === 'hilfe' ? { hilfe: true } : {}), ...(wiederholt ? { wiederholt: true } : {}),
-    })
-    setGewertet({ ergebnis, aenderung })
-  }
+  const level = quelle.art === 'level' ? quelle : null
+  const ohneSterne = level?.sterne === 0
+  const tippKostet = level !== null && !level.tippFrei
 
   function tue(e: Ereignis): boolean {
     const neu = weiter(r, stand, e)
@@ -142,7 +144,12 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
       if (neu.phase === 'fertig' && !neu.aufgedeckt) spiele('geschafft', 170)
     }
     const ergebnis = neuesErgebnis(stand, neu)
-    if (ergebnis) werte(ergebnis)
+    if (ergebnis) setGewertet({ ergebnis, aenderung: werteAufgabe(r, ergebnis, wiederholt) })
+    if (level) {
+      if (neu.fehler > stand.fehler) level.onFehler()
+      if (neu.tipp > 0 && !level.tippFrei) level.onTipp()
+      if (neu.phase === 'fertig' && stand.phase !== 'fertig' && !neu.aufgedeckt) level.onGeloest()
+    }
     setMeldung(null)
     setStand(neu)
     return neu.falsch === null
@@ -150,11 +157,12 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
 
   const takten = useEffectEvent((e: Ereignis) => tue(e))
   useEffect(() => {
-    const takt = TAKT[stand.phase]
+    // Ist im Level der letzte Stern weg, läuft die Lösung ab.
+    const takt = stand.phase === 'falsch' && ohneSterne ? { ms: 1400, ereignis: { art: 'loesung' } as const } : TAKT[stand.phase]
     if (!takt) return
     const t = setTimeout(() => takten(takt.ereignis), takt.ms)
     return () => clearTimeout(t)
-  }, [stand])
+  }, [stand, ohneSterne])
 
   // Stockfish rechnet still mit, damit er einen falschen Zug sofort erklären kann.
   const fenJetzt = stellung(r, stand)
@@ -200,6 +208,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
   )
 
   function naechste() {
+    if (level) return level.onWeiter()
     if (quelle.art === 'fehler') {
       const rest = offeneFehler(aktivitaeten).filter((x) => x !== r.id)
       gehe(rest[0] ? `/aufgaben/fehler/${rest[0]}` : '/aufgaben/verlauf', { ersetzen: true, art: rest[0] ? 'gleich' : 'zurueck' })
@@ -211,18 +220,18 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
     if (n) gehe(n, { ersetzen: true, art: 'gleich' })
   }
 
-  const titel = quelle.art === 'tag' ? 'Aufgabe des Tages' : quelle.art === 'fehler' ? 'Fehler wiederholen' : quelle.art === 'verlauf' ? 'Aufgabe wiederholen' : quelle.art === 'eroeffnung' ? quelle.name : (
+  const titel = level ? level.titel : quelle.art === 'thema' ? (
     <button type="button" onClick={() => setThemenOffen(true)} aria-haspopup="dialog" className="relative -mx-1.5 flex max-w-full items-center gap-1 rounded-[8px] px-1.5 before:absolute before:-inset-x-1 before:-inset-y-2.5 hover:bg-karte">
       <span className="truncate">{THEMEN[quelle.thema].name}</span>
       <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-weg" strokeWidth={2.4} />
       <span className="sr-only">Thema wechseln</span>
     </button>
-  )
+  ) : quelle.art === 'tag' ? 'Aufgabe des Tages' : quelle.art === 'fehler' ? 'Fehler wiederholen' : quelle.art === 'eroeffnung' ? quelle.name : 'Aufgabe wiederholen'
 
   return (
     <>
       <BrettSeite
-        kopf={<Kopf titel={titel} unter={wiederholt ? 'Wiederholung, ohne Wertung' : r.eigen ? 'Übung ohne Wertung' : `Deine Wertung: ${eigene.wertung}`} ziel={quelle.art === 'eroeffnung' ? '/aufgaben/eroeffnungen' : '/aufgaben'} />}
+        kopf={level ? <Kopf titel={titel} unter={`Aufgabe ${level.nummer} von ${level.von}`} ziel="/level" neben={<span className="pr-3 text-stern"><Sterne n={level.sterne} className="size-[26px]" /></span>} /> : <Kopf titel={titel} unter={wiederholt ? 'Wiederholung, ohne Wertung' : r.eigen ? 'Übung ohne Wertung' : `Deine Wertung: ${eigene.wertung}`} ziel={quelle.art === 'eroeffnung' ? '/aufgaben/eroeffnungen' : '/aufgaben'} />}
         brett={(
           <Brett
             fen={fen}
@@ -257,6 +266,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
                   setGrund(g)
                 }}
               >
+                {ohneSterne && <p className="text-[16px] leading-[22px]">Alle drei Sterne sind weg. Sieh dir die Lösung an, dann beginnt das Level von vorn.</p>}
                 {satz && (
                   <>
                     {loesung.length > 1 && <LinienRaster folge={loesung} ich={farbe} spalten={Math.ceil(loesung.length / 2)} schritt={v?.schritt ?? loesung.length} onSchritt={(n) => vorschau.zeige(loesung, n)} />}
@@ -274,7 +284,7 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
                   fehler={stand.letzterFehler !== null}
                   weiter={stand.zuege.length > 1}
                   farbe={farbe}
-                  auftrag={quelle.art === 'thema' && quelle.thema.startsWith('mateIn') ? mattText(restZuege(r, stand)) : null}
+                  auftrag={(quelle.art === 'thema' || quelle.art === 'level') && quelle.thema?.startsWith('mateIn') ? mattText(restZuege(r, stand)) : null}
                 />
                 {stand.letzterFehler && (
                   <div className="mt-2.5 flex flex-col gap-1 text-[16px] leading-[22px]" aria-live="polite">
@@ -289,27 +299,40 @@ function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raetsel[]; 
                     <b className="font-semibold text-weg">Tipp {stand.tippJetzt} von 3: </b>{tipp.text}
                   </p>
                 )}
-                <HeuteReihe typ="taktik" />
+                {level ? <LevelReihe {...level} /> : <HeuteReihe typ="taktik" />}
               </div>
             )}
           </section>
         )}
         leiste={stift.an ? <Stiftleiste stift={stift} /> : fertig ? (
           <div className="flex shrink-0 gap-2 border-t border-linie bg-grund px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
-            <Knopf aria-label="Noch einmal lösen" onClick={onNochmal}><RotateCcw aria-hidden="true" className="size-5" />Nochmal</Knopf>
-            <Knopf art="haupt" className="flex-1" onClick={naechste}>{quelle.art === 'tag' ? 'Weiter üben' : quelle.art === 'verlauf' ? 'Zum Verlauf' : 'Nächste Aufgabe'}</Knopf>
+            {!level && <Knopf aria-label="Noch einmal lösen" onClick={onNochmal}><RotateCcw aria-hidden="true" className="size-5" />Nochmal</Knopf>}
+            <Knopf art="haupt" className="flex-1" onClick={naechste}>{level && (ohneSterne || level.nummer === level.von) ? (ohneSterne ? 'Level von vorn' : 'Level abschließen') : quelle.art === 'tag' ? 'Weiter üben' : quelle.art === 'verlauf' ? 'Zum Verlauf' : 'Nächste Aufgabe'}</Knopf>
           </div>
         ) : (
           <Werkzeugleiste name="Aufgabe">
-            <Werkzeug icon={Lightbulb} text={stand.tippJetzt > 0 && stand.tippJetzt < 3 ? 'Mehr Tipp' : 'Tipp'} aktiv={stand.tippJetzt > 0} disabled={stand.phase !== 'du' || stand.tippJetzt >= 3} onClick={() => tue({ art: 'tipp' })} />
-            <Werkzeug icon={Eye} text="Lösung" disabled={stand.phase !== 'du' && stand.phase !== 'falsch'} onClick={() => tue({ art: 'loesung' })} />
+            <Werkzeug icon={Lightbulb} text={tippKostet ? (level.sterne > 1 ? 'Tipp für einen Stern' : 'Kein Stern für einen Tipp') : stand.tippJetzt > 0 && stand.tippJetzt < 3 ? 'Mehr Tipp' : 'Tipp'} aktiv={stand.tippJetzt > 0} disabled={stand.phase !== 'du' || stand.tippJetzt >= 3 || (tippKostet && level.sterne <= 1)} onClick={() => tue({ art: 'tipp' })} />
+            {!level && <Werkzeug icon={Eye} text="Lösung" disabled={stand.phase !== 'du' && stand.phase !== 'falsch'} onClick={() => tue({ art: 'loesung' })} />}
             <Werkzeug icon={Pencil} text="Zeichnen" onClick={() => stift.setzeAn(true)} />
-            {quelle.art !== 'tag' && quelle.art !== 'verlauf' && <Werkzeug icon={SkipForward} text="Andere" onClick={naechste} />}
+            {!level && quelle.art !== 'tag' && quelle.art !== 'verlauf' && <Werkzeug icon={SkipForward} text="Andere" onClick={naechste} />}
           </Werkzeugleiste>
         )}
       />
       {quelle.art === 'thema' && <ThemenBlatt offen={themenOffen} onZu={() => setThemenOffen(false)} aktuell={quelle.thema} />}
     </>
+  )
+}
+
+/** Der Weg durch das Level: ein Feld je Aufgabe, die Figur steht auf der aktuellen. */
+function LevelReihe({ nummer, von }: LevelQuelle) {
+  return (
+    <div aria-hidden="true" className="-mx-4 mt-auto grid auto-cols-fr grid-flow-col pt-6 knapp:hidden">
+      {Array.from({ length: von }, (_, i) => (
+        <span key={i} className={`flex h-12 items-center justify-center font-titel text-[20px] font-semibold ${i < nummer ? `text-tinte ${i % 2 === 0 ? 'bg-dunkel' : 'bg-hell'}` : `text-leise ${i % 2 === 0 ? 'bg-karte' : 'bg-karte-hoch'}`}`}>
+          {i + 1 < nummer ? <Check className="size-6" strokeWidth={2.6} /> : i + 1 === nummer ? <img src={figurBild('w', 'p')} alt="" className="size-11" /> : i + 1}
+        </span>
+      ))}
+    </div>
   )
 }
 

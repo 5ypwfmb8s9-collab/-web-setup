@@ -18,6 +18,8 @@ import { Eroeffnungen } from './seiten/Eroeffnungen'
 import { EroeffnungSeite, LinieSeite } from './seiten/EroeffnungUeben'
 import { MeineFehler, MeineFehlerUeben } from './seiten/MeineFehler'
 import { AllePartien, Fortschritt } from './seiten/Fortschritt'
+import { LevelSeite } from './seiten/Level'
+import { LevelKarte } from './seiten/LevelKarte'
 import { LektionSeite } from './seiten/Lektion'
 import { Lernen } from './seiten/Lernen'
 import { Mehr } from './seiten/Mehr'
@@ -54,6 +56,7 @@ function Seite({ ort }: { ort: Ort }): ReactNode {
   }
   if (a === 'fortschritt') return b === 'partien' ? <AllePartien /> : <Fortschritt />
   if (a === 'analyse' && b !== undefined) return <AnalyseSeite />
+  if (a === 'level') return b === undefined ? <LevelKarte /> : <LevelSeite />
   if (a === 'mehr') {
     if (b === undefined) return <Mehr />
     if (b === 'ki') return <MehrKi />
