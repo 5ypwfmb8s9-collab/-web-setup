@@ -35,14 +35,14 @@ export function Antworten({ optionen, richtig, antwort, onAntwort }: { optionen:
 }
 
 /** Lernmodus: erst nachdenken, dann ziehen. Die Frage stammt aus der aktuellen Stellung. */
-export function LernFrage({ frage, onFertig }: { frage: Lernfrage; onFertig: () => void }) {
+export function LernFrage({ frage, onHilfe, onFertig }: { frage: Lernfrage; onHilfe?: () => void; onFertig: () => void }) {
   const [antwort, setAntwort] = useState<number | null>(null)
   const [tipp, setTipp] = useState(0)
   const irrtum = antwort !== null && antwort !== frage.richtig ? frage.irrtum?.[antwort] : undefined
   return (
     <section aria-label="Lernfrage" className="flex flex-col gap-3">
       <h2 className="text-[17px] leading-6 font-semibold">{frage.frage}</h2>
-      <Antworten optionen={frage.optionen} richtig={frage.richtig} antwort={antwort} onAntwort={setAntwort} />
+      <Antworten optionen={frage.optionen} richtig={frage.richtig} antwort={antwort} onAntwort={(i) => { setAntwort(i); onHilfe?.() }} />
       {antwort === null && tipp > 0 && (
         <ul className="flex flex-col gap-1 text-[16px] leading-[22px] text-text">
           {frage.tipps.slice(0, tipp).map((t, i) => <li key={i}><b className="font-semibold text-weg">Tipp {i + 1}: </b>{t}</li>)}
@@ -52,7 +52,7 @@ export function LernFrage({ frage, onFertig }: { frage: Lernfrage; onFertig: () 
         <p role="status" className="text-[16px] leading-[22px]"><b className="font-semibold">{antwort === frage.richtig ? 'Richtig. ' : 'Nicht ganz. '}</b>{irrtum && `${irrtum} `}{frage.erklaerung}</p>
       )}
       <div className="flex gap-2">
-        {antwort === null && tipp < 3 && <Knopf className="flex-1" onClick={() => setTipp((n) => n + 1)}>{tipp === 0 ? 'Tipp' : 'Nächster Tipp'}</Knopf>}
+        {antwort === null && tipp < 3 && <Knopf className="flex-1" onClick={() => { setTipp((n) => n + 1); onHilfe?.() }}>{tipp === 0 ? 'Tipp' : 'Nächster Tipp'}</Knopf>}
         <Knopf className="flex-1" art={antwort === null ? 'normal' : 'haupt'} onClick={onFertig}>{antwort === null ? 'Überspringen' : 'Weiter'}</Knopf>
       </div>
     </section>

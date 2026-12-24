@@ -1,4 +1,5 @@
 // Gespielte Partien lesen und speichern.
+import type { Leistung } from '../analyse/elo'
 import type { PartieAnalyse } from '../analyse/partie'
 import { lese } from './db'
 import { alleMitOffenen, offene, sichere } from './kopie'
@@ -16,6 +17,8 @@ export interface GespeichertePartie {
   farbe?: 'w' | 'b'
   ergebnis?: 'sieg' | 'niederlage' | 'remis'
   text?: string
+  /** Grundlage der Elo-Einschätzung. Fehlt bei älteren Partien. */
+  leistung?: Leistung
   auswertung?: PartieAnalyse
 }
 

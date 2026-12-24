@@ -30,6 +30,8 @@ Lernen steht vor Spielen.
   aus dem Kopf. Danach spielst du von dort gegen Stockfish weiter.
 - **863 Eröffnungen zum Nachschlagen und Üben:** nach Namen oder Zügen suchen, Ideen für beide Seiten lesen und Zug
   für Zug erkunden, was in echten Partien gespielt wird und was davon schwach ist.
+- **Elo nach jeder Partie:** geschätzt aus deinen Zügen, geeicht an 19.122 Spielerpartien von Lichess. Züge, die der Coach
+  vorher gezeigt hat, zählen nicht. Eine einzelne Partie kann um 400 Punkte danebenliegen, der Schnitt aus zehn um etwa 200.
 - **Partie-Analyse:** Kurve, Genauigkeit und die drei wichtigsten Fehler als Übung.
 - **Fortschritt:** Tagesserie, Wertung, Stärken und Schwächen, Vorschlag für die nächste Übung.
 - **Bewegungsunschärfe:** Figuren ziehen beim Gleiten und Ziehen einen weichen Schweif hinter sich her, je schneller,
@@ -124,6 +126,7 @@ https://github.com/lichess-org/chess-openings. Wie sie aufgerufen werden, steht 
 | `scripts/verzeichnis.mjs` | alle Eröffnungen und die üblichen Züge, gezählt in echten Partien, mit Stockfish geprüft |
 | `scripts/eroeffnungen.mjs` | Eröffnungsbuch für den Coach (`src/eroeffnung/buch.json`) |
 | `scripts/kurse_pruefen.mjs` | prüft jeden Zug der Eröffnungskurse mit Stockfish |
+| `scripts/elo.mjs` | eicht die Elo-Einschätzung an bewerteten Partien von Lichess und zeigt, wie genau sie ist |
 | `scripts/stellungen.mjs` | ruhige Stellungen für das Strategie-Training |
 | `scripts/startbilder.mjs` | Startbilder fürs iPhone aus dem App-Symbol (`public/startbild`), trägt sie in `index.html` ein |
 

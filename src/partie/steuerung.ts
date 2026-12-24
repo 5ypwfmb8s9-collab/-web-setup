@@ -32,6 +32,10 @@ export interface PartieZustand {
   zuege: Move[]
   /** Urteil je Halbzug, null solange noch gerechnet wird. */
   urteile: (Zugurteil | null)[]
+  /** Eigene Halbzüge mit Hilfe: Der Coach hatte schon Züge gezeigt, oder es war der zweite Versuch nach dem Zurücknehmen. */
+  hilfen: number[]
+  /** Zurückgenommene eigene Züge. Auch sie sagen etwas über die Spielstärke. */
+  verworfen: Wertung[]
   ende: PartieEnde | null
   gegnerDenkt: boolean
   /** Analyse der aktuellen Stellung (Spieler am Zug). Sie wird während der Suche genauer. */
@@ -54,6 +58,8 @@ export interface PartieSicherung {
   vorgabe?: number
   uci: string[]
   urteile: (Zugurteil | null)[]
+  hilfen?: number[]
+  verworfen?: Wertung[]
   aufgegeben?: boolean
 }
 
@@ -66,6 +72,7 @@ export interface Dienste {
   /** Name der Eröffnung, wenn beide Stellungen im Eröffnungsbuch stehen. */
   theorie: (fenVorher: string, fenNachher: string) => string | null
   sichere: (p: PartieSicherung | null) => void
+  /** Die Partie ist zu Ende. Kommt noch ein Urteil über die letzten Züge nach, folgt ein weiterer Aufruf. */
   beendet: (p: PartieZustand) => void
   /** Ein eigener Zug ist beurteilt. */
   beurteilt: (zug: Move, davor: Move | null, urteil: Zugurteil, partie: string) => void
@@ -90,6 +97,19 @@ const DROH_MS = 300
 const DROH_TIEFE = 14
 /** Der Gegner antwortet nie schneller, damit der eigene Zug in Ruhe ankommt. */
 const GEGNER_PAUSE_MS = 550
+
+const mitHilfeBei = (hilfen: number[], halbzug: number) => (hilfen.includes(halbzug) ? hilfen : [...hilfen, halbzug])
+
+/** Was ein Zug für die Elo-Einschätzung hergibt. */
+export type Wertung = Pick<Zugurteil, 'gewinnVorher' | 'verlust'>
+
+/** Die eigenen beurteilten Züge ab einem Halbzug. Was die Eröffnung vorgab, zählt nicht. `allein`: nur Züge ohne Hilfe. */
+export function eigeneWertungen(z: PartieZustand, ab: number, allein: boolean): Wertung[] {
+  return z.urteile.flatMap((u, i) => {
+    if (!u || i < Math.max(ab, z.vorgabe) || z.zuege[i].color !== z.farbe || (allein && z.hilfen.includes(i))) return []
+    return [{ gewinnVorher: u.gewinnVorher, verlust: u.verlust }]
+  })
+}
 
 /** Kennung der ersten Partie, wenn nach dem Ende von einer früheren Stellung aus weitergespielt wurde. */
 export const stammVon = (id: string) => id.split('~')[0]
@@ -150,7 +170,7 @@ export class PartieSteuerung {
     this.z = {
       id: p.id, beginn: p.beginn, farbe: p.farbe, stufe: p.stufe, lernmodus: p.lernmodus,
       start: p.start ?? [], vorgabe: Math.min(p.vorgabe ?? 0, zuege.length), zuege, urteile: zuege.map((_, i) => p.urteile[i] ?? null),
-      ende: null, gegnerDenkt: false, analyse: null, drohung: null, rechnet: false, stoerung: false,
+      hilfen: p.hilfen ?? [], verworfen: p.verworfen ?? [], ende: null, gegnerDenkt: false, analyse: null, drohung: null, rechnet: false, stoerung: false,
     }
     if (rechnen) this.nachAenderung()
     else this.setze({})
@@ -174,11 +194,12 @@ export class PartieSteuerung {
     return (this.z?.zuege.length ?? 0) % 2 === 0 ? 'w' : 'b'
   }
 
-  /** Zug des Spielers. Gibt den Zug zurück oder null, wenn er nicht erlaubt ist. */
-  ziehe(von: Square, nach: Square, umwandlung?: Umwandlung): Move | null {
+  /** Zug des Spielers. Gibt den Zug zurück oder null, wenn er nicht erlaubt ist. `geholfen`: Der Coach hatte hier schon Züge gezeigt. */
+  ziehe(von: Square, nach: Square, umwandlung?: Umwandlung, geholfen = false): Move | null {
     if (!this.z || !this.spielerAmZug) return null
     const zug = zugAusfuehren(this.spiel, von, nach, umwandlung)
     if (!zug) return null
+    if (geholfen) this.z = { ...this.z, hilfen: mitHilfeBei(this.z.hilfen, this.z.zuege.length) }
     this.haengeAn(zug)
     return zug
   }
@@ -211,7 +232,11 @@ export class PartieSteuerung {
     this.verwerfeSuchen()
     // Eine beendete Partie ist gespeichert und bleibt, wie sie war. Von hier an ist es eine neue mit gleichem Stamm.
     const neu = this.z.ende ? { id: `${stammVon(this.z.id)}~${Date.now()}`, beginn: new Date().toISOString() } : {}
-    this.z = { ...this.z, ...neu, vorgabe: Math.min(this.z.vorgabe, n), zuege: this.z.zuege.slice(0, n), urteile: this.z.urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false, stoerung: false }
+    const verworfen = this.z.ende ? [] : [...this.z.verworfen, ...eigeneWertungen(this.z, n, true)]
+    // Der nächste eigene Zug ist ein zweiter Versuch.
+    const naechster = (n % 2 === 0 ? 'w' : 'b') === this.z.farbe ? n : n + 1
+    const hilfen = mitHilfeBei(this.z.hilfen.filter((i) => i < n), naechster)
+    this.z = { ...this.z, ...neu, hilfen, verworfen, vorgabe: Math.min(this.z.vorgabe, n), zuege: this.z.zuege.slice(0, n), urteile: this.z.urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false, stoerung: false }
     this.nachAenderung()
   }
 
@@ -286,8 +311,8 @@ export class PartieSteuerung {
 
   private sichere(): void {
     if (!this.z || this.z.ende) return
-    const { id, beginn, farbe, stufe, lernmodus, start, vorgabe, urteile } = this.z
-    this.d.sichere({ id, beginn, farbe, stufe, lernmodus, start, vorgabe, uci: this.uci, urteile })
+    const { id, beginn, farbe, stufe, lernmodus, start, vorgabe, urteile, hilfen, verworfen } = this.z
+    this.d.sichere({ id, beginn, farbe, stufe, lernmodus, start, vorgabe, uci: this.uci, urteile, hilfen, verworfen })
   }
 
   private nachAenderung(): void {
@@ -380,6 +405,8 @@ export class PartieSteuerung {
     this.urteileNach(zuege.length)
     // Das Urteil über den Zug davor kann auf diese Analyse gewartet haben.
     this.urteileNach(zuege.length + 1)
+    // Wer auf die letzte Bewertung wartet, erfährt auch dann vom Ende der Suchen, wenn keine mehr kam.
+    if (this.offen.length === 0) this.setze({})
   }
 
   /** Was hat der Gegner vor? Dafür rechnet Stockfish kurz so, als dürfte er noch einmal ziehen. */
@@ -421,6 +448,7 @@ export class PartieSteuerung {
     this.setze({ urteile: this.z.urteile.map((u, i) => (i === n - 1 ? urteil : u)) })
     // Die Züge der Eröffnung hat der Spieler in dieser Partie nicht selbst gewählt.
     if (zug.color === this.z.farbe && n > this.z.vorgabe) this.d.beurteilt(zug, this.z.zuege[n - 2] ?? null, urteil, this.z.id)
+    if (this.z.ende) this.d.beendet(this.z)
     this.sichere()
   }
 

@@ -171,3 +171,12 @@ export function Werkzeugleiste({ name, children }: { name: string; children: Rea
     </div>
   )
 }
+
+/** Große Knöpfe am unteren Rand, wo sonst die Werkzeuge stehen. */
+export function Knopfleiste({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div role="toolbar" aria-label={name} className="flex shrink-0 gap-2.5 border-t border-linie bg-grund px-4 pt-2.5 pb-[max(12px,calc(var(--unten)*0.75))]">
+      {children}
+    </div>
+  )
+}

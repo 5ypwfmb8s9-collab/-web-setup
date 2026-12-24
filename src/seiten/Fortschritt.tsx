@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChartNoAxesColumn, GraduationCap, History, Repeat, Target, Timer } from 'lucide-react'
 import { useHeute } from '../fortschritt/heute'
 import { Kurve } from '../bausteine/Kurve'
@@ -13,7 +13,8 @@ import { naechsteUebung, naechsterSchritt, staerkenUndSchwaechen, tagVon, tagesS
 import { LEKTIONEN } from '../lektionen/daten'
 import { useAktivitaeten } from '../speicher/aktivitaeten'
 import { useEinstellung } from '../speicher/einstellungen'
-import { partienLesen, type GespeichertePartie } from '../speicher/partien'
+import { useElo, usePartien } from '../partie/gespeichert'
+import type { GespeichertePartie } from '../speicher/partien'
 import { usePlanaufgaben } from '../strategie/nutzung'
 import { planStand } from '../strategie/training'
 import { THEMA_ICON } from '../taktik/symbole'
@@ -21,16 +22,6 @@ import { LERNFOLGE, THEMEN, type Thema } from '../taktik/themen'
 import { Aufstellung } from './Aufstellung'
 import { PartieZeile } from './PartieZeile'
 import { ThemenBalken } from './ThemenStand'
-
-function usePartien(): GespeichertePartie[] | null {
-  const [partien, setPartien] = useState<GespeichertePartie[] | null>(null)
-  useEffect(() => {
-    let da = true
-    void partienLesen().then((p) => da && setPartien(p))
-    return () => { da = false }
-  }, [])
-  return partien
-}
 
 export function Fortschritt() {
   const aktivitaeten = useAktivitaeten()
@@ -120,10 +111,11 @@ function Woche({ tage, heute }: { tage: { tag: string; datum: Date; anzahl: numb
 function Partien({ partien, heute }: { partien: GespeichertePartie[]; heute: Date }) {
   const [punkt, setPunkt] = useState<number | null>(null)
   const zahl = (e: GespeichertePartie['ergebnis']) => partien.filter((p) => p.ergebnis === e).length
-  const analysiert = partien.filter((p) => p.auswertung?.genauigkeit && p.farbe).slice(0, 30).reverse()
-  const werte = analysiert.map((p) => p.auswertung!.genauigkeit[p.farbe!])
-  const mittel = werte.reduce((s, w) => s + w, 0) / Math.max(1, werte.length)
-  const text = (i: number) => `Gegen ${analysiert[i].stufe}, ${tagName(analysiert[i].datum, heute)}`
+  const { zu, schnitt } = useElo(partien)
+  // Wo der Coach viel geholfen hat, sagt die Zahl wenig über dich. Solche Partien fehlen in der Kurve.
+  const gewertet = partien.filter((p) => zu.get(p.id)?.mitHilfe === false).slice(0, 30).reverse()
+  const werte = gewertet.map((p) => zu.get(p.id)!.elo)
+  const text = (i: number) => `Gegen ${gewertet[i].stufe}, ${tagName(gewertet[i].datum, heute)}`
   return (
     <>
       <Ueberschrift>Partien</Ueberschrift>
@@ -137,13 +129,13 @@ function Partien({ partien, heute }: { partien: GespeichertePartie[]; heute: Dat
       </dl>
       {werte.length > 0 && (
         <Karte className="mt-4 px-4 pt-3.5 pb-3.5">
-          <p className="text-[15px] text-leise">{punkt === null ? (werte.length > 1 ? 'Genauigkeit im Schnitt' : 'Genauigkeit') : text(punkt)}</p>
-          <p className="font-titel text-[36px] leading-10 font-semibold tabular-nums">{Math.round(punkt === null ? mittel : werte[punkt])} %</p>
-          {werte.length > 1 && <div className="mt-3"><Kurve werte={werte} gewaehlt={punkt} onWahl={setPunkt} name="Genauigkeit deiner analysierten Partien" einheit={(w) => `${Math.round(w)} Prozent`} titel={text} hoehe={104} /></div>}
+          <p className="text-[15px] text-leise">{punkt === null ? (werte.length > 1 ? 'Deine Elo im Schnitt' : 'Deine Elo') : text(punkt)}</p>
+          <p className="font-titel text-[36px] leading-10 font-semibold tabular-nums">{punkt === null ? schnitt : werte[punkt]}</p>
+          {werte.length > 1 && <div className="mt-3"><Kurve werte={werte} gewaehlt={punkt} onWahl={setPunkt} name="Elo deiner Partien" einheit={(w) => `Elo ${w}`} titel={text} hoehe={104} /></div>}
         </Karte>
       )}
       <Liste className="mt-3">
-        {partien.slice(0, 3).map((p) => <PartieZeile key={p.id} p={p} />)}
+        {partien.slice(0, 3).map((p) => <PartieZeile key={p.id} p={p} elo={zu.get(p.id)} />)}
         {partien.length > 3 && <Zeile icon={History} titel="Alle Partien" wert={partien.length} zu="/fortschritt/partien" />}
       </Liste>
     </>
@@ -152,6 +144,7 @@ function Partien({ partien, heute }: { partien: GespeichertePartie[]; heute: Dat
 
 export function AllePartien() {
   const partien = usePartien()
+  const { zu } = useElo(partien)
   return (
     <Unterseite titel="Deine Partien" ziel="/fortschritt">
       {partien?.length === 0 && (
@@ -159,7 +152,7 @@ export function AllePartien() {
           <p>Hier findest du jede beendete Partie wieder. Stockfish zeigt dir dann, wo sie sich entschieden hat.</p>
         </Leer>
       )}
-      {partien && partien.length > 0 && <Liste className="mt-1">{partien.map((p) => <PartieZeile key={p.id} p={p} />)}</Liste>}
+      {partien && partien.length > 0 && <Liste className="mt-1">{partien.map((p) => <PartieZeile key={p.id} p={p} elo={zu.get(p.id)} />)}</Liste>}
     </Unterseite>
   )
 }

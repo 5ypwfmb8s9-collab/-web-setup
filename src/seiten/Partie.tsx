@@ -3,7 +3,7 @@ import { Chess, type Color } from 'chess.js'
 import { Ellipsis, Grid2x2, Lightbulb, Pencil, Undo2 } from 'lucide-react'
 import { Knopf, Reiter } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
-import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
+import { BrettSeite, Knopfleiste, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
 import { figurBild } from '../brett/figuren'
 import { useStift } from '../brett/stift'
@@ -25,6 +25,7 @@ import { markierungen } from '../lernen/markierungen'
 import { erzeugePlanfrage } from '../lernen/planfrage'
 import { gehe } from '../navigation'
 import { CoachZug } from '../partie/CoachZug'
+import { EloTafel } from '../partie/EloTafel'
 import { FelderBlatt } from '../partie/FelderBlatt'
 import { ideenAus, lageKurz, lageText, type Ideen } from '../partie/ideen'
 import { LernFrage } from '../partie/LernFrage'
@@ -249,6 +250,11 @@ function Partie({ z }: { z: PartieZustand }) {
     return liste
   }, [v, z.urteile, z.zuege, gezeigt])
 
+  // Hat der Coach zu dieser Stellung schon Züge gezeigt, zählt der nächste eigene nicht für die Elo.
+  const geholfenBei = useRef(-1)
+  const zeigtZuege = live && amZug && (tippStufe > 0 || (reiter === 'naechste' && Boolean(ideen?.ideen.length)))
+  useEffect(() => { if (zeigtZuege) geholfenBei.current = anzahl }, [zeigtZuege, anzahl])
+
   const pfeile: Pfeil[] = []
   if (tippAktiv?.pfeil) pfeile.push({ ...tippAktiv.pfeil, farbe: 'gruen' })
   else if (!v && reiter === 'naechste' && tippStufe === 0 && ideen?.ideen[gewaehlt]) {
@@ -288,6 +294,8 @@ function Partie({ z }: { z: PartieZustand }) {
 
   const stufe = stufeZu(z.stufe)
   const inDerZeit = Boolean(v) || !live
+  /** Die Partie ist zu Ende und ihre letzte Stellung zu sehen. */
+  const vorbei = inDerZeit ? null : z.ende
 
   return (
     <>
@@ -311,7 +319,7 @@ function Partie({ z }: { z: PartieZustand }) {
             amZug={!inDerZeit && amZug ? ich : null}
             onZug={(von, nach, um) => {
               setMeldung(null)
-              return partie.ziehe(von, nach, um) !== null
+              return partie.ziehe(von, nach, um, geholfenBei.current === anzahl) !== null
             }}
             onUnerlaubt={(von, nach) => {
               spiele('unerlaubt')
@@ -364,8 +372,7 @@ function Partie({ z }: { z: PartieZustand }) {
               </div>
             )}
             <div key={tippStufe > 0 ? `tipp${tippStufe}` : reiter === 'zug' ? `zug${besprochen}` : reiter} className="rollen min-h-0 flex-1 px-4 pt-3.5 pb-5 knapp:pt-2.5">
-              {z.ende && live && !v && <Ergebnis z={z} ende={z.ende} />}
-              {tippStufe > 0 ? (
+              {vorbei ? <Ergebnis z={z} ende={vorbei} /> : tippStufe > 0 ? (
                 <TippKarte
                   stufe={tippStufe}
                   text={tippAktiv?.text ?? null}
@@ -373,7 +380,13 @@ function Partie({ z }: { z: PartieZustand }) {
                   onZu={() => setTipp(null)}
                 />
               ) : reiter === 'frage' && offeneFrage ? (
-                <LernFrage key={anzahl} frage={offeneFrage} onFertig={() => { setFrageFertig(anzahl); setFrageOffen(null) }} />
+                <LernFrage
+                  key={anzahl}
+                  frage={offeneFrage}
+                  // Nur diese beiden Fragen nennen in Tipp und Erklärung einen guten Zug.
+                  onHilfe={() => { if (offeneFrage.art === 'plan' || offeneFrage.art === 'beute') geholfenBei.current = anzahl }}
+                  onFertig={() => { setFrageFertig(anzahl); setFrageOffen(null) }}
+                />
               ) : reiter === 'naechste' && !z.ende ? (
                 ideen && ideen.ideen.length > 0 ? (
                   <PlanTafel
@@ -425,7 +438,13 @@ function Partie({ z }: { z: PartieZustand }) {
             )}
           </section>
         )}
-        leiste={stift.an ? <Stiftleiste stift={stift} /> : (
+        leiste={stift.an ? <Stiftleiste stift={stift} /> : vorbei ? (
+          <Knopfleiste name="Nach der Partie">
+            <Knopf aria-label="Menü" className="w-[54px] shrink-0 px-0" onClick={() => setBlatt('menue')}><Ellipsis aria-hidden="true" className="size-6" /></Knopf>
+            <Knopf className="flex-1" onClick={() => { partie.neustart(); spiele('start') }}>{z.start.length > 0 ? 'Noch einmal' : 'Neue Partie'}</Knopf>
+            {anzahl > z.vorgabe && <Knopf art="haupt" className="flex-1" onClick={() => gehe(`/analyse/${z.id}`)}>Analysieren</Knopf>}
+          </Knopfleiste>
+        ) : (
           <Werkzeugleiste name="Partie">
             <Werkzeug icon={Undo2} text="Zug zurück" onClick={() => { zurPartie(); partie.zurueck() }} disabled={!partie.kannZurueck} />
             <Werkzeug icon={Lightbulb} text="Tipp" aktiv={tippStufe > 0} disabled={!amZug} onClick={() => { zurPartie(); setTipp((t) => (t?.basis === anzahl ? null : { basis: anzahl, stufe: 1, liste: null })) }} />
@@ -469,8 +488,9 @@ function Ergebnis({ z, ende }: { z: PartieZustand; ende: PartieEnde }) {
   const gegner: Color = z.farbe === 'w' ? 'b' : 'w'
   const eigene = z.urteile.filter((u, i) => u && i >= z.vorgabe && z.zuege[i].color === z.farbe).map((u) => u!.bewertung)
   const bilanz = BEWERTUNGEN.map((art) => ({ art, zahl: eigene.filter((b) => b === art).length })).filter((b) => b.zahl > 0)
+  const zuege = Math.ceil(z.zuege.length / 2)
   return (
-    <section aria-label="Ergebnis" className="mb-5">
+    <section aria-label="Ergebnis">
       <div className="flex items-center gap-3.5">
         <span aria-hidden="true" className={`frisch flex h-14 shrink-0 items-center justify-center rounded-[9px] ${ende.ergebnis === 'remis' ? 'w-[88px]' : 'w-14'} ${(ende.ergebnis === 'niederlage' ? gegner : z.farbe) === 'w' || ende.ergebnis === 'remis' ? 'bg-dunkel' : 'bg-hell'}`}>
           {ende.ergebnis !== 'niederlage' && <img src={figurBild(z.farbe, 'k')} alt="" className="size-12" />}
@@ -478,9 +498,10 @@ function Ergebnis({ z, ende }: { z: PartieZustand; ende: PartieEnde }) {
         </span>
         <div>
           <h2 className="text-[24px] leading-7 font-semibold">{ENDE[ende.ergebnis]}</h2>
-          <p className="text-[15px] leading-5 text-leise">{ende.text}</p>
+          <p className="text-[15px] leading-5 text-leise">{ende.text.startsWith('Schachmatt') ? `Schachmatt nach ${zuege} ${zuege === 1 ? 'Zug' : 'Zügen'}` : ende.text}</p>
         </div>
       </div>
+      <EloTafel z={z} />
       {bilanz.length > 0 && (
         <ul aria-label="Deine Züge" className="mt-3.5 flex flex-wrap gap-x-4 gap-y-2">
           {bilanz.map(({ art, zahl }) => (
@@ -490,10 +511,6 @@ function Ergebnis({ z, ende }: { z: PartieZustand; ende: PartieEnde }) {
           ))}
         </ul>
       )}
-      <div className="mt-3.5 flex gap-2">
-        {z.zuege.length > z.vorgabe && <Knopf art="haupt" className="flex-1" onClick={() => gehe(`/analyse/${z.id}`)}>Partie analysieren</Knopf>}
-        <Knopf className="flex-1" onClick={() => { partie.neustart(); spiele('start') }}>{z.start.length > 0 ? 'Noch einmal' : 'Neue Partie'}</Knopf>
-      </div>
     </section>
   )
 }

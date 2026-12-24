@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Chess } from 'chess.js'
+import { Chess, type Square } from 'chess.js'
 import type { Ergebnis, SuchAuftrag } from '../engine/EngineClient'
 import { uciVon } from '../game/notation'
-import { PartieSteuerung, stammVon, type Dienste, type PartieSicherung, type PartieZustand } from './steuerung'
+import { PartieSteuerung, eigeneWertungen, stammVon, type Dienste, type PartieSicherung, type PartieZustand } from './steuerung'
 
 /** Engine-Ersatz: Der Test entscheidet, wann welche Antwort kommt. */
 function aufbau(antworten: string[] = []) {
@@ -204,6 +204,75 @@ describe('Partie gegen Stockfish', () => {
     expect(a.beendet).toHaveLength(1)
     expect(a.gesichert.at(-1)).toBeNull()
     expect(a.p.zustand()?.gegnerDenkt).toBe(false)
+  })
+
+  it('meldet das Ende noch einmal, wenn das Urteil über den letzten Zug nachkommt', async () => {
+    a = aufbau(['f7f6', 'g7g5'])
+    a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    a.antworte([], 30, 'e2e4')
+    a.p.ziehe('e2', 'e4')
+    await ruhe()
+    a.p.ziehe('d2', 'd4')
+    await ruhe()
+    a.p.ziehe('d1', 'h5')
+    expect(a.beendet.map((z) => z.urteile.at(-1))).toEqual([null])
+    expect(a.p.bewertetNoch).toBe(true)
+    a.suchen.findLast((s) => s.zuege.length === 4)!.fertig({ bestzug: 'd1h5', tiefe: 16, varianten: [{ tiefe: 16, matt: 1, pv: ['d1h5'] }] })
+    await ruhe()
+    expect(a.beendet.at(-1)?.urteile.at(-1)?.bewertung).toBe('bester')
+    expect(a.beendet.at(-1)?.id).toBe(a.beendet[0].id)
+    // Die beendete Partie darf dabei nicht wieder als laufende gesichert werden.
+    expect(a.gesichert.at(-1)).toBeNull()
+  })
+
+  describe('merkt sich für die Elo', () => {
+    /** Ein eigener Zug, die Antwort und beide Urteile. */
+    async function zug(uci: string, davor: string[], antwort: string, cp: number, geholfen = false) {
+      a.antworte(davor, 30)
+      await ruhe()
+      a.p.ziehe(uci.slice(0, 2) as Square, uci.slice(2) as Square, undefined, geholfen)
+      await ruhe()
+      a.antworte([...davor, uci], -cp)
+      a.antworte([...davor, uci, antwort], cp)
+      await ruhe()
+    }
+
+    it('Züge, zu denen der Coach etwas gezeigt hatte', async () => {
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      await zug('e2e4', [], 'e7e5', 30)
+      await zug('g1f3', ['e2e4', 'e7e5'], 'b8c6', 30, true)
+      expect(a.p.zustand()?.hilfen).toEqual([2])
+      expect(eigeneWertungen(a.p.zustand()!, 0, false)).toHaveLength(2)
+      expect(eigeneWertungen(a.p.zustand()!, 0, true)).toHaveLength(1)
+      const b = aufbau()
+      b.p.lade(JSON.parse(JSON.stringify(a.gesichert.at(-1))))
+      expect(b.p.zustand()?.hilfen).toEqual([2])
+    })
+
+    it('beim Zurücknehmen den ersten Versuch, aber nicht den zweiten', async () => {
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      await zug('g2g4', [], 'e7e5', -150)
+      const erster = a.p.zustand()!.urteile[0]!
+      a.p.zurueck()
+      expect(a.p.zustand()).toMatchObject({ hilfen: [0], verworfen: [{ gewinnVorher: erster.gewinnVorher, verlust: erster.verlust }] })
+      a.p.ziehe('e2', 'e4')
+      await ruhe()
+      a.antworte(['e2e4'], -30)
+      await ruhe()
+      expect(eigeneWertungen(a.p.zustand()!, 0, true)).toEqual([])
+      // Auch wer es ein drittes Mal versucht, wird nur nach dem ersten Mal beurteilt.
+      a.p.zurueck()
+      expect(a.p.zustand()?.verworfen).toHaveLength(1)
+      expect(a.gesichert.at(-1)).toMatchObject({ hilfen: [0], verworfen: [{ verlust: erster.verlust }] })
+    })
+
+    it('nichts aus der alten Partie, wenn man nach dem Ende weiterspielt', async () => {
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      await zug('g2g4', [], 'e7e5', -150)
+      a.p.aufgeben()
+      a.p.weiterAb(0)
+      expect(a.p.zustand()).toMatchObject({ verworfen: [], hilfen: [0] })
+    })
   })
 
   it('fällt die Engine zweimal aus, gibt es eine Störung und einen neuen Versuch', async () => {

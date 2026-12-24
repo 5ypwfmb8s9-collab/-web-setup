@@ -17,6 +17,7 @@ import { Zugsymbol } from '../brett/Zugsymbol'
 import { BEWERTUNGEN, type Bewertung } from '../coach/einstufung'
 import { KATEGORIEN } from '../coach/kategorien'
 import { niveauAusStufenname } from '../coach/niveau'
+import { STUFEN } from '../engine/stufen'
 import { spieleUci, zugInWorten } from '../game/notation'
 import { merkeAusAnalyse } from '../fehler/merken'
 import { zugAuftrag } from '../ki/auftrag'
@@ -24,6 +25,7 @@ import { useKiText } from '../ki/useKiText'
 import { gehe, useOrt } from '../navigation'
 import { CoachZug } from '../partie/CoachZug'
 import { Fehleruebung } from '../partie/Fehleruebung'
+import { useElo, usePartien } from '../partie/gespeichert'
 import { kopiere, teileDatei } from '../partie/teilen'
 import { useVorschau } from '../partie/vorschau'
 import { Zugleiste } from '../partie/Zugleiste'
@@ -88,6 +90,9 @@ function Analyse({ p }: { p: GespeichertePartie }) {
     )
     return () => { weg = true }
   }, [p, fertig, versuch])
+
+  // Bei älteren Partien steht die Elo erst nach der Auswertung fest.
+  const elo = useElo(usePartien(a)).zu.get(p.id)?.elo
 
   // Die eigenen Fehler dieser Partie kommen in die persönliche Übung.
   useEffect(() => { if (a) merkeAusAnalyse(a, zuege, ich, p.id, p.vorgabe) }, [a, zuege, ich, p.id, p.vorgabe])
@@ -198,7 +203,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
             {!a ? (
               <Warten anteil={anteil} fehlschlag={fehlschlag} onErneut={() => { setFehlschlag(false); setAnteil(0); setVersuch((n) => n + 1) }} />
             ) : reiter === 'ueberblick' ? (
-              <Ueberblick a={a} ich={ich} gezeigt={gezeigt} onZeige={zeige} zuege={zuege} vorgabe={p.vorgabe ?? 0} />
+              <Ueberblick a={a} ich={ich} gezeigt={gezeigt} onZeige={zeige} zuege={zuege} vorgabe={p.vorgabe ?? 0} elo={elo} stufe={STUFEN.find((s) => s.name === p.stufe)?.nummer} />
             ) : reiter === 'zug' ? (
               gezeigt === 0
                 ? <p className="text-[16px] leading-[22px]">Das ist die Ausgangsstellung. Tippe unter dem Brett auf den Pfeil nach rechts, um die Partie Zug für Zug durchzugehen.</p>
@@ -241,7 +246,7 @@ function Warten({ anteil, fehlschlag, onErneut }: { anteil: number; fehlschlag: 
   )
 }
 
-function Ueberblick({ a, ich, gezeigt, onZeige, zuege, vorgabe }: { a: PartieAnalyse; ich: Color; gezeigt: number; onZeige: (n: number) => void; zuege: Move[]; vorgabe: number }) {
+function Ueberblick({ a, ich, gezeigt, onZeige, zuege, vorgabe, elo, stufe }: { a: PartieAnalyse; ich: Color; gezeigt: number; onZeige: (n: number) => void; zuege: Move[]; vorgabe: number; elo?: number; stufe?: number }) {
   const gegner = ich === 'w' ? 'b' : 'w'
   const zahl = (art: Bewertung, farbe: Color) => a.zuege.filter((z) => z.halbzug >= vorgabe && z.bewertung === art && z.farbe === farbe).length
   const marken = a.fehler.map((h) => ({ n: h + 1, art: a.zuege[h].bewertung }))
@@ -263,6 +268,13 @@ function Ueberblick({ a, ich, gezeigt, onZeige, zuege, vorgabe }: { a: PartieAna
           </tr>
         </thead>
         <tbody>
+          {elo !== undefined && (
+            <tr>
+              <th scope="row" className="py-1.5 text-left text-[16px] font-semibold">Elo</th>
+              <td className="py-1.5 text-right text-[19px] font-semibold tabular-nums">{elo}</td>
+              <td className="py-1.5 text-right text-leise">{stufe && `Stufe ${stufe}`}</td>
+            </tr>
+          )}
           <tr>
             <th scope="row" className="py-1.5 text-left text-[16px] font-semibold">Genauigkeit</th>
             {[ich, gegner].map((f) => <td key={f} className="py-1.5 text-right text-[19px] font-semibold tabular-nums">{a.genauigkeit[f as 'w' | 'b'].toLocaleString('de-DE', { maximumFractionDigits: 0 })} %</td>)}

@@ -1,6 +1,7 @@
 // Die eine laufende Partie der App, verbunden mit Stockfish und dem Speicher.
 import { merkeFehler } from '../fehler/merken'
 import { useSyncExternalStore } from 'react'
+import { leistungIn } from '../analyse/elo'
 import { analyseEngine, gegnerZug } from '../engine/engines'
 import { stufeZu } from '../engine/stufen'
 import { ladeBuch, theorieZug } from '../eroeffnung/buch'
@@ -40,6 +41,7 @@ export const partie = new PartieSteuerung({
       farbe: z.farbe,
       ergebnis: z.ende?.ergebnis,
       text: z.ende?.text,
+      leistung: leistungIn(z),
     })
   },
 })

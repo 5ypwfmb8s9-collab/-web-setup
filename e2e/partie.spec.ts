@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { anDerReihe, brett, coach, expect, feld, fen, figurAuf, ideen, knopf, oeffne, planOeffnen, schalte, setzeFort, starte, test, tippe, ziehe } from './hilfe'
+import { anDerReihe, brett, coach, expect, feld, fen, figurAuf, ideen, knopf, oeffne, planOeffnen, schalte, setzeFort, starte, test, tippe, wechsle, ziehe } from './hilfe'
 
 const ANFANG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -251,9 +251,50 @@ test('Matt beendet die Partie und führt zur Analyse', async ({ page }) => {
   await expect(ergebnis).toContainText('Schachmatt')
   await expect(page.locator('html')).toHaveAttribute('data-ton', 'sieg')
   await expect(feld(page, 'e8')).toHaveAttribute('data-schach', '')
-  await ergebnis.getByRole('button', { name: 'Partie analysieren' }).click()
+  // Für eine Elo waren das zu wenige eigene Züge.
+  await expect(ergebnis).toContainText('Für eine Elo war die Partie zu kurz')
+  await knopf(page, 'Analysieren').click()
   await expect(page).toHaveURL(/#\/analyse\/partie-test$/)
   await expect(page.getByRole('row', { name: /Genauigkeit/ })).toBeVisible({ timeout: 40_000 })
+})
+
+/** Sieben eigene Züge sind beurteilt. Der Mattzug ist der achte, erst damit reicht es für eine Elo. */
+function vorDemMatt(coachReiter: 'zug' | 'naechste') {
+  const uci = 'a2a3 a7a6 b2b3 h7h6 c2c3 a6a5 h2h3 b7b6 e2e4 e7e5 f1c4 b8c6 d1h5 g8f6'.split(' ')
+  const urteil = { bewertung: 'gut' as const, gewinnVorher: 50, gewinnNachher: 45, verlust: 5, bestzug: null, besteFolge: [], folge: [], mattVorher: null, mattNachher: null }
+  return { einstellungen: { coachReiter, laufendePartie: { id: 'partie-test', beginn: new Date().toISOString(), farbe: 'w' as const, stufe: 2, lernmodus: false, uci, urteile: uci.map(() => urteil) } } }
+}
+
+test('Nach der Partie steht deine Elo da, in Analyse und Fortschritt dieselbe', async ({ page }) => {
+  await oeffne(page, '/partie', vorDemMatt('zug'))
+  await tippe(page, 'h5', 'f7')
+  const tafel = page.getByRole('region', { name: 'Ergebnis' }).getByRole('button', { name: /Deine Elo in dieser Partie/ })
+  await expect(tafel).toContainText('Geschätzt aus deinen Zügen', { timeout: 20_000 })
+  const zahl = Number((await tafel.textContent())!.match(/Etwa (\d+)/)![1])
+  expect(zahl).toBeGreaterThan(800)
+  expect(zahl).toBeLessThan(1400)
+  await tafel.click()
+  await expect(page.getByRole('dialog', { name: 'Deine Elo' })).toContainText('Es zählen nur Züge, die du allein gefunden hast.')
+  await knopf(page, 'Schließen').click()
+
+  await knopf(page, 'Analysieren').click()
+  await expect(page.getByRole('row', { name: `Elo ${zahl} Stufe 2` })).toBeVisible({ timeout: 40_000 })
+  await wechsle(page, '/fortschritt')
+  await expect(page.getByRole('link', { name: new RegExp(`^Gewonnen .*Elo ${zahl}$`) })).toBeVisible()
+})
+
+test('Zeigt der Coach die Züge vorher, zählt die Partie als eine mit Hilfe', async ({ page }) => {
+  await oeffne(page, '/partie', vorDemMatt('naechste'))
+  await expect(ideen(page).first()).toBeVisible({ timeout: 20_000 })
+  await tippe(page, 'h5', 'f7')
+  const tafel = page.getByRole('region', { name: 'Ergebnis' }).getByRole('button', { name: /Deine Elo in dieser Partie/ })
+  await expect(tafel).toContainText('Mit Hilfe gespielt', { timeout: 20_000 })
+  await tafel.click()
+  await expect(page.getByRole('dialog', { name: 'Deine Elo' })).toContainText('Spiel einmal ohne „Dein Plan“')
+  await knopf(page, 'Schließen').click()
+  await wechsle(page, '/fortschritt')
+  await expect(page.getByRole('link', { name: /^Gewonnen .*, mit Hilfe/ })).toBeVisible()
+  await expect(page.getByText(/^Deine Elo/)).toHaveCount(0)
 })
 
 test('Aufgeben und neue Partie', async ({ page }) => {
@@ -265,7 +306,7 @@ test('Aufgeben und neue Partie', async ({ page }) => {
   await knopf(page, 'Noch einmal tippen: aufgeben').click()
   const ergebnis = page.getByRole('region', { name: 'Ergebnis' })
   await expect(ergebnis).toContainText('Du hast aufgegeben.')
-  await ergebnis.getByRole('button', { name: 'Neue Partie' }).click()
+  await knopf(page, 'Neue Partie').click()
   await expect(brett(page)).toHaveAttribute('data-fen', ANFANG)
   await anDerReihe(page)
 })
