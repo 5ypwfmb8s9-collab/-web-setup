@@ -51,9 +51,9 @@ Eine neue Fassung kommt beim nächsten Öffnen von selbst an.
 
 Alle Vorschläge und Bewertungen berechnet Stockfish 19 in voller Stärke, getrennt vom gedrosselten Gegner.
 
-- Das kleine Netz (2 MB) ist immer dabei.
-- Das große Netz (95 MB) lädst du auf Wunsch unter „Mehr“, „Stockfish“. Es bleibt auf dem Gerät.
-  Bis es bereit ist, rechnet das kleine. Startet es auf einem Gerät nicht, bleibt es dabei.
+- Die kleine Fassung (Netz mit 2 MB) ist immer dabei.
+- Die große Fassung (Netz mit 95 MB) lädst du auf Wunsch in den Einstellungen unter „Stockfish“. Sie bleibt auf dem
+  Gerät. Bis sie bereit ist, rechnet die kleine. Startet sie auf einem Gerät nicht, bleibt es dabei.
 
 GitHub Pages erlaubt die Seitenköpfe nicht, die Stockfish für mehrere Prozessorkerne braucht. Deshalb rechnet
 die App auf einem Kern.
@@ -63,7 +63,7 @@ die App auf einem Kern.
 Ohne weitere Einrichtung schreibt die App ihre Erklärungen selbst. Wer möchte, lässt sie von Claude schreiben:
 
 1. In der [Claude Console](https://platform.claude.com) einen API-Schlüssel anlegen und dort ein Ausgabenlimit setzen.
-2. In der App unter „Mehr“, „Erklärungen von Claude“ eintragen.
+2. In der App im Profil über das Zahnrad die Einstellungen öffnen und unter „Erklärungen von Claude“ eintragen.
 
 - Die Nutzung kostet Geld und ist getrennt von einem Claude-Abo. Die App zählt mit, was sie verbraucht hat.
 - Der Schlüssel liegt nur auf dem Gerät und geht nur an Anthropic. **Er gehört nie in dieses Repository.**
@@ -105,7 +105,8 @@ npm run test:e2e   # Browsertests mit Playwright: Desktop, Handy und fertiger Bu
 Technik: React, TypeScript, Vite, Tailwind CSS, chess.js für alle Regeln. Es gibt keinen Server: Partien und
 Fortschritt liegen in IndexedDB auf dem Gerät. Reißt die Verbindung dorthin ab, wie es auf dem iPhone im Hintergrund
 vorkommt, öffnet die App eine neue. Bis die Datenbank bestätigt hat, liegt alles zusätzlich im localStorage, nur der
-Claude-Schlüssel nie. Unter „Mehr“, „Fortschritt sichern“ gibt es den ganzen Stand als Datei, auch zum Umziehen.
+Claude-Schlüssel nie. In den Einstellungen gibt es unter „Fortschritt mitnehmen“ den ganzen Stand
+als Datei für ein anderes Gerät.
 Die Projektregeln stehen in [CLAUDE.md](CLAUDE.md).
 
 Die Tests zu Claude benutzen eine nachgestellte Schnittstelle. Sie prüfen, was die App sendet und wie sie
