@@ -36,8 +36,11 @@ export interface PartieZustand {
   hilfen: number[]
   /** Zurückgenommene eigene Züge. Auch sie sagen etwas über die Spielstärke. */
   verworfen: Wertung[]
-  /** Zugfolgen bis zum letzten gezählten Zug, die durch Zurücknehmen verlassen wurden. Wer darin wieder zieht, zieht zum zweiten Mal. */
-  verlassen: string[]
+  /**
+   * Stellungen (als Zugfolge), die man durch Zurücknehmen verlassen hat und in denen der erste Zug schon gezählt hat,
+   * zur Eröffnung gehörte oder vom Coach verraten war. Wer dort wieder zieht, zieht zum zweiten Mal.
+   */
+  verbraucht: string[]
   ende: PartieEnde | null
   gegnerDenkt: boolean
   /** Analyse der aktuellen Stellung (Spieler am Zug). Sie wird während der Suche genauer. */
@@ -62,7 +65,7 @@ export interface PartieSicherung {
   urteile: (Zugurteil | null)[]
   hilfen?: number[]
   verworfen?: Wertung[]
-  verlassen?: string[]
+  verbraucht?: string[]
   aufgegeben?: boolean
 }
 
@@ -173,7 +176,7 @@ export class PartieSteuerung {
     this.z = {
       id: p.id, beginn: p.beginn, farbe: p.farbe, stufe: p.stufe, lernmodus: p.lernmodus,
       start: p.start ?? [], vorgabe: Math.min(p.vorgabe ?? 0, zuege.length), zuege, urteile: zuege.map((_, i) => p.urteile[i] ?? null),
-      hilfen: p.hilfen ?? [], verworfen: p.verworfen ?? [], verlassen: p.verlassen ?? [], ende: null, gegnerDenkt: false, analyse: null, drohung: null, rechnet: false, stoerung: false,
+      hilfen: p.hilfen ?? [], verworfen: p.verworfen ?? [], verbraucht: p.verbraucht ?? [], ende: null, gegnerDenkt: false, analyse: null, drohung: null, rechnet: false, stoerung: false,
     }
     if (rechnen) this.nachAenderung()
     else this.setze({})
@@ -202,7 +205,7 @@ export class PartieSteuerung {
     if (!this.z || !this.spielerAmZug) return null
     const zug = zugAusfuehren(this.spiel, von, nach, umwandlung)
     if (!zug) return null
-    if (this.zweiterVersuch) this.z = { ...this.z, hilfen: mitHilfeBei(this.z.hilfen, this.z.zuege.length) }
+    if (this.z.verbraucht.includes(this.uci.join(' '))) this.z = { ...this.z, hilfen: mitHilfeBei(this.z.hilfen, this.z.zuege.length) }
     this.haengeAn(zug)
     return zug
   }
@@ -212,12 +215,6 @@ export class PartieSteuerung {
     if (!this.z || !this.spielerAmZug || this.z.hilfen.includes(this.z.zuege.length)) return
     this.setze({ hilfen: mitHilfeBei(this.z.hilfen, this.z.zuege.length) })
     this.sichere()
-  }
-
-  /** Hat der Spieler in genau dieser Stellung schon einmal gezogen und den Zug zurückgenommen? */
-  private get zweiterVersuch(): boolean {
-    const bisher = this.uci.join(' ')
-    return Boolean(this.z?.verlassen.some((l) => l !== bisher && `${l} `.startsWith(bisher && `${bisher} `)))
   }
 
   private haengeAn(zug: Move): void {
@@ -246,15 +243,17 @@ export class PartieSteuerung {
   private kuerze(n: number): void {
     if (!this.z) return
     this.verwerfeSuchen()
-    // Zum zweiten Mal zieht nur, wessen erster Zug schon gezählt hat oder zur Eröffnung gehörte. Wer so schnell
-    // zurücknimmt, dass es noch kein Urteil gibt, hat noch einen Versuch. So zählt jede Stellung genau einmal.
-    const { zuege, urteile, farbe, vorgabe } = this.z
-    const gezaehlt = zuege.findLastIndex((z, i) => i >= n && z.color === farbe && (i < vorgabe || urteile[i] !== null))
+    const { urteile, hilfen, farbe, vorgabe, verworfen, verbraucht } = this.z
+    // Wer so schnell zurücknimmt, dass es noch kein Urteil gibt, hat noch einen Versuch. So zählt jede Stellung genau einmal.
+    const jetzt = this.uci
+    const dazu = [...jetzt, ''].flatMap((_, i) => (
+      i >= n && (i % 2 === 0 ? 'w' : 'b') === farbe && (i < vorgabe || hilfen.includes(i) || urteile[i]) ? [jetzt.slice(0, i).join(' ')] : []
+    ))
     const neu = this.z.ende
       // Eine beendete Partie ist gespeichert und bleibt, wie sie war. Von hier an ist es eine neue mit gleichem Stamm.
-      ? { id: `${stammVon(this.z.id)}~${Date.now()}`, beginn: new Date().toISOString(), verworfen: [], verlassen: [] }
-      : { verworfen: [...this.z.verworfen, ...eigeneWertungen(this.z, n, true)], verlassen: gezaehlt < 0 ? this.z.verlassen : [...this.z.verlassen, this.uci.slice(0, gezaehlt + 1).join(' ')] }
-    this.z = { ...this.z, ...neu, hilfen: this.z.hilfen.filter((i) => i <= n), vorgabe: Math.min(vorgabe, n), zuege: this.z.zuege.slice(0, n), urteile: this.z.urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false, stoerung: false }
+      ? { id: `${stammVon(this.z.id)}~${Date.now()}`, beginn: new Date().toISOString(), verworfen: [], verbraucht: [] }
+      : { verworfen: [...verworfen, ...eigeneWertungen(this.z, n, true)], verbraucht: [...new Set([...verbraucht, ...dazu])] }
+    this.z = { ...this.z, ...neu, hilfen: hilfen.filter((i) => i <= n), vorgabe: Math.min(vorgabe, n), zuege: this.z.zuege.slice(0, n), urteile: urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false, stoerung: false }
     this.nachAenderung()
   }
 
@@ -333,8 +332,8 @@ export class PartieSteuerung {
 
   private sichere(): void {
     if (!this.z || this.z.ende) return
-    const { id, beginn, farbe, stufe, lernmodus, start, vorgabe, urteile, hilfen, verworfen, verlassen } = this.z
-    this.d.sichere({ id, beginn, farbe, stufe, lernmodus, start, vorgabe, uci: this.uci, urteile, hilfen, verworfen, verlassen })
+    const { id, beginn, farbe, stufe, lernmodus, start, vorgabe, urteile, hilfen, verworfen, verbraucht } = this.z
+    this.d.sichere({ id, beginn, farbe, stufe, lernmodus, start, vorgabe, uci: this.uci, urteile, hilfen, verworfen, verbraucht })
   }
 
   private nachAenderung(): void {

@@ -323,6 +323,18 @@ describe('Partie gegen Stockfish', () => {
       expect(a.p.zustand()?.hilfen).toEqual([0])
     })
 
+    it('einen gesehenen Tipp auch dann, wenn man weiter zurückgeht und dieselben Züge wiederholt', async () => {
+      a = aufbau(['e7e5', 'e7e5'])
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      await zug('e2e4', [], 'e7e5', 30)
+      a.p.merkeHilfe()
+      a.p.zurueck()
+      a.p.ziehe('e2', 'e4')
+      await ruhe()
+      a.p.ziehe('g1', 'f3')
+      expect(a.p.zustand()?.hilfen).toEqual([0, 2])
+    })
+
     it('keinen Zug, den die Eröffnung schon gezeigt hat, auch wenn man bis dorthin zurückgeht', () => {
       a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false, uci: ['e2e4', 'e7e5'] })
       a.p.zurueck()
@@ -335,7 +347,7 @@ describe('Partie gegen Stockfish', () => {
       await zug('g2g4', [], 'e7e5', -150)
       a.p.aufgeben()
       a.p.weiterAb(0)
-      expect(a.p.zustand()).toMatchObject({ verworfen: [], verlassen: [] })
+      expect(a.p.zustand()).toMatchObject({ verworfen: [], verbraucht: [] })
     })
 
     it('auch den letzten Zug vor dem Aufgeben, selbst wenn man die Seite gleich verlässt', async () => {

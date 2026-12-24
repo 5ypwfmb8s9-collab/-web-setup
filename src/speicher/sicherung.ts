@@ -66,8 +66,8 @@ function alsAktivitaet(w: unknown): Omit<Aktivitaet, 'id'> | null {
   return a
 }
 
-/** Verlust und Gewicht passen nur zusammen, wenn kein Zug mehr als voll zählt und mehr als die ganze Gewinnchance kostet. */
-const istSumme = (w: unknown): w is Leistung => istObjekt(w) && istZahl(w.verlust) && istZahl(w.gewicht) && istZahl(w.zuege) && w.gewicht <= w.zuege && w.verlust <= w.gewicht * 110
+/** Verlust und Gewicht passen nur zusammen, wenn kein Zug mehr als voll zählt und mehr als die ganze Gewinnchance kostet. Beide sind gerundet. */
+const istSumme = (w: unknown): w is Leistung => istObjekt(w) && istZahl(w.verlust) && istZahl(w.gewicht) && istZahl(w.zuege) && w.gewicht <= w.zuege && w.verlust <= w.gewicht * 110 + 1
 const nurSumme = ({ verlust, gewicht, zuege }: Leistung) => ({ verlust, gewicht, zuege })
 
 function alsPartie(w: unknown): GespeichertePartie | null {
