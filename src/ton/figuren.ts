@@ -1,14 +1,21 @@
 // Die Töne der Figuren sind echte Aufnahmen: Eine Spielfigur wird auf ein Brett gesetzt, kurz, hell
-// und trocken und genau in dem Moment, in dem der Zug geschieht. Darüber liegt ein feines Knistern, das
-// jeden Schlag knackig macht. Quellen und Lizenz stehen in NOTICE.md, geschnitten werden die Töne mit
-// scripts/figurentoene.py.
+// und trocken und genau in dem Moment, in dem der Zug geschieht. Darüber liegt ein Knistern, das jeden
+// Schlag knackig macht. Wie stark es knistert, steht in den Einstellungen zur Wahl. Quellen und Lizenz
+// stehen in NOTICE.md, geschnitten werden die Töne mit scripts/figurentoene.py.
 import datei from './figuren.wav?url'
 import type { Klang } from './klang'
 
 /** Reihenfolge der Töne in der Datei, jeder in einem gleich langen Fach. */
-export const FAECHER = ['zug', 'schlag', 'hell', 'leise', 'knistern1', 'knistern2', 'knistern3'] as const
+export const FAECHER = [
+  'zug', 'schlag', 'hell', 'leise',
+  'knackig1', 'knackig2', 'knackig3', 'fein1', 'fein2', 'fein3', 'stark1', 'stark2', 'stark3',
+] as const
 export const FACH = 0.16
 type Fach = (typeof FAECHER)[number]
+
+/** Die Klänge zur Wahl. Der Schlag ist immer derselbe, nur das Knistern danach ist verschieden stark. */
+export const KLANGARTEN = { knackig: 'Knackig', fein: 'Fein knisternd', stark: 'Stark knisternd' } as const
+export type Klangart = keyof typeof KLANGARTEN
 
 /** Welcher Schlag wann (in Sekunden) und wie laut erklingt, und wie laut es dabei knistert. */
 type Schlag = [fach: Fach, ab: number, laut: number, knistern: number]
@@ -21,13 +28,14 @@ const SCHLAEGE: Partial<Record<Klang, Schlag[]>> = {
   schach: [['hell', 0, 0.8, 0.3]],
   umwandlung: [['leise', 0, 0.3, 0.15], ['zug', 0.06, 0.9, 0.55]],
 }
-const KNISTERN = FAECHER.filter((f) => f.startsWith('knistern'))
+/** So viele Muster hat jeder Klang. */
+const MUSTER = 3
 let zuletzt = 0
 
 /** Keine Figur setzt zweimal gleich auf: jedes Mal ein anderes Knistern, nie dasselbe zweimal hintereinander. */
-export function naechstesKnistern(zufall = Math.random()): Fach {
-  zuletzt = (zuletzt + 1 + Math.floor(zufall * (KNISTERN.length - 1))) % KNISTERN.length
-  return KNISTERN[zuletzt]
+export function naechstesKnistern(art: Klangart, zufall = Math.random()): Fach {
+  zuletzt = (zuletzt + 1 + Math.floor(zufall * (MUSTER - 1))) % MUSTER
+  return `${art}${(zuletzt + 1) as 1 | 2 | 3}`
 }
 /** Der Gegner setzt seine Figuren etwas leiser. */
 const GEGNER = 0.65
@@ -58,7 +66,7 @@ export function figurenDa(): boolean {
  * Spielt den Ton einer Figur und gibt zurück, wann ihr letzter Schlag fällt. null, wenn der Klang
  * keine Figur ist oder die Aufnahmen noch fehlen.
  */
-export function spieleFigur(ctx: BaseAudioContext, ziel: AudioNode, klang: Klang, start: number, gegner = false): number | null {
+export function spieleFigur(ctx: BaseAudioContext, ziel: AudioNode, klang: Klang, art: Klangart, start: number, gegner = false): number | null {
   const schlaege = SCHLAEGE[klang]
   if (!puffer || !schlaege) return null
   const spieleFach = (fach: Fach, ab: number, laut: number) => {
@@ -71,7 +79,7 @@ export function spieleFigur(ctx: BaseAudioContext, ziel: AudioNode, klang: Klang
   }
   for (const [fach, ab, laut, knistern] of schlaege) {
     spieleFach(fach, ab, laut)
-    spieleFach(naechstesKnistern(), ab, knistern)
+    spieleFach(naechstesKnistern(art), ab, knistern)
   }
   return start + schlaege[schlaege.length - 1][1]
 }

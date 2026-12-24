@@ -102,7 +102,7 @@ export function spiele(klang: Klang, verzoegerungMs = 0, gegner = false): void {
     zuletzt = klang
     document.documentElement.dataset.ton = klang
     const start = c.currentTime + 0.005 + verzoegerungMs / 1000
-    const da = spieleFigur(c, ziel, klang, start, gegner)
+    const da = spieleFigur(c, ziel, klang, einstellung('ton').klang, start, gegner)
     if (da !== null) aufgesetzt = da
     else erzeugeKlang(c, ziel, klang, Math.max(start, aufgesetzt + 0.07))
   }

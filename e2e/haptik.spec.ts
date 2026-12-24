@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { anDerReihe, coach, expect, feld, fen, figurAuf, knopf, oeffne, schalte, starte, test, ziehe } from './hilfe'
+import { anDerReihe, coach, expect, feld, fen, figurAuf, hoereMit, knopf, oeffne, schalte, starte, test, ziehe } from './hilfe'
 
 declare global {
   interface Window { vibriert: (number | number[])[]; geklopft: number }
@@ -59,6 +59,26 @@ test('iPhone: Zeilen, Menüleiste und Zurück klopfen und führen genau einmal w
   await page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('link', { name: 'Lernen' }).tap()
   await expect(page.getByRole('heading', { level: 1, name: 'Lernen' })).toBeVisible()
   expect(await stand()).toEqual([3, laenge + 1])
+})
+
+test('iPhone: Jeder Klang der Figuren ist mit einem Tippen gewählt und genau einmal zu hören', async ({ page }) => {
+  await alsIphone(page)
+  const { knistern, vergiss } = await hoereMit(page)
+  await oeffne(page, '/mehr')
+  await page.getByRole('button', { name: /^Klang der Figuren/ }).tap()
+  // Bis die Aufnahmen geladen sind, springt ein berechneter Ton ein.
+  await expect.poll(async () => {
+    await knopf(page, 'Zug').tap()
+    return (await knistern()).length
+  }).toBeGreaterThan(0)
+  await vergiss()
+  const wahl = ['Stark knisternd', 'Stark knisternd', 'Knackig', 'Fein knisternd', 'Fein knisternd']
+  for (const [i, name] of wahl.entries()) {
+    const wahlfeld = page.getByRole('radio', { name })
+    await page.locator('label').filter({ has: wahlfeld }).tap()
+    await expect(wahlfeld).toBeChecked()
+    await expect.poll(async () => (await knistern()).length).toBe(i + 1)
+  }
 })
 
 test('iPhone: Das Brett bleibt mit dem Schalter darüber voll bedienbar', async ({ page }) => {

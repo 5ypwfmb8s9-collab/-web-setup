@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { FACH, FAECHER, naechstesKnistern } from './figuren'
+import { FACH, FAECHER, KLANGARTEN, naechstesKnistern, type Klangart } from './figuren'
 import aufnahmen from './figuren.wav?inline'
 import { begrenze, klangZuZug } from './ton'
 
@@ -49,27 +49,47 @@ describe('Aufnahmen der Figuren', () => {
     expect(spitze(0, werte.length)).toBeLessThan(0.98)
   })
 
-  it('knistern nach dem harten Knack fein weiter, immer leiser und in jedem Muster anders', () => {
-    const muster = FAECHER.filter((f) => f.startsWith('knistern')).map((name) => {
-      const ab = FAECHER.indexOf(name) * fach
-      const laut = Array.from({ length: 70 }, (_, ms) => spitze(ab + ms * 44.1, ab + (ms + 1) * 44.1))
-      // Ein Knackser beginnt, wo es innerhalb einer Millisekunde mindestens dreimal so laut wird.
-      const knackser = laut.flatMap((l, ms) => (l > 0.05 && l > 3 * (laut[ms - 1] ?? 0) ? [ms] : []))
-      expect(knackser.length).toBeGreaterThanOrEqual(6)
-      expect(Math.max(...laut.slice(0, 5))).toBeGreaterThan(Math.max(...laut.slice(5, 25)))
-      expect(Math.max(...laut.slice(5, 25))).toBeGreaterThan(1.5 * Math.max(...laut.slice(28)))
-      return knackser.join()
-    })
-    expect(new Set(muster).size).toBe(3)
+  const arten = Object.keys(KLANGARTEN) as Klangart[]
+  /** Lautstärke eines Knisterns je Millisekunde. */
+  const verlauf = (name: (typeof FAECHER)[number]) => {
+    const ab = FAECHER.indexOf(name) * fach
+    return Array.from({ length: 100 }, (_, ms) => spitze(ab + ms * 44.1, ab + (ms + 1) * 44.1))
+  }
+  // Ein Knackser beginnt, wo es innerhalb einer Millisekunde mindestens dreimal so laut wird.
+  const knackser = (laut: number[]) => laut.flatMap((l, ms) => (l > 0.05 && l > 3 * (laut[ms - 1] ?? 0) ? [ms] : []))
+  const muster = (art: Klangart) => ([1, 2, 3] as const).map((nr) => verlauf(`${art}${nr}`))
+
+  it('knistern nach dem harten Knack weiter, immer leiser und in jedem Muster anders', () => {
+    for (const art of arten) {
+      for (const laut of muster(art)) {
+        // Vorn sitzt bei jedem Klang derselbe Knack.
+        expect(Math.max(...laut.slice(0, 5))).toBeCloseTo(0.9, 2)
+        expect(Math.max(...laut.slice(0, 5))).toBeGreaterThan(Math.max(...laut.slice(5, 25)))
+        expect(Math.max(...laut.slice(5, 25))).toBeGreaterThan(1.5 * Math.max(...laut.slice(28)))
+      }
+      expect(new Set(muster(art).map((laut) => knackser(laut).join())).size).toBe(3)
+    }
+    for (const laut of [...muster('fein'), ...muster('stark')]) expect(knackser(laut).length).toBeGreaterThanOrEqual(6)
   })
 
-  it('wechseln das Knistern bei jedem Schlag', () => {
-    let vorher = ''
-    for (const zufall of [0, 0, 0.4, 0.6, 0.999, 0.999, 0]) {
-      const jetzt = naechstesKnistern(zufall)
-      expect(jetzt).toMatch(/^knistern[123]$/)
-      expect(jetzt).not.toBe(vorher)
-      vorher = jetzt
+  it('knistern in den drei Klängen zur Wahl hörbar verschieden stark', () => {
+    // Wie laut es nach dem Knack insgesamt noch ist.
+    const danach = (art: Klangart) => muster(art).map((laut) => laut.slice(5).reduce((summe, l) => summe + l, 0))
+    expect(arten).toEqual(['knackig', 'fein', 'stark'])
+    expect(Math.min(...danach('fein'))).toBeGreaterThan(1.5 * Math.max(...danach('knackig')))
+    expect(Math.min(...danach('stark'))).toBeGreaterThan(1.5 * Math.max(...danach('fein')))
+  })
+
+  it('wechseln das Knistern bei jedem Schlag und bleiben beim gewählten Klang', () => {
+    for (const art of arten) {
+      let vorher = ''
+      for (const zufall of [0, 0, 0.4, 0.6, 0.999, 0.999, 0]) {
+        const jetzt = naechstesKnistern(art, zufall)
+        expect(FAECHER).toContain(jetzt)
+        expect(jetzt.slice(0, -1)).toBe(art)
+        expect(jetzt).not.toBe(vorher)
+        vorher = jetzt
+      }
     }
   })
 

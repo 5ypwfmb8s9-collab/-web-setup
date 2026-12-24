@@ -10,6 +10,7 @@ angehoben: Handy-Lautsprecher geben unter 450 Hz kaum etwas wieder, und ohne Hö
 Über jedem Schlag liegt beim Abspielen ein Knistern. Es besteht aus einzelnen echten Knacksern von Go-Steinen und
 kleinen Schachfiguren, die beim Aufsetzen nachwackeln. Vorn sitzt immer derselbe harte Doppelknack, danach folgen
 feine Knackser, die seltener und leiser werden. Sie haben kaum eigenen Ton, deshalb bleibt die Tonhöhe die des Schlags.
+In den Einstellungen stehen drei Klänge zur Wahl, die sich nur in diesen feinen Knacksern unterscheiden.
 
 Die Datei hat gleich lange Fächer in der Reihenfolge von FAECHER in src/ton/figuren.ts.
 """
@@ -35,14 +36,23 @@ KNACKSER = {
 }
 # Welcher Knackser wann (in ms) und wie laut (in dB) kommt.
 VORN = [('hart', 0, 0), ('rau', 2.7, -4)]
-# Drei Muster, damit nicht jeder Zug gleich klingt.
+# Drei Klänge zur Wahl, jeder mit drei Mustern, damit nicht jeder Zug gleich klingt.
 KNISTERN = {
-    'knistern1': [('fein', 6.9, -4), ('stein', 11.3, -8), ('hell', 16.2, -6), ('fein', 23.1, -9), ('rau', 29.4, -12),
-                  ('hell', 38.6, -12), ('fein', 49.5, -16)],
-    'knistern2': [('hell', 7.8, -5), ('fein', 10.4, -6), ('rau', 17.6, -8), ('hell', 21.9, -8), ('stein', 30.8, -12),
-                  ('fein', 35.2, -11), ('hell', 46.3, -15)],
-    'knistern3': [('fein', 6.1, -5), ('hell', 12.9, -5), ('rau', 15.7, -9), ('fein', 20.6, -8), ('hell', 31.7, -11),
-                  ('stein', 34.9, -14), ('fein', 43.4, -14), ('hell', 55.0, -17)],
+    'knackig1': [('fein', 6.9, -13), ('stein', 11.3, -17), ('hell', 16.2, -15)],
+    'knackig2': [('hell', 7.8, -14), ('fein', 10.4, -15), ('rau', 17.6, -17)],
+    'knackig3': [('fein', 6.1, -14), ('hell', 12.9, -14), ('rau', 15.7, -18)],
+    'fein1': [('fein', 6.9, -4), ('stein', 11.3, -8), ('hell', 16.2, -6), ('fein', 23.1, -9), ('rau', 29.4, -12),
+              ('hell', 38.6, -12), ('fein', 49.5, -16)],
+    'fein2': [('hell', 7.8, -5), ('fein', 10.4, -6), ('rau', 17.6, -8), ('hell', 21.9, -8), ('stein', 30.8, -12),
+              ('fein', 35.2, -11), ('hell', 46.3, -15)],
+    'fein3': [('fein', 6.1, -5), ('hell', 12.9, -5), ('rau', 15.7, -9), ('fein', 20.6, -8), ('hell', 31.7, -11),
+              ('stein', 34.9, -14), ('fein', 43.4, -14), ('hell', 55.0, -17)],
+    'stark1': [('fein', 5.9, -1), ('stein', 9.4, -4), ('hell', 13.1, -2), ('rau', 17.6, -5), ('fein', 21.2, -4), ('hell', 27.3, -5),
+               ('stein', 31.0, -9), ('fein', 36.8, -7), ('hell', 44.1, -9), ('rau', 52.9, -12), ('fein', 61.5, -12), ('hell', 74.0, -15)],
+    'stark2': [('hell', 6.4, -1), ('fein', 8.9, -3), ('rau', 14.8, -4), ('hell', 18.3, -3), ('stein', 24.4, -8), ('fein', 27.9, -5),
+               ('hell', 34.6, -6), ('fein', 40.2, -9), ('rau', 47.7, -11), ('hell', 56.3, -11), ('fein', 69.8, -14)],
+    'stark3': [('fein', 5.5, -2), ('hell', 10.8, -1), ('stein', 14.0, -6), ('fein', 17.1, -3), ('hell', 24.9, -5), ('rau', 28.8, -7),
+               ('fein', 33.5, -6), ('hell', 42.0, -8), ('stein', 46.6, -12), ('fein', 55.7, -11), ('hell', 66.1, -13), ('fein', 78.2, -16)],
 }
 VORLAUF = 30
 

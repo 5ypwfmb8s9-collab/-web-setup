@@ -8,6 +8,7 @@ import { haptikArt, vibriere } from '../haptik/haptik'
 import { laeuftAlsApp } from '../installieren'
 import { Zeichenerklaerung } from '../partie/Zeichenerklaerung'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
+import { KLANGARTEN, type Klangart } from '../ton/figuren'
 import type { Klang } from '../ton/klang'
 import { kannTrotzStumm, setzeTonSitzung, spiele } from '../ton/ton'
 
@@ -32,7 +33,7 @@ export function Mehr() {
   const coach = useEinstellung('coach')
   const [mitStumm] = useState(kannTrotzStumm)
   const [spuerbar] = useState(haptikArt)
-  const [blatt, setBlatt] = useState<'sprache' | 'zeichen' | 'toene' | null>(null)
+  const [blatt, setBlatt] = useState<'sprache' | 'zeichen' | 'klang' | null>(null)
   const zu = () => setBlatt(null)
   return (
     <Unterseite titel="Einstellungen" ziel="/fortschritt">
@@ -65,7 +66,7 @@ export function Mehr() {
             titel="Auch bei stummem iPhone"
           />
         )}
-        {ton.an && <Zeile titel="Töne anhören" onClick={() => setBlatt('toene')} />}
+        {ton.an && <Zeile titel="Klang der Figuren" wert={KLANGARTEN[ton.klang]} onClick={() => setBlatt('klang')} />}
         {spuerbar && (
           <Schalter
             an={haptik.an}
@@ -103,7 +104,20 @@ export function Mehr() {
           />
         </Liste>
       </Blatt>
-      <Blatt titel="Töne anhören" offen={blatt === 'toene'} onZu={zu}>
+      <Blatt titel="Klang der Figuren" offen={blatt === 'klang'} onZu={zu}>
+        <Liste>
+          <Auswahl
+            name="Klang der Figuren"
+            wert={ton.klang}
+            onChange={(klang) => {
+              aendere('ton', { klang })
+              spiele('zug')
+            }}
+            wahl={Object.entries(KLANGARTEN).map(([wert, titel]) => ({ wert: wert as Klangart, titel }))}
+            immer
+          />
+        </Liste>
+        <Ueberschrift>Anhören</Ueberschrift>
         <div className="grid grid-cols-3 gap-2">
           {HOERPROBEN.map(({ klang, text }) => <Knopf key={klang} onClick={() => spiele(klang)} className="px-1">{text}</Knopf>)}
         </div>

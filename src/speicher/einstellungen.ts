@@ -5,12 +5,14 @@ import type { Niveau } from '../coach/niveau'
 import type { Netz } from '../engine/netz'
 import type { Eigenfehler } from '../fehler/gedaechtnis'
 import type { PartieSicherung } from '../partie/steuerung'
+import type { Klangart } from '../ton/figuren'
 import { alle, speichere } from './db'
 import { kopieVon, kopiereStand, meldeSchreiben } from './kopie'
 import { vereine } from './vereinen'
 
 export interface Einstellungen {
-  ton: { an: boolean; trotzStumm: boolean }
+  /** `klang`: wie stark es knistert, wenn eine Figur aufsetzt. */
+  ton: { an: boolean; trotzStumm: boolean; klang: Klangart }
   haptik: { an: boolean }
   /** `zentrum`: Rahmen um die vier Mittelfelder. */
   brett: { koordinaten: boolean; zielfelder: boolean; zentrum: boolean }
@@ -47,7 +49,7 @@ export interface Levellauf {
 export type KiModellId = 'claude-opus-5-6' | 'claude-sonnet-5-6' | 'claude-haiku-5-5'
 
 export const STANDARD: Einstellungen = {
-  ton: { an: true, trotzStumm: false },
+  ton: { an: true, trotzStumm: false, klang: 'fein' },
   haptik: { an: true },
   brett: { koordinaten: true, zielfelder: true, zentrum: true },
   engine: { netz: 'lite', gruendlichkeit: 'normal' },

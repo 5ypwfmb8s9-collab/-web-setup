@@ -209,12 +209,13 @@ export function Blatt({ titel, offen, onZu, children }: { titel: string; offen: 
   )
 }
 
-/** Auswahl aus mehreren Zeilen, die gewählte trägt einen Haken. */
-export function Auswahl<T extends string>({ name, wert, onChange, wahl }: {
+/** Auswahl aus mehreren Zeilen, die gewählte trägt einen Haken. Mit `immer` zählt auch ein Tippen auf die schon gewählte Zeile. */
+export function Auswahl<T extends string>({ name, wert, onChange, wahl, immer = false }: {
   name: string
   wert: T
   onChange: (w: T) => void
   wahl: { wert: T; titel: string; text?: string; rechts?: ReactNode }[]
+  immer?: boolean
 }) {
   const gruppe = useId()
   return (
@@ -222,7 +223,7 @@ export function Auswahl<T extends string>({ name, wert, onChange, wahl }: {
       {wahl.map((w) => (
         // Auf dem iPhone trifft der Finger den Schalter für die Vibration statt des Auswahlfelds. Dann wählt die Zeile selbst.
         <label key={w.wert} onClick={(e) => { if ((e.target as Element).closest('.tipphaptik')) onChange(w.wert) }} className="group flex cursor-pointer items-stretch transition-colors hover:bg-karte/60 active:bg-karte">
-          <input type="radio" name={gruppe} checked={wert === w.wert} onChange={() => onChange(w.wert)} className="peer sr-only" />
+          <input type="radio" name={gruppe} checked={wert === w.wert} onChange={() => onChange(w.wert)} onClick={() => { if (immer && wert === w.wert) onChange(w.wert) }} className="peer sr-only" />
           <span className="flex min-h-[58px] w-full items-center outline-offset-[-3px] peer-focus-visible:outline-3 peer-focus-visible:outline-weg">
             <span className="flex w-[58px] shrink-0 items-center justify-center self-stretch">
               <span className={`flex size-6 items-center justify-center rounded-[6px] ${wert === w.wert ? 'bg-weg text-tinte' : 'shadow-[inset_0_0_0_1.5px_var(--color-matt)]'}`}>{wert === w.wert && <Check aria-hidden="true" className="size-[18px]" strokeWidth={3} />}</span>

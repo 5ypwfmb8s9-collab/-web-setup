@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { anDerReihe, brett, coach, expect, feld, fen, figurAuf, ideen, knopf, oeffne, planOeffnen, schalte, setzeFort, starte, test, tippe, wechsle, ziehe } from './hilfe'
+import { anDerReihe, brett, coach, expect, feld, fen, figurAuf, hoereMit, ideen, knopf, oeffne, planOeffnen, schalte, setzeFort, starte, test, tippe, wechsle, ziehe } from './hilfe'
 
 const ANFANG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -126,6 +126,47 @@ test('Töne: Zug, Schlagen und unerlaubter Zug klingen verschieden, Ausschalten 
   await knopf(page, 'Zug zurück').click()
   await expect(figurAuf(page, 'e4')).toBeVisible()
   await expect(ton).not.toHaveAttribute('data-ton', /./)
+})
+
+test('Klang der Figuren: jede Wahl ist sofort zu hören, gilt in der Partie und bleibt nach dem Schließen', async ({ page }) => {
+  const { knistern, vergiss } = await hoereMit(page)
+  const zeile = page.getByRole('button', { name: /^Klang der Figuren/ })
+  const blatt = page.getByRole('dialog', { name: 'Klang der Figuren' })
+
+  await oeffne(page, '/mehr')
+  await expect(zeile).toContainText('Fein knisternd')
+  await zeile.click()
+  // Bis die Aufnahmen geladen sind, springt ein berechneter Ton ein.
+  await expect.poll(async () => {
+    await knopf(page, 'Zug').click()
+    return (await knistern()).length
+  }).toBeGreaterThan(0)
+
+  // Mit diesem „Zufall“ kommen die drei Muster eines Klangs der Reihe nach.
+  await page.evaluate(() => { Math.random = () => 0 })
+  const muster: Record<string, number[]> = {}
+  for (const name of ['Knackig', 'Fein knisternd', 'Stark knisternd']) {
+    await vergiss()
+    // Auch ein zweites Tippen auf den gewählten Klang spielt ihn noch einmal.
+    for (let i = 1; i <= 3; i++) {
+      await blatt.getByText(name, { exact: true }).click()
+      await expect.poll(async () => (await knistern()).length).toBe(i)
+    }
+    await expect(blatt.getByRole('radio', { name })).toBeChecked()
+    muster[name] = await knistern()
+  }
+  expect(new Set(Object.values(muster).flat()).size, 'drei Klänge mit je drei eigenen Mustern').toBe(9)
+
+  await page.goto('about:blank')
+  await page.goto('/#/mehr')
+  await expect(zeile).toContainText('Stark knisternd')
+  await wechsle(page, '/partie/neu')
+  await knopf(page, 'Partie starten').click()
+  await anDerReihe(page)
+  await vergiss()
+  await tippe(page, 'e2', 'e4')
+  await expect.poll(async () => (await knistern()).length).toBeGreaterThan(0)
+  expect(muster['Stark knisternd']).toContain((await knistern())[0])
 })
 
 test('Ziehen mit Maus oder Finger, und ein unerlaubter Zug wird erklärt', async ({ page, isMobile }) => {

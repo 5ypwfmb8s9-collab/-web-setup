@@ -66,6 +66,29 @@ export async function wechsle(page: Page, pfad: string): Promise<void> {
   await expect(page.locator('html[data-wechsel]')).toHaveCount(0)
 }
 
+declare global {
+  interface Window { stellen: number[] }
+}
+
+/**
+ * Hört mit, welche Stücke der Tondatei erklingen. Notiert wird ihre Stelle in Sekunden: Der Schlag beim Ziehen liegt
+ * bei 0, das Knistern dahinter. Vor dem Öffnen der App aufrufen.
+ */
+export async function hoereMit(page: Page) {
+  await page.addInitScript(() => {
+    window.stellen = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (wann, ab, dauer) {
+      window.stellen.push(ab ?? 0)
+      start.call(this, wann, ab, dauer)
+    }
+  })
+  return {
+    knistern: () => page.evaluate(() => window.stellen.filter((ab) => ab > 0)),
+    vergiss: () => page.evaluate(() => void window.stellen.splice(0)),
+  }
+}
+
 /** Knopf mit genau dieser Beschriftung. */
 export const knopf = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true })
 
