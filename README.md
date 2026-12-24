@@ -9,7 +9,8 @@ Lernen steht vor Spielen.
 ## Was die App kann
 
 - **Partie** auf einer eigenen Vollbild-Seite: acht Spielstärken, Weiß oder Schwarz, Ziehen oder Antippen,
-  gleitende Figuren, drei Figurenklänge zur Wahl, Vibration, Zug zurück, Weiterspielen ab jeder früheren Stellung, PGN-Export.
+  gleitende Figuren, echte Töne für Figuren und Signale (je drei zur Wahl), Vibration, Zug zurück,
+  Weiterspielen ab jeder früheren Stellung, PGN-Export.
 - **Coach:** bewertet jeden Zug in elf Kategorien und erklärt ihn. „Dein Plan“ zeigt, wohin es geht und warum,
   die drei besten Züge mit ihrer Fortsetzung auf dem Brett und was der Gegner vorhat.
 - **Zeichnen:** Pfeile und Felder auf jedem Brett, am Handy durch doppeltes Tippen (beim

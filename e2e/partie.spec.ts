@@ -128,6 +128,49 @@ test('Töne: Zug, Schlagen und unerlaubter Zug klingen verschieden, Ausschalten 
   await expect(ton).not.toHaveAttribute('data-ton', /./)
 })
 
+test('Klang der Signale: jedes Instrument setzt sofort ein, nichts ist berechnet, die Wahl bleibt', async ({ page }) => {
+  const { signale, berechnet, vergiss } = await hoereMit(page)
+  const zeile = page.getByRole('button', { name: /^Klang der Signale/ })
+  const blatt = page.getByRole('dialog', { name: 'Klang der Signale' })
+
+  await oeffne(page, '/mehr')
+  await expect(zeile).toContainText('Marimba')
+  await zeile.click()
+  const proben = ['Richtig', 'Falsch', 'Gelöst', 'Gewonnen', 'Verloren', 'Remis']
+  const instrumente = new Set<string>()
+  for (const name of ['Marimba', 'Klavier', 'Harfe']) {
+    await vergiss()
+    await blatt.getByText(name, { exact: true }).click()
+    await expect.poll(async () => (await signale()).length).toBe(1)
+    await expect(blatt.getByRole('radio', { name })).toBeChecked()
+    for (const [i, probe] of proben.entries()) {
+      await knopf(page, probe).click()
+      await expect.poll(async () => (await signale()).length).toBe(i + 2)
+    }
+    const gehoert = await signale()
+    for (const { spitze, einsatz } of gehoert) {
+      expect(spitze).toBeGreaterThan(0.1)
+      expect(einsatz).toBeGreaterThanOrEqual(0)
+      expect(einsatz).toBeLessThan(0.025)
+    }
+    expect(new Set(gehoert.map((g) => g.ab)).size, 'sechs verschiedene Signale').toBe(proben.length)
+    instrumente.add(gehoert.map((g) => g.spitze).join())
+  }
+  expect(instrumente.size, 'drei verschiedene Instrumente').toBe(3)
+  expect(await berechnet()).toBe(0)
+
+  await page.goto('about:blank')
+  const geladen: string[] = []
+  page.on('request', (r) => { if (r.url().includes('signale-')) geladen.push(r.url()) })
+  await page.goto('/#/mehr')
+  await expect(zeile).toContainText('Harfe')
+  await wechsle(page, '/partie/neu')
+  await knopf(page, 'Partie starten').click()
+  await expect.poll(async () => (await signale()).length).toBeGreaterThan(0)
+  // Geladen wird nur das gewählte Instrument.
+  expect(new Set(geladen.filter((adresse) => !adresse.includes('import')).map((adresse) => /signale-(\w+)/.exec(adresse)?.[1]))).toEqual(new Set(['harfe']))
+})
+
 test('Klang der Figuren: jede Wahl ist sofort zu hören, gilt in der Partie und bleibt nach dem Schließen', async ({ page }) => {
   const { knistern, vergiss } = await hoereMit(page)
   const zeile = page.getByRole('button', { name: /^Klang der Figuren/ })

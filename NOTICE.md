@@ -34,8 +34,6 @@ Die Lizenztexte aller Pakete, die in der fertigen App stecken, schreibt der Buil
 Die **Zugsymbole** (Brillant, Fehler, Patzer …, `src/coach/symbole.ts`) sind selbst gezeichnet und folgen der von
 chess.com bekannten Farb- und Zeichensprache. Bilder oder Töne von chess.com sind nicht enthalten.
 
-Signale wie „richtig“ oder das Ende einer Partie erzeugt die App selbst (`src/ton/klang.ts`).
-
 Die Töne der Figuren (`src/ton/figuren.wav`) sind aus Aufnahmen von freesound.org geschnitten, auf denen Figuren und
 Steine auf ein Brett gesetzt werden. Alle sind gemeinfrei ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)):
 
@@ -44,6 +42,11 @@ Steine auf ein Brett gesetzt werden. Alle sind gemeinfrei ([CC0 1.0](https://cre
 - Knistern: kleine Schachfiguren, Aufnahme von IENBA, https://freesound.org/s/849792/
 
 Geschnitten, im Klang leicht angepasst und vom Nachhall befreit mit `scripts/figurentoene.py`.
+
+Die Signale wie „richtig“ oder „gewonnen“ (`src/ton/signale-*.mp3`) sind aus einzelnen Tönen echter Instrumente gespielt:
+Marimba, Xylofon, Vibrafon, Glockenspiel, Holzblock, Flügel und Harfe. Die Aufnahmen stammen aus der **Versilian Community
+Sample Library** von Versilian Studios, https://github.com/sgossner/VCSL, ebenfalls gemeinfrei
+([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Zusammengesetzt mit `scripts/signaltoene.py`.
 
 Das Klopfen auf dem iPhone (`src/haptik/haptik.ts`) nutzt das Verfahren und die Maße aus **ios-haptics** 3.4.0,
 https://github.com/tijnjh/ios-haptics, unter dieser Lizenz:

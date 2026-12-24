@@ -4,8 +4,9 @@
 import { Chess, type Color, type Move } from 'chess.js'
 import { vibriere } from '../haptik/haptik'
 import { einstellung } from '../speicher/einstellungen'
-import { figurenDa, ladeFiguren, spieleFigur } from './figuren'
+import { figurenDa, istFigur, ladeFiguren, spieleFigur } from './figuren'
 import { erzeugeKlang, type Klang } from './klang'
+import { ladeSignale, signaleDa, spieleSignal } from './signale'
 
 interface TonSitzung {
   type: string
@@ -62,6 +63,7 @@ function hole(): AudioContext | null {
   ctx = new AudioContext({ latencyHint: 'interactive' })
   ausgang = baueAusgang(ctx)
   void ladeFiguren(ctx)
+  void ladeSignale(ctx, einstellung('ton').signal)
   return ctx
 }
 
@@ -98,17 +100,22 @@ export function spiele(klang: Klang, verzoegerungMs = 0, gegner = false): void {
   const c = hole()
   if (!c || !ausgang) return
   const ziel = ausgang
+  const figur = istFigur(klang)
+  const { signal } = einstellung('ton')
   const los = () => {
     zuletzt = klang
     document.documentElement.dataset.ton = klang
     const start = c.currentTime + 0.005 + verzoegerungMs / 1000
+    if (!figur) return spieleSignal(c, ziel, klang, signal, Math.max(start, aufgesetzt + 0.07))
     const da = spieleFigur(c, ziel, klang, einstellung('ton').klang, start, gegner)
-    if (da !== null) aufgesetzt = da
-    else erzeugeKlang(c, ziel, klang, Math.max(start, aufgesetzt + 0.07))
+    if (da === null) erzeugeKlang(c, ziel, klang, start)
+    aufgesetzt = da ?? start
   }
-  if (c.state === 'running' && figurenDa()) return los()
-  // Beim allerersten Ton nach dem Öffnen kurz auf die Aufnahmen warten, aber nie lange.
-  const geladen = Promise.race([ladeFiguren(c), new Promise((weiter) => setTimeout(weiter, 250))])
+  if (c.state === 'running' && figurenDa() && (figur || signaleDa(signal))) return los()
+  // Beim allerersten Ton kurz auf die Aufnahmen warten. Eine Figur soll im Takt bleiben. Ein Signal darf etwas später
+  // kommen, aber nie vor der Figur, auf die es folgt.
+  const aufnahmen = figur ? ladeFiguren(c) : Promise.all([ladeFiguren(c), ladeSignale(c, signal)])
+  const geladen = Promise.race([aufnahmen, new Promise((weiter) => setTimeout(weiter, figur ? 250 : 1000))])
   void Promise.all([c.state === 'running' ? null : c.resume(), geladen]).then(los).catch(() => undefined)
 }
 

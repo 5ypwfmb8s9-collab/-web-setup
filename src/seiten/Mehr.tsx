@@ -8,21 +8,37 @@ import { haptikArt, vibriere } from '../haptik/haptik'
 import { laeuftAlsApp } from '../installieren'
 import { Zeichenerklaerung } from '../partie/Zeichenerklaerung'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
-import { KLANGARTEN, type Klangart } from '../ton/figuren'
+import { KLANGARTEN } from '../ton/figuren'
 import type { Klang } from '../ton/klang'
+import { SIGNALARTEN } from '../ton/signale'
 import { kannTrotzStumm, setzeTonSitzung, spiele } from '../ton/ton'
 
-const HOERPROBEN: { klang: Klang; text: string }[] = [
-  { klang: 'zug', text: 'Zug' },
-  { klang: 'schlagen', text: 'Schlagen' },
-  { klang: 'schach', text: 'Schach' },
-  { klang: 'rochade', text: 'Rochade' },
-  { klang: 'umwandlung', text: 'Umwandlung' },
-  { klang: 'sieg', text: 'Gewonnen' },
-  { klang: 'niederlage', text: 'Verloren' },
-  { klang: 'richtig', text: 'Richtig' },
-  { klang: 'falsch', text: 'Falsch' },
-]
+type Probe = [klang: Klang, text: string]
+const FIGUREN: Probe[] = [['zug', 'Zug'], ['schlagen', 'Schlagen'], ['schach', 'Schach'], ['rochade', 'Rochade'], ['umwandlung', 'Umwandlung']]
+const SIGNALE: Probe[] = [['richtig', 'Richtig'], ['falsch', 'Falsch'], ['geschafft', 'Gelöst'], ['sieg', 'Gewonnen'], ['niederlage', 'Verloren'], ['remis', 'Remis']]
+
+/** Einen Klang wählen. Jedes Tippen ist sofort zu hören. */
+function Klangwahl<T extends string>({ titel, offen, onZu, wert, arten, onWahl, proben }: {
+  titel: string
+  offen: boolean
+  onZu: () => void
+  wert: T
+  arten: Record<T, string>
+  onWahl: (art: T) => void
+  proben: Probe[]
+}) {
+  return (
+    <Blatt titel={titel} offen={offen} onZu={onZu}>
+      <Liste>
+        <Auswahl name={titel} wert={wert} onChange={onWahl} wahl={(Object.keys(arten) as T[]).map((art) => ({ wert: art, titel: arten[art] }))} immer />
+      </Liste>
+      <Ueberschrift>Anhören</Ueberschrift>
+      <div className="grid grid-cols-3 gap-2">
+        {proben.map(([klang, text]) => <Knopf key={klang} onClick={() => spiele(klang)} className="px-1">{text}</Knopf>)}
+      </div>
+    </Blatt>
+  )
+}
 
 /** Einstellungen. Sie liegen im Profil hinter dem Zahnrad. */
 export function Mehr() {
@@ -33,7 +49,7 @@ export function Mehr() {
   const coach = useEinstellung('coach')
   const [mitStumm] = useState(kannTrotzStumm)
   const [spuerbar] = useState(haptikArt)
-  const [blatt, setBlatt] = useState<'sprache' | 'zeichen' | 'klang' | null>(null)
+  const [blatt, setBlatt] = useState<'sprache' | 'zeichen' | 'figuren' | 'signale' | null>(null)
   const zu = () => setBlatt(null)
   return (
     <Unterseite titel="Einstellungen" ziel="/fortschritt">
@@ -66,7 +82,8 @@ export function Mehr() {
             titel="Auch bei stummem iPhone"
           />
         )}
-        {ton.an && <Zeile titel="Klang der Figuren" wert={KLANGARTEN[ton.klang]} onClick={() => setBlatt('klang')} />}
+        {ton.an && <Zeile titel="Klang der Figuren" wert={KLANGARTEN[ton.klang]} onClick={() => setBlatt('figuren')} />}
+        {ton.an && <Zeile titel="Klang der Signale" text="Richtig, falsch, gewonnen, verloren" wert={SIGNALARTEN[ton.signal]} onClick={() => setBlatt('signale')} />}
         {spuerbar && (
           <Schalter
             an={haptik.an}
@@ -104,24 +121,30 @@ export function Mehr() {
           />
         </Liste>
       </Blatt>
-      <Blatt titel="Klang der Figuren" offen={blatt === 'klang'} onZu={zu}>
-        <Liste>
-          <Auswahl
-            name="Klang der Figuren"
-            wert={ton.klang}
-            onChange={(klang) => {
-              aendere('ton', { klang })
-              spiele('zug')
-            }}
-            wahl={Object.entries(KLANGARTEN).map(([wert, titel]) => ({ wert: wert as Klangart, titel }))}
-            immer
-          />
-        </Liste>
-        <Ueberschrift>Anhören</Ueberschrift>
-        <div className="grid grid-cols-3 gap-2">
-          {HOERPROBEN.map(({ klang, text }) => <Knopf key={klang} onClick={() => spiele(klang)} className="px-1">{text}</Knopf>)}
-        </div>
-      </Blatt>
+      <Klangwahl
+        titel="Klang der Figuren"
+        offen={blatt === 'figuren'}
+        onZu={zu}
+        wert={ton.klang}
+        arten={KLANGARTEN}
+        onWahl={(klang) => {
+          aendere('ton', { klang })
+          spiele('zug')
+        }}
+        proben={FIGUREN}
+      />
+      <Klangwahl
+        titel="Klang der Signale"
+        offen={blatt === 'signale'}
+        onZu={zu}
+        wert={ton.signal}
+        arten={SIGNALARTEN}
+        onWahl={(signal) => {
+          aendere('ton', { signal })
+          spiele('geschafft')
+        }}
+        proben={SIGNALE}
+      />
       <Zeichenerklaerung offen={blatt === 'zeichen'} onZu={zu} />
     </Unterseite>
   )

@@ -3,7 +3,7 @@
 // Schlag knackig macht. Wie stark es knistert, steht in den Einstellungen zur Wahl. Quellen und Lizenz
 // stehen in NOTICE.md, geschnitten werden die Töne mit scripts/figurentoene.py.
 import datei from './figuren.wav?url'
-import type { Klang } from './klang'
+import type { Figurenklang, Klang } from './klang'
 
 /** Reihenfolge der Töne in der Datei, jeder in einem gleich langen Fach. */
 export const FAECHER = [
@@ -19,7 +19,7 @@ export type Klangart = keyof typeof KLANGARTEN
 
 /** Welcher Schlag wann (in Sekunden) und wie laut erklingt, und wie laut es dabei knistert. */
 type Schlag = [fach: Fach, ab: number, laut: number, knistern: number]
-const SCHLAEGE: Partial<Record<Klang, Schlag[]>> = {
+const SCHLAEGE: Record<Figurenklang, Schlag[]> = {
   zug: [['zug', 0, 0.85, 0.5]],
   // Figur trifft Figur, dann steht die eigene.
   schlagen: [['zug', 0, 0.5, 0.3], ['schlag', 0.014, 0.85, 0.65]],
@@ -28,6 +28,7 @@ const SCHLAEGE: Partial<Record<Klang, Schlag[]>> = {
   schach: [['hell', 0, 0.8, 0.3]],
   umwandlung: [['leise', 0, 0.3, 0.15], ['zug', 0.06, 0.9, 0.55]],
 }
+export const istFigur = (klang: Klang): klang is Figurenklang => klang in SCHLAEGE
 /** So viele Muster hat jeder Klang. */
 const MUSTER = 3
 let zuletzt = 0
@@ -62,13 +63,10 @@ export function figurenDa(): boolean {
   return puffer !== null
 }
 
-/**
- * Spielt den Ton einer Figur und gibt zurück, wann ihr letzter Schlag fällt. null, wenn der Klang
- * keine Figur ist oder die Aufnahmen noch fehlen.
- */
-export function spieleFigur(ctx: BaseAudioContext, ziel: AudioNode, klang: Klang, art: Klangart, start: number, gegner = false): number | null {
+/** Spielt den Ton einer Figur und gibt zurück, wann ihr letzter Schlag fällt. null, wenn die Aufnahmen noch fehlen. */
+export function spieleFigur(ctx: BaseAudioContext, ziel: AudioNode, klang: Figurenklang, art: Klangart, start: number, gegner = false): number | null {
+  if (!puffer) return null
   const schlaege = SCHLAEGE[klang]
-  if (!puffer || !schlaege) return null
   const spieleFach = (fach: Fach, ab: number, laut: number) => {
     const quelle = ctx.createBufferSource()
     quelle.buffer = puffer

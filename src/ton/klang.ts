@@ -1,9 +1,9 @@
-// Berechnete Klänge: Signale aus weichen Einzeltönen. Die Figuren selbst sind Aufnahmen, siehe
-// figuren.ts. Ihre berechneten Gegenstücke hier springen nur ein, solange die Aufnahmen fehlen.
+// Alles, was die App hören lässt, ist aufgenommen: die Figuren (figuren.ts) und die Signale (signale.ts).
+// Die berechneten Figuren hier springen nur ein, solange ihre Aufnahmen noch fehlen.
 
-export type Klang =
-  | 'zug' | 'schlagen' | 'rochade' | 'schach' | 'umwandlung' | 'unerlaubt'
-  | 'start' | 'sieg' | 'niederlage' | 'remis' | 'richtig' | 'falsch' | 'geschafft' | 'bonus' | 'tick'
+export type Figurenklang = 'zug' | 'schlagen' | 'rochade' | 'schach' | 'umwandlung'
+export type Signal = 'unerlaubt' | 'start' | 'sieg' | 'niederlage' | 'remis' | 'richtig' | 'falsch' | 'geschafft' | 'bonus' | 'tick'
+export type Klang = Figurenklang | Signal
 
 type Ctx = BaseAudioContext
 
@@ -66,37 +66,7 @@ function aufsetzen(ctx: Ctx, ziel: AudioNode, t: number, laut = 1, hoehe = 1) {
   ;[[0.007, 0.5], [0.0125, 0.32], [0.0205, 0.24], [0.031, 0.14]].forEach(([ab, l]) => stoss(ctx, ziel, { t: t + ab, f: 7000, guete: 0.6, laut: l * laut, dauer: 0.003 }))
 }
 
-/** Harter, heller Knack genau am Anfang eines Signals, damit es trocken einsetzt. Er hat keine eigene Tonhöhe. */
-function knack(ctx: Ctx, ziel: AudioNode, t: number, laut: number) {
-  stoss(ctx, ziel, { t, f: 5600, guete: 0.6, laut, dauer: 0.004 })
-  stoss(ctx, ziel, { t: t + 0.0035, f: 8000, guete: 0.6, laut: laut * 0.55, dauer: 0.003 })
-}
-
-/** Weicher Ton mit etwas Oberton, wie ein Glockenspiel. */
-function glocke(ctx: Ctx, ziel: AudioNode, t: number, f: number, laut = 0.22, dauer = 0.34) {
-  knack(ctx, ziel, t, laut * 1.3)
-  schwingung(ctx, ziel, { t, f, laut, dauer, anschlag: 0.003 })
-  schwingung(ctx, ziel, { t, f: f * 2, laut: laut * 0.45, dauer: dauer * 0.6, anschlag: 0.002 })
-  schwingung(ctx, ziel, { t, f: f * 3.01, laut: laut * 0.26, dauer: dauer * 0.4, anschlag: 0.002 })
-}
-
-/** Eher tiefer Ton mit klaren Obertönen, damit er auch auf kleinen Lautsprechern trägt. */
-function tief(ctx: Ctx, ziel: AudioNode, t: number, f: number, laut: number, dauer: number) {
-  knack(ctx, ziel, t, laut * 0.9)
-  schwingung(ctx, ziel, { t, f, f2: f * 0.9, laut, dauer, art: 'triangle', anschlag: 0.003 })
-  schwingung(ctx, ziel, { t, f: f * 2, f2: f * 1.8, laut: laut * 0.45, dauer: dauer * 0.7, art: 'triangle', anschlag: 0.002 })
-  schwingung(ctx, ziel, { t, f: f * 5, f2: f * 4.5, laut: laut * 0.14, dauer: dauer * 0.3, anschlag: 0.002 })
-}
-
-/** Kurzer runder Ton wie von einem Holzstab, für Beginn und Ende einer Partie. */
-function stab(ctx: Ctx, ziel: AudioNode, t: number, f: number, laut = 0.3, dauer = 0.16) {
-  knack(ctx, ziel, t, laut * 1.3)
-  schwingung(ctx, ziel, { t, f, laut, dauer, anschlag: 0.002 })
-  schwingung(ctx, ziel, { t, f: f * 2, laut: laut * 0.4, dauer: dauer * 0.5, anschlag: 0.002 })
-  schwingung(ctx, ziel, { t, f: f * 3.9, laut: laut * 0.34, dauer: 0.06, anschlag: 0.001 })
-}
-
-const REZEPTE: Record<Klang, (ctx: Ctx, z: AudioNode, t: number) => void> = {
+const REZEPTE: Record<Figurenklang, (ctx: Ctx, z: AudioNode, t: number) => void> = {
   zug: (c, z, t) => aufsetzen(c, z, t, 0.7),
   schlagen: (c, z, t) => {
     aufsetzen(c, z, t, 0.4)
@@ -111,33 +81,9 @@ const REZEPTE: Record<Klang, (ctx: Ctx, z: AudioNode, t: number) => void> = {
     aufsetzen(c, z, t, 0.25)
     aufsetzen(c, z, t + 0.06, 0.75)
   },
-  // Handy-Lautsprecher geben unter 300 Hz kaum etwas wieder. Tiefe Signale brauchen Obertöne.
-  unerlaubt: (c, z, t) => {
-    tief(c, z, t, 349.2, 0.3, 0.05)
-    tief(c, z, t + 0.055, 329.6, 0.3, 0.07)
-  },
-  start: (c, z, t) => [523.3, 784].forEach((f, i) => stab(c, z, t + i * 0.12, f)),
-  sieg: (c, z, t) => [523.3, 784, 1046.5].forEach((f, i) => stab(c, z, t + 0.14 + i * 0.12, f, 0.3, i === 2 ? 0.42 : 0.16)),
-  niederlage: (c, z, t) => [523.3, 392].forEach((f, i) => stab(c, z, t + 0.14 + i * 0.13, f, 0.32, i === 1 ? 0.3 : 0.16)),
-  remis: (c, z, t) => [523.3, 523.3].forEach((f, i) => stab(c, z, t + 0.14 + i * 0.13, f)),
-  richtig: (c, z, t) => {
-    glocke(c, z, t, 587.3, 0.22, 0.12)
-    glocke(c, z, t + 0.08, 880, 0.22, 0.24)
-  },
-  falsch: (c, z, t) => {
-    tief(c, z, t, 440, 0.3, 0.12)
-    tief(c, z, t + 0.09, 349.2, 0.34, 0.24)
-  },
-  geschafft: (c, z, t) => ([[0, 587.3, 0.14], [0.09, 880, 0.16], [0.22, 1174.7, 0.34]] as const).forEach(([ab, f, d]) => glocke(c, z, t + ab, f, 0.24, d)),
-  bonus: (c, z, t) => {
-    glocke(c, z, t, 1174.7, 0.15, 0.14)
-    glocke(c, z, t + 0.07, 1568, 0.16, 0.26)
-  },
-  tick: (c, z, t) => stoss(c, z, { t, f: 1900, guete: 3, laut: 2, dauer: 0.03 }),
 }
 
-export const KLAENGE = Object.keys(REZEPTE) as Klang[]
-
-export function erzeugeKlang(ctx: Ctx, ziel: AudioNode, klang: Klang, start: number): void {
+/** Springt ein, solange die Aufnahmen der Figuren fehlen. */
+export function erzeugeKlang(ctx: Ctx, ziel: AudioNode, klang: Figurenklang, start: number): void {
   REZEPTE[klang](ctx, ziel, start)
 }

@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import { FACH, FAECHER, KLANGARTEN, naechstesKnistern, type Klangart } from './figuren'
 import aufnahmen from './figuren.wav?inline'
+import { SIGNALARTEN, STELLEN, versatz } from './signale'
+import harfe from './signale-harfe.mp3?inline'
+import klavier from './signale-klavier.mp3?inline'
+import marimba from './signale-marimba.mp3?inline'
 import { begrenze, klangZuZug } from './ton'
 
 const klang = (fen: string, zug: string) => klangZuZug(new Chess(fen).move(zug))
@@ -108,5 +112,40 @@ describe('Aufnahmen der Figuren', () => {
     expect(hoehe('zug')).toBeGreaterThan(1500)
     expect(hoehe('schlag')).toBeGreaterThan(hoehe('zug'))
     expect(hoehe('hell')).toBeGreaterThan(hoehe('zug'))
+  })
+})
+
+describe('Aufnahmen der Signale', () => {
+  const stellen = Object.values(STELLEN)
+
+  it('liegen hintereinander und überlappen sich nicht', () => {
+    stellen.slice(1).forEach(([ab], i) => expect(ab - stellen[i][0] - stellen[i][1]).toBeCloseTo(0.06, 5))
+  })
+
+  it('gibt es für jedes Instrument zur Wahl, genau so lang, wie der Code sie abspielt', () => {
+    const dateien = { marimba, klavier, harfe }
+    expect(Object.keys(SIGNALARTEN)).toEqual(Object.keys(dateien))
+    const [ab, dauer] = stellen[stellen.length - 1]
+    for (const datei of Object.values(dateien)) {
+      const bytes = Uint8Array.from(atob(datei.split(',')[1]), (z) => z.charCodeAt(0))
+      // Der erste Block nennt hinter „Xing“ die Zahl der Blöcke. Jeder hat 1152 Werte, bis zu drei füllen nur auf.
+      const kopf = new TextDecoder('latin1').decode(bytes.subarray(0, 200)).indexOf('Xing')
+      expect(kopf).toBeGreaterThan(0)
+      const laenge = (new DataView(bytes.buffer).getUint32(kopf + 8) * 1152) / 44100
+      expect(laenge).toBeGreaterThan(ab + dauer + 0.06)
+      expect(laenge).toBeLessThan(ab + dauer + 0.06 + (3 * 1152) / 44100)
+    }
+  })
+
+  it('werden auch dann genau getroffen, wenn das Gerät die ganze Datei verschiebt', () => {
+    for (const rate of [44100, 48000]) {
+      for (const verschoben of [0, 0.012, 0.0251, 0.05]) {
+        const werte = new Float32Array(rate)
+        werte[Math.round((0.04 + verschoben) * rate)] = -0.5
+        // Dahinter beginnt schon das erste Signal, auch wenn es lauter ist.
+        werte[Math.round((STELLEN.richtig[0] + verschoben) * rate) + 1] = 0.9
+        expect(versatz(werte, rate)).toBeCloseTo(verschoben, 4)
+      }
+    }
   })
 })

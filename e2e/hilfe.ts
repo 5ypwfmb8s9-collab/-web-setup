@@ -66,26 +66,43 @@ export async function wechsle(page: Page, pfad: string): Promise<void> {
   await expect(page.locator('html[data-wechsel]')).toHaveCount(0)
 }
 
+/** Ein gespieltes Stück einer Tondatei: wo es liegt, wie laut es wird und wann es hörbar einsetzt (in Sekunden). */
+interface Gehoert { ab: number; signal: boolean; spitze: number; einsatz: number }
 declare global {
-  interface Window { stellen: number[] }
+  interface Window { gehoert: Gehoert[]; berechnet: number }
 }
 
 /**
- * Hört mit, welche Stücke der Tondatei erklingen. Notiert wird ihre Stelle in Sekunden: Der Schlag beim Ziehen liegt
- * bei 0, das Knistern dahinter. Vor dem Öffnen der App aufrufen.
+ * Hört mit, welche Stücke der Tondateien erklingen. Bei den Figuren liegt der Schlag beim Ziehen bei 0, das Knistern
+ * dahinter. Die Dateien der Signale sind viel länger. Vor dem Öffnen der App aufrufen.
  */
 export async function hoereMit(page: Page) {
   await page.addInitScript(() => {
-    window.stellen = []
+    window.gehoert = []
+    window.berechnet = 0
     const start = AudioBufferSourceNode.prototype.start
-    AudioBufferSourceNode.prototype.start = function (wann, ab, dauer) {
-      window.stellen.push(ab ?? 0)
+    AudioBufferSourceNode.prototype.start = function (wann, ab = 0, dauer) {
+      const { duration, sampleRate } = this.buffer!
+      const werte = this.buffer!.getChannelData(0).subarray(ab * sampleRate, (ab + (dauer ?? duration)) * sampleRate)
+      window.gehoert.push({
+        ab,
+        signal: duration > 5,
+        spitze: werte.reduce((m, w) => Math.max(m, Math.abs(w)), 0),
+        einsatz: werte.findIndex((w) => Math.abs(w) > 0.02) / sampleRate,
+      })
       start.call(this, wann, ab, dauer)
+    }
+    const schwinge = OscillatorNode.prototype.start
+    OscillatorNode.prototype.start = function (wann) {
+      window.berechnet++
+      schwinge.call(this, wann)
     }
   })
   return {
-    knistern: () => page.evaluate(() => window.stellen.filter((ab) => ab > 0)),
-    vergiss: () => page.evaluate(() => void window.stellen.splice(0)),
+    knistern: () => page.evaluate(() => window.gehoert.filter((g) => !g.signal && g.ab > 0).map((g) => g.ab)),
+    signale: () => page.evaluate(() => window.gehoert.filter((g) => g.signal)),
+    berechnet: () => page.evaluate(() => window.berechnet),
+    vergiss: () => page.evaluate(() => void window.gehoert.splice(0)),
   }
 }
 

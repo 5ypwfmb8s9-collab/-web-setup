@@ -12,7 +12,7 @@ describe('Einstellungen', () => {
   it('ergänzt fehlende Felder und behält gespeicherte Werte', async () => {
     await speichere('einstellungen', { name: 'ton', wert: { an: false } })
     await ladeEinstellungen()
-    expect(einstellung('ton')).toEqual({ an: false, trotzStumm: false, klang: 'fein' })
+    expect(einstellung('ton')).toEqual({ an: false, trotzStumm: false, klang: 'fein', signal: 'marimba' })
   })
   it('speichert Änderungen dauerhaft', async () => {
     aendere('spiel', { stufe: 6 })

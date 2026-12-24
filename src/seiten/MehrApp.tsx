@@ -53,6 +53,7 @@ const QUELLEN: { name: string; wofuer: string; lizenz: string; adresse: string }
   { name: 'Lichess-Aufgaben', wofuer: 'Alle Taktikaufgaben stammen aus echten Partien auf Lichess.', lizenz: 'CC0, gemeinfrei', adresse: 'https://database.lichess.org/#puzzles' },
   { name: 'Lichess-Partien', wofuer: 'Daraus stammen die Stellungen im Strategie-Training.', lizenz: 'CC0, gemeinfrei', adresse: 'https://database.lichess.org/' },
   { name: 'Töne der Figuren', wofuer: 'Echte Figuren und Go-Steine auf einem Brett, aufgenommen von zachrau, Hongsungbock und IENBA.', lizenz: 'CC0, gemeinfrei', adresse: 'https://freesound.org/s/556387/' },
+  { name: 'Töne der Signale', wofuer: 'Echte Marimba, echter Flügel, echte Harfe, aufgenommen von Versilian Studios.', lizenz: 'CC0, gemeinfrei', adresse: 'https://github.com/sgossner/VCSL' },
   { name: 'Eröffnungsnamen', wofuer: 'Gesammelt von Lichess, für die App ins Deutsche übertragen.', lizenz: 'CC0, gemeinfrei', adresse: 'https://github.com/lichess-org/chess-openings' },
   { name: 'Schachfiguren „papercut“ von Nikolay Anzarov', wofuer: 'Leicht vereinfacht, auch im App-Symbol.', lizenz: 'CC BY 4.0', adresse: 'https://nikoichu.itch.io/' },
   { name: 'Jost und Familjen Grotesk', wofuer: 'Die beiden Schriften der App.', lizenz: 'SIL OFL 1.1', adresse: 'https://fontsource.org/fonts/jost' },
