@@ -9,9 +9,9 @@ import { aendere, useEinstellung, type Einstellungen } from '../speicher/einstel
 
 type Gruendlichkeit = Einstellungen['engine']['gruendlichkeit']
 const ZEIT: Record<Gruendlichkeit, string> = {
-  schnell: 'Bis zu 4 Sekunden je Stellung. Das schont den Akku.',
-  normal: 'Bis zu 10 Sekunden je Stellung.',
-  gruendlich: 'Bis zu 25 Sekunden je Stellung. Das braucht mehr Akku.',
+  schnell: 'Etwa 1 Sekunde je Stellung. Das schont den Akku am meisten.',
+  normal: 'Meist 1 bis 2 Sekunden je Stellung. Stockfish hört auf, sobald der beste Zug feststeht.',
+  gruendlich: 'Bis zu 8 Sekunden je Stellung. Dabei kann das Handy warm werden.',
 }
 
 export function MehrStockfish() {
@@ -61,7 +61,7 @@ export function MehrStockfish() {
         onChange={(gruendlichkeit) => aendere('engine', { gruendlichkeit })}
         wahl={(Object.keys(GRUENDLICH_TEXT) as Gruendlichkeit[]).map((wert) => ({ wert, text: GRUENDLICH_TEXT[wert] }))}
       />
-      <p className="mt-2 text-[14.5px] leading-5 text-leise">{ZEIT[engine.gruendlichkeit]} Den ersten Vorschlag siehst du meist schon nach etwa einer Sekunde.</p>
+      <p className="mt-2 text-[14.5px] leading-5 text-leise">{ZEIT[engine.gruendlichkeit]}</p>
     </Unterseite>
   )
 }

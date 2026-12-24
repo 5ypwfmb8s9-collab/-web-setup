@@ -56,6 +56,9 @@ Alle Vorschläge und Bewertungen berechnet Stockfish 19 in voller Stärke, getre
 - Die kleine Fassung (Netz mit 2 MB) ist immer dabei.
 - Die große Fassung (Netz mit 95 MB) lädst du auf Wunsch in den Einstellungen unter „Stockfish“. Sie bleibt auf dem
   Gerät. Bis sie bereit ist, rechnet die kleine. Startet sie auf einem Gerät nicht, bleibt es dabei.
+- Damit das Handy kühl bleibt, hört Stockfish auf, sobald der beste Zug feststeht, meist nach etwa einer Sekunde.
+  Länger rechnen bringt kaum bessere Züge, nur öfter einen anderen gleich guten. Ein Vorschlag, der schon zu sehen ist,
+  weicht deshalb nur einem klar besseren. Die Regeln stehen in `src/partie/vorschlag.ts`, die Rechenzeit ist einstellbar.
 
 GitHub Pages erlaubt die Seitenköpfe nicht, die Stockfish für mehrere Prozessorkerne braucht. Deshalb rechnet
 die App auf einem Kern.
