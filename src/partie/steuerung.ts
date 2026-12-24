@@ -10,6 +10,7 @@ import { beurteile, sobaldFest, type Zugurteil } from '../coach/einstufung'
 import { gewinnVon } from '../engine/gewinn'
 import { spieleUci, uciVon } from '../game/notation'
 import { spielende, zugAusfuehren, type Umwandlung } from '../game/rules'
+import { Vorschlagswahl, istBrauchbar, type Rechengrenzen } from './vorschlag'
 
 export type Farbe = 'w' | 'b'
 
@@ -43,9 +44,9 @@ export interface PartieZustand {
   verbraucht: string[]
   ende: PartieEnde | null
   gegnerDenkt: boolean
-  /** Analyse der aktuellen Stellung (Spieler am Zug). Sie wird während der Suche genauer. */
+  /** Der Vorschlag zur aktuellen Stellung (Spieler am Zug). Er erscheint, sobald er feststeht, und bleibt dann stehen. */
   analyse: Ergebnis | null
-  /** Rechnet Stockfish noch an dieser Stellung? */
+  /** Rechnet Stockfish noch an dieser Stellung? Erst danach ist der Vorschlag endgültig. */
   rechnet: boolean
   /** Was der Gegner spielen würde, wenn er noch einmal am Zug wäre, aus seiner Sicht bewertet. */
   drohung: Analysezeile | null
@@ -72,8 +73,8 @@ export interface PartieSicherung {
 export interface Dienste {
   analyse: (auftrag: SuchAuftrag) => Suche
   gegnerZug: (zuege: string[], stufe: Spielstaerke) => Promise<string | null>
-  /** Wie lange und wie tief Stockfish für Vorschläge rechnen darf. */
-  grenzen: () => { ms: number; tiefe: number }
+  /** Wann ein Vorschlag erscheint und wie lange Stockfish höchstens daran rechnet. */
+  grenzen: () => Rechengrenzen
   warte: (ms: number) => Promise<void>
   /** Name der Eröffnung, wenn beide Stellungen im Eröffnungsbuch stehen. */
   theorie: (fenVorher: string, fenNachher: string) => string | null
@@ -88,13 +89,12 @@ interface OffeneSuche {
   suche: Suche
   /** Zugfolge der Stellung, an der gerechnet wird. */
   schluessel: string
-  /** Der letzte vollständige Zwischenstand. */
-  stand: Ergebnis | null
+  /** Was aus ihr schon bekannt ist. */
+  stand: () => Ergebnis | null
 }
 
 const VARIANTEN = 3
-/** Mindestsuche vor dem Zug, falls der Spieler sofort zieht. Langsame Handys brauchen dafür länger. */
-const MINDEST_TIEFE = 12
+/** So lange läuft die Suche höchstens weiter, falls der Spieler sofort zieht. Langsame Handys brauchen für ein brauchbares Ergebnis länger. */
 const MINDEST_MS = 2400
 const PRUEF_MS = 60
 const URTEIL_TIEFE = 15
@@ -103,7 +103,6 @@ const URTEIL_TIEFE = 15
  * rund viermal so schnell wie mit dreien. Nachgemessen trifft das Urteil damit genauso oft wie nach 0,55 s mit dreien.
  */
 const URTEIL_MS = 350
-const MELDE_ABSTAND_MS = 900
 /** Suche nach dem eigenen Zug, während der Gegner überlegt. */
 const NACHHER_MS = 900
 /** Kurze Suche nach der Absicht des Gegners, bevor die eigentliche Analyse beginnt. */
@@ -115,8 +114,6 @@ const GEGNER_PAUSE_MS = 550
 const ZEICHEN_MS = 600
 /** Länger wartet der Gegner nicht auf das Urteil, zum Beispiel wenn die Analyse ausgefallen ist. */
 const URTEIL_FRIST_MS = 3000
-
-const istBrauchbar = (stand: Ergebnis | null) => (stand?.tiefe ?? 0) >= MINDEST_TIEFE
 
 const mitHilfeBei = (hilfen: number[], halbzug: number) => (hilfen.includes(halbzug) ? hilfen : [...hilfen, halbzug])
 
@@ -142,6 +139,8 @@ export class PartieSteuerung {
   private drohungen = new Map<string, Analysezeile>()
   private drohSuche: Suche | null = null
   private urteilSuche: Suche | null = null
+  /** Was unter „Dein Plan“ stand, als der Spieler zuletzt gezogen hat. */
+  private letzterPlan: Ergebnis | null = null
   /** Alle Suchen, deren Ergebnis noch aussteht, die neueste zuletzt. */
   private offen: OffeneSuche[] = []
   /** Steigt bei jeder Änderung der Zugfolge. Alte Antworten erkennt man an der alten Nummer. */
@@ -237,8 +236,11 @@ export class PartieSteuerung {
     // Die Suche der alten Stellung wird nicht verworfen: Ihr Ergebnis braucht der Coach für das Urteil.
     void this.beendeVorherSuche()
     this.verwerfeDrohsuche()
-    // Zieht der Spieler schon weiter, beurteilt die Suche der alten Stellung den Zug des Gegners gleich mit.
-    if (zug.color === this.z.farbe) this.verwerfeUrteilsuche()
+    if (zug.color === this.z.farbe) {
+      // Zieht der Spieler schon weiter, beurteilt die Suche der alten Stellung den Zug des Gegners gleich mit.
+      this.verwerfeUrteilsuche()
+      this.letzterPlan = this.z.analyse
+    }
     this.z = { ...this.z, zuege: [...this.z.zuege, zug], urteile: [...this.z.urteile, null], analyse: null, drohung: null, rechnet: false }
     this.nachAenderung()
   }
@@ -300,7 +302,8 @@ export class PartieSteuerung {
     if (this.z?.ende) return
     this.lauf++
     this.verwerfeSuchen()
-    if (this.z) this.setze({ gegnerDenkt: false, rechnet: false })
+    // `rechnet` bleibt, wie es ist: Eine unterbrochene Suche geht weiter, sobald die Partie wieder zu sehen ist.
+    this.setze({ gegnerDenkt: false })
   }
 
   /** Rechnet weiter, sobald die Partie wieder zu sehen ist. */
@@ -329,7 +332,7 @@ export class PartieSteuerung {
     const stellungen = [...new Set(fehlt.flatMap((i) => [i, i + 1]))].filter((i) => i < n && !this.analysen.has(uci.slice(0, i).join(' ')))
     for (const i of stellungen.sort((a, b) => a - b)) {
       const zuege = uci.slice(0, i)
-      const eintrag: OffeneSuche = { suche: this.d.analyse({ zuege, optionen: { MultiPV: VARIANTEN }, tiefe: URTEIL_TIEFE, bedenkzeitMs: NACHHER_MS }), schluessel: zuege.join(' '), stand: null }
+      const eintrag: OffeneSuche = { suche: this.d.analyse({ zuege, optionen: { MultiPV: VARIANTEN }, tiefe: URTEIL_TIEFE, bedenkzeitMs: NACHHER_MS }), schluessel: zuege.join(' '), stand: () => null }
       this.offen.push(eintrag)
       void eintrag.suche.ergebnis.then((e) => {
         this.offen = this.offen.filter((o) => o !== eintrag)
@@ -427,7 +430,7 @@ export class PartieSteuerung {
     if (!s) return
     // Nachgeholte Suchen zu früheren Stellungen brauchen keine Mindestzeit.
     const wichtig = s.schluessel === this.uci.join(' ')
-    for (let t = 0; wichtig && t < MINDEST_MS && !istBrauchbar(s.stand) && this.offen.includes(s); t += PRUEF_MS) await this.d.warte(PRUEF_MS)
+    for (let t = 0; wichtig && t < MINDEST_MS && !istBrauchbar(s.stand()) && this.offen.includes(s); t += PRUEF_MS) await this.d.warte(PRUEF_MS)
     s.suche.stoppen()
   }
 
@@ -444,42 +447,52 @@ export class PartieSteuerung {
       }
       return
     }
-    let gemeldet = 0
     const grenzen = this.d.grenzen()
+    const wahl = amZug ? new Vorschlagswahl(grenzen, { gezeigt: this.z.analyse, angekuendigt: this.angekuendigt() }) : null
+    const zeige = (erscheint: boolean) => { if (wahl && erscheint && lauf === this.lauf) this.setze({ analyse: wahl.gezeigt }) }
+    let letzter: Ergebnis | null = null
     if (amZug) void this.sucheDrohung(lauf, schluessel)
     const auftrag: SuchAuftrag = {
       zuege,
       optionen: { MultiPV: VARIANTEN },
-      tiefe: grenzen.tiefe,
-      bedenkzeitMs: amZug ? grenzen.ms : NACHHER_MS,
+      // Ist der Gegner am Zug, geht es nur um das Urteil über seine Antwort.
+      ...(wahl ? { bedenkzeitMs: grenzen.ms } : { tiefe: URTEIL_TIEFE, bedenkzeitMs: NACHHER_MS }),
       beiStand: (stand) => {
-        eintrag.stand = stand
-        // Vorschläge erscheinen, sobald sie verlässlich sind, und werden danach in Ruhe genauer.
-        if (lauf !== this.lauf || !amZug || !istBrauchbar(stand) || Date.now() - gemeldet < MELDE_ABSTAND_MS) return
-        gemeldet = Date.now()
-        this.setze({ analyse: stand })
-        // Ab dieser Tiefe reicht es für ein Urteil über den Zug des Gegners, die Suche läuft weiter.
-        if (stand.tiefe >= URTEIL_TIEFE) this.urteileNach(zuege.length, stand)
+        letzter = stand
+        if (!wahl) return
+        zeige(wahl.nimm(stand))
+        // Ab dieser Tiefe reicht es für ein Urteil über den Zug des Gegners.
+        if (lauf === this.lauf && stand.tiefe >= URTEIL_TIEFE) this.urteileNach(zuege.length, stand)
+        if (wahl.fertig) eintrag.suche.stoppen()
       },
     }
     // Wartet hinter einer noch laufenden Suche, die Reihenfolge regelt die Engine-Schlange.
-    const eintrag: OffeneSuche = { suche: undefined as unknown as Suche, schluessel, stand: null }
+    const eintrag: OffeneSuche = { suche: undefined as unknown as Suche, schluessel, stand: () => (wahl ? wahl.stand : letzter) }
     eintrag.suche = this.d.analyse(auftrag)
     this.offen.push(eintrag)
-    if (amZug) this.setze({ rechnet: true })
+    if (wahl) {
+      this.setze({ rechnet: true })
+      void this.d.warte(grenzen.zeigeMs).then(() => zeige(wahl.draenge()))
+    }
     const ergebnis = await eintrag.suche.ergebnis
     this.offen = this.offen.filter((o) => o !== eintrag)
-    if (ergebnis && ergebnis.varianten.length > 0) this.analysen.set(schluessel, ergebnis)
+    if (ergebnis && ergebnis.varianten.length > 0) this.analysen.set(schluessel, wahl?.schliesse(ergebnis) ?? ergebnis)
     else if (lauf === this.lauf && amZug) {
       this.setze({ stoerung: true, rechnet: false })
       return
     }
-    if (lauf === this.lauf && amZug && ergebnis) this.setze({ analyse: ergebnis, rechnet: false })
+    if (lauf === this.lauf && wahl) this.setze({ analyse: wahl.gezeigt, rechnet: false })
     this.urteileNach(zuege.length)
     // Das Urteil über den Zug davor kann auf diese Analyse gewartet haben.
     this.urteileNach(zuege.length + 1)
     // Wer auf die letzte Bewertung wartet, erfährt auch dann vom Ende der Suchen, wenn keine mehr kam.
     if (this.offen.length === 0) this.setze({})
+  }
+
+  /** Hat der Gegner geantwortet wie im letzten Plan, steht dort schon der nächste eigene Zug. */
+  private angekuendigt(): string | undefined {
+    const [meiner, antwort] = this.uci.slice(-2)
+    return this.letzterPlan?.varianten.find(({ pv }) => pv[0] === meiner && pv[1] === antwort)?.pv[2]
   }
 
   /** Was hat der Gegner vor? Dafür rechnet Stockfish kurz so, als dürfte er noch einmal ziehen. */
@@ -510,7 +523,7 @@ export class PartieSteuerung {
 
   /** Was über eine Stellung schon verlässlich bekannt ist, auch aus einer Suche, die noch läuft. */
   private kenne(schluessel: string): Ergebnis | null {
-    const laufend = this.offen.find((o) => o.schluessel === schluessel)?.stand ?? null
+    const laufend = this.offen.find((o) => o.schluessel === schluessel)?.stand() ?? null
     return this.analysen.get(schluessel) ?? (istBrauchbar(laufend) ? laufend : null)
   }
 

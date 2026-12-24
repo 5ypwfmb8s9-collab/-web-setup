@@ -7,14 +7,15 @@ import { stufeZu } from '../engine/stufen'
 import { ladeBuch, theorieZug } from '../eroeffnung/buch'
 import { erstellePgn } from '../game/pgn'
 import { uciVon } from '../game/notation'
-import { einstellung, setzeEinstellung } from '../speicher/einstellungen'
+import { einstellung, setzeEinstellung, type Einstellungen } from '../speicher/einstellungen'
 import { partieMerken } from '../speicher/partien'
 import { PartieSteuerung } from './steuerung'
+import type { Rechengrenzen } from './vorschlag'
 
-const GRENZEN = {
-  schnell: { ms: 4000, tiefe: 18 },
-  normal: { ms: 10_000, tiefe: 22 },
-  gruendlich: { ms: 25_000, tiefe: 28 },
+const GRENZEN: Record<Einstellungen['engine']['gruendlichkeit'], Rechengrenzen> = {
+  schnell: { zeigeTiefe: 14, zeigeMs: 700, tiefe: 15, ms: 1200 },
+  normal: { zeigeTiefe: 15, zeigeMs: 1000, tiefe: 16, ms: 2500 },
+  gruendlich: { zeigeTiefe: 17, zeigeMs: 2000, tiefe: 20, ms: 8000 },
 }
 
 void ladeBuch()

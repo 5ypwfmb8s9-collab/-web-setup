@@ -323,8 +323,7 @@ test('Dein Plan: Ziel, beste Züge und Vorschau auf dem Brett', async ({ page })
   await planOeffnen(page)
   await expect(coach(page).getByRole('region', { name: 'Beste Züge' })).toContainText('Bester Zug: ')
   await expect(page.getByRole('radiogroup', { name: 'Idee wählen' }).getByRole('radio')).toHaveCount(3)
-  // Die Suche wird noch genauer. Erst wenn sie steht, sind immer fünf Züge je Seite da.
-  await expect(ideen(page).getByRole('button')).toHaveCount(10, { timeout: 20_000 })
+  await expect(ideen(page).getByRole('button')).toHaveCount(10)
   await expect(page.locator('[data-pfeil][data-farbe="gruen"]')).toHaveCount(1)
 
   const vorher = await fen(page)
@@ -333,6 +332,33 @@ test('Dein Plan: Ziel, beste Züge und Vorschau auf dem Brett', async ({ page })
   expect(await fen(page)).not.toBe(vorher)
   await knopf(page, 'Zur Partie').click()
   await expect(brett(page)).toHaveAttribute('data-fen', vorher)
+})
+
+test('Dein Plan bleibt stehen, sobald er da ist, und Stockfish hört bald auf zu rechnen', async ({ page }) => {
+  // Zählt mit, was die App an Stockfish schickt und wann er fertig ist.
+  await page.addInitScript(() => {
+    const offen = new Set<Worker>()
+    Object.assign(window, { rechnende: offen })
+    const sende = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+      if (String(a[0]).startsWith('go ')) {
+        offen.add(this)
+        this.addEventListener('message', (e) => { if (String(e.data).startsWith('bestmove')) offen.delete(this) })
+      }
+      return Reflect.apply(sende, this, a) as void
+    }
+  })
+  await setzeFort(page, 'e2e4 e7e5', { einstellungen: { engine: { gruendlichkeit: 'normal' } } })
+  await planOeffnen(page)
+  const plan = () => coach(page).getByRole('region', { name: /^(Dein Ziel|Beste Züge)$/ }).allInnerTexts()
+  const zuerst = await plan()
+  expect(zuerst).toHaveLength(2)
+
+  const rechnet = () => page.evaluate(() => (window as unknown as { rechnende: Set<Worker> }).rechnende.size)
+  await expect.poll(rechnet, { timeout: 8000 }).toBe(0)
+  await page.waitForTimeout(1500)
+  expect(await rechnet()).toBe(0)
+  expect(await plan()).toEqual(zuerst)
 })
 
 test('Tipp in drei Stufen, jede verrät mehr', async ({ page }) => {

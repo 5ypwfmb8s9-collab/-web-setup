@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { Chess, type Square } from 'chess.js'
 import type { Ergebnis, SuchAuftrag } from '../engine/EngineClient'
 import { uciVon } from '../game/notation'
+import { ideenAus } from './ideen'
 import { PartieSteuerung, eigeneWertungen, stammVon, type Dienste, type PartieSicherung, type PartieZustand } from './steuerung'
 
 /** Engine-Ersatz: Der Test entscheidet, wann welche Antwort kommt. Mit eigener Uhr entscheidet er auch, wie viel Zeit vergeht. */
 function aufbau(antworten: string[] = [], { mitUhr = false } = {}) {
-  type Offen = { zuege: string[]; fen?: string; varianten?: number; stand?: SuchAuftrag['beiStand']; fertig: (e: Ergebnis | null) => void; gestoppt: boolean; verworfen: boolean }
+  type Offen = { zuege: string[]; fen?: string; varianten?: number; tiefe?: number; ms?: number; stand?: SuchAuftrag['beiStand']; fertig: (e: Ergebnis | null) => void; gestoppt: boolean; verworfen: boolean }
   const suchen: Offen[] = []
   /** Suchen nach der Absicht des Gegners. Sie rechnen an einer Stellung statt an einer Zugfolge. */
   const drohsuchen: Offen[] = []
@@ -20,7 +21,7 @@ function aufbau(antworten: string[] = [], { mitUhr = false } = {}) {
     analyse: (a: SuchAuftrag) => {
       let fertig!: (e: Ergebnis | null) => void
       const ergebnis = new Promise<Ergebnis | null>((r) => (fertig = r))
-      const s = { zuege: a.zuege ?? [], fen: a.fen, varianten: a.optionen?.MultiPV, stand: a.beiStand, fertig, gestoppt: false, verworfen: false }
+      const s = { zuege: a.zuege ?? [], fen: a.fen, varianten: a.optionen?.MultiPV, tiefe: a.tiefe, ms: a.bedenkzeitMs, stand: a.beiStand, fertig, gestoppt: false, verworfen: false }
       ;(a.fen ? drohsuchen : suchen).push(s)
       return { ergebnis, stoppen: () => { s.gestoppt = true }, verwerfen: () => { s.verworfen = true; fertig(null) } }
     },
@@ -28,7 +29,7 @@ function aufbau(antworten: string[] = [], { mitUhr = false } = {}) {
       gegnerAufrufe++
       return Promise.resolve(antworten.shift() ?? null)
     },
-    grenzen: () => ({ ms: 1000, tiefe: 16 }),
+    grenzen: () => ({ zeigeTiefe: 15, zeigeMs: 1000, tiefe: 16, ms: 2500 }),
     warte: (ms) => (mitUhr ? new Promise((los) => wecker.push({ um: zeit + ms, los })) : Promise.resolve()),
     theorie: () => null,
     beurteilt: (zug) => beurteilt.push(zug.san),
@@ -80,16 +81,136 @@ describe('Partie gegen Stockfish', () => {
     expect(a.p.zustand()?.urteile.map((u) => u?.bewertung)).toEqual(['bester', 'bester'])
   })
 
-  it('zeigt Vorschläge schon während der Suche, aber erst ab brauchbarer Tiefe', async () => {
+  describe('zeigt Vorschläge', () => {
+    /** Zwischenstand mit zwei Zügen, der beste zuerst. */
+    const stand = (tiefe: number, zug: string, cp: number, anderer = 'd2d4', andererCp = 0): Ergebnis => (
+      { bestzug: zug, tiefe, varianten: [{ tiefe, cp, pv: [zug] }, { tiefe, cp: andererCp, pv: [anderer] }] }
+    )
+    const gezeigt = () => a.p.zustand()!.analyse?.varianten[0].pv[0] ?? null
+    beforeEach(() => {
+      a = aufbau(['e7e5', 'b8c6'], { mitUhr: true })
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    })
+
+    it('sobald der beste Zug feststeht, und lässt sie dann stehen', async () => {
+      const [suche] = a.suchen
+      for (const t of [12, 13, 14]) suche.stand!(stand(t, 'e2e4', 30))
+      expect(a.p.zustand()).toMatchObject({ rechnet: true, analyse: null })
+      suche.stand!(stand(15, 'e2e4', 30))
+      expect(gezeigt()).toBe('e2e4')
+      const vorschlag = a.p.zustand()!.analyse
+      // Jetzt liegt ein gleich guter Zug knapp vorne. Das ist kein Grund, etwas anderes zu zeigen.
+      suche.stand!(stand(16, 'd2d4', 35, 'e2e4', 28))
+      expect(a.p.zustand()!.analyse).toBe(vorschlag)
+      suche.fertig(stand(17, 'd2d4', 35, 'e2e4', 28))
+      await ruhe()
+      expect(a.p.zustand()!.rechnet).toBe(false)
+      expect(a.p.zustand()!.analyse).toBe(vorschlag)
+      // Fürs Urteil gelten die neuesten Zahlen, der gezeigte Zug bleibt der beste.
+      expect(a.p.analyseNach(0)).toMatchObject({ bestzug: 'e2e4', tiefe: 17 })
+    })
+
+    it('spätestens nach einer Sekunde, aber nie aus einer zu flachen Suche', async () => {
+      const [suche] = a.suchen
+      suche.stand!(stand(6, 'a2a3', 0))
+      await a.vergehe(1000)
+      expect(gezeigt()).toBeNull()
+      suche.stand!(stand(12, 'e2e4', 30))
+      expect(gezeigt()).toBe('e2e4')
+
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      a.suchen.at(-1)!.stand!(stand(13, 'g1f3', 30))
+      await a.vergehe(999)
+      expect(gezeigt()).toBeNull()
+      await a.vergehe(1)
+      expect(gezeigt()).toBe('g1f3')
+    })
+
+    it('und rechnet nicht weiter, wenn sich nichts mehr ändert', () => {
+      const [suche] = a.suchen
+      expect(suche.ms).toBe(2500)
+      for (const t of [12, 13, 14, 15]) suche.stand!(stand(t, 'e2e4', 30))
+      expect(suche.gestoppt).toBe(false)
+      suche.stand!(stand(16, 'e2e4', 30))
+      expect(suche.gestoppt).toBe(true)
+    })
+
+    it('und ersetzt sie am Ende nur, wenn ein anderer Zug klar besser ist', async () => {
+      const [suche] = a.suchen
+      for (const t of [13, 14, 15]) suche.stand!(stand(t, 'e2e4', 30))
+      suche.stand!(stand(16, 'd2d4', 150, 'e2e4', 20))
+      expect(gezeigt()).toBe('e2e4')
+      suche.fertig(stand(17, 'd2d4', 150, 'e2e4', 20))
+      await ruhe()
+      expect(gezeigt()).toBe('d2d4')
+    })
+
+    it('und bewertet den gezeigten Zug als besten, auch wenn am Ende ein gleich guter knapp vorne liegt', async () => {
+      const [suche] = a.suchen
+      for (const t of [13, 14, 15]) suche.stand!(stand(t, 'e2e4', 30))
+      suche.stand!(stand(16, 'd2d4', 35, 'e2e4', 28))
+      a.p.ziehe('e2', 'e4')
+      expect(a.p.zustand()!.urteile[0]?.bewertung).toBe('bester')
+    })
+
+    it.each([['e7e5', 'g1f3'], ['c7c5', 'b1c3']])('und bleibt beim angekündigten Zug, solange der Gegner mitspielt: nach %s ist es %s', async (antwort, erwartet) => {
+      a = aufbau([antwort], { mitUhr: true })
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      const pv = ['e2e4', 'e7e5', 'g1f3']
+      a.suchen[0].fertig({ bestzug: 'e2e4', tiefe: 16, varianten: [{ tiefe: 16, cp: 30, pv }] })
+      await ruhe()
+      a.p.ziehe('e2', 'e4')
+      await a.vergehe(2000)
+      expect(a.p.zustand()!.zuege).toHaveLength(2)
+      a.suchen.at(-1)!.fertig(stand(16, 'b1c3', 40, 'g1f3', 34))
+      await ruhe()
+      expect(gezeigt()).toBe(erwartet)
+    })
+
+    it('und erkennt eine gezeigte Idee, die sich noch als Fehler herausstellt', async () => {
+      const [suche] = a.suchen
+      for (const t of [13, 14, 15]) suche.stand!(stand(t, 'e2e4', 30, 'd2d4', 20))
+      const ideen = () => ideenAus(new Chess().fen(), a.p.zustand()!.analyse!).ideen.map((i) => i.zeile.pv[0])
+      expect(ideen()).toEqual(['e2e4', 'd2d4'])
+      suche.fertig(stand(16, 'e2e4', 30, 'd2d4', -250))
+      await ruhe()
+      expect(ideen()).toEqual(['e2e4'])
+      a.p.ziehe('d2', 'd4')
+      expect(a.p.zustand()!.urteile[0]?.bewertung).toBe('patzer')
+    })
+
+    it('und lässt sie stehen, wenn man die Partie verlässt und zurückkommt', async () => {
+      for (const t of [13, 14, 15]) a.suchen[0].stand!(stand(t, 'e2e4', 30))
+      const vorschlag = a.p.zustand()!.analyse
+      a.p.pausiere()
+      // Endgültig ist der Vorschlag noch nicht, darauf warten Tipp und Erklärung.
+      expect(a.p.zustand()).toMatchObject({ rechnet: true, analyse: vorschlag })
+      a.p.setzeFort()
+      expect(a.suchen).toHaveLength(2)
+      for (const t of [12, 13, 14, 15]) a.suchen[1].stand!(stand(t, 'd2d4', 35, 'e2e4', 30))
+      expect(a.p.zustand()!.analyse).toBe(vorschlag)
+      a.suchen[1].fertig(stand(16, 'd2d4', 35, 'e2e4', 30))
+      await ruhe()
+      expect(a.p.zustand()).toMatchObject({ rechnet: false, analyse: vorschlag })
+    })
+
+    it('nicht mehr zu einer Stellung, die man schon verlassen hat', async () => {
+      const [suche] = a.suchen
+      suche.stand!(stand(13, 'e2e4', 30))
+      a.p.ziehe('d2', 'd4')
+      await a.vergehe(1000)
+      for (const t of [14, 15, 16]) suche.stand!(stand(t, 'e2e4', 30))
+      expect(a.p.zustand()!.analyse).toBeNull()
+    })
+  })
+
+  it('rechnet nach dem eigenen Zug nur so viel, wie das Urteil über die Antwort braucht', async () => {
+    a = aufbau(['e7e5'], { mitUhr: true })
     a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
-    const melde = a.suchen[0].stand!
-    melde({ bestzug: 'a2a3', tiefe: 6, varianten: [{ tiefe: 6, cp: 0, pv: ['a2a3'] }] })
-    expect(a.p.zustand()?.analyse).toBeNull()
-    melde({ bestzug: 'e2e4', tiefe: 13, varianten: [{ tiefe: 13, cp: 30, pv: ['e2e4'] }] })
-    expect(a.p.zustand()).toMatchObject({ rechnet: true, analyse: { bestzug: 'e2e4' } })
-    a.antworte([], 30, 'd2d4')
+    a.antworte([], 30, 'e2e4')
     await ruhe()
-    expect(a.p.zustand()).toMatchObject({ rechnet: false, analyse: { bestzug: 'd2d4' } })
+    a.p.ziehe('e2', 'e4')
+    expect(a.suchen.at(-1)).toMatchObject({ zuege: ['e2e4'], varianten: 3, tiefe: 15, ms: 900 })
   })
 
   it('fragt Stockfish in eigener Suche, was der Gegner vorhat, und merkt es sich', async () => {

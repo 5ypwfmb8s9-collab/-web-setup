@@ -20,13 +20,16 @@ export interface Ideen {
 /** So viel Gewinnchance (Prozentpunkte) darf eine Idee gegenüber der besten kosten. */
 const ABSTAND = 8
 
+/** Lohnt sich dieser Zug neben dem besten? Lässt er ein Matt aus, nicht, auch wenn er noch gewinnt. */
+export function taugtAlsIdee(z: Analysezeile, beste: Analysezeile): boolean {
+  if (beste.matt !== undefined && beste.matt > 0 && !(z.matt !== undefined && z.matt > 0)) return false
+  return gewinnVon(z) >= gewinnVon(beste) - ABSTAND
+}
+
 export function ideenAus(fen: string, analyse: Pick<Ergebnis, 'varianten'>): Ideen {
   const [beste, ...weitere] = analyse.varianten
   if (!beste) return { ideen: [], hinweis: null }
-  const grenze = gewinnVon(beste) - ABSTAND
-  // Ein Zug, der ein Matt auslässt, ist keine gleichwertige Idee, auch wenn er noch gewinnt.
-  const taugt = (z: Analysezeile) => gewinnVon(z) >= grenze && !(beste.matt !== undefined && beste.matt > 0 && !(z.matt !== undefined && z.matt > 0))
-  const ideen = [beste, ...weitere.filter(taugt)]
+  const ideen = [beste, ...weitere.filter((z) => taugtAlsIdee(z, beste))]
     .map((zeile) => ({ zeile, folge: folgezuege(fen, zeile.pv) }))
     .filter((i) => i.folge.length > 0)
   const legale = new Chess(fen).moves().length

@@ -45,9 +45,6 @@ import { spiele, spieleZug } from '../ton/ton'
 
 type Ansicht = 'frage' | 'zug' | 'naechste'
 const MELDUNG_MS = 4200
-const TIPP_TIEFE = 16
-/** Ab dieser Suchtiefe ändert sich der beste Zug nur noch selten. Dann lohnt es sich, ihn erklären zu lassen. */
-const KI_TIEFE = 18
 /** So lange (in Halbzügen) steht die Eröffnung beim Plan. */
 const EROEFFNUNG_BIS = 24
 const TIPP_FARBE = 'var(--brett-tipp)'
@@ -117,10 +114,10 @@ function Partie({ z }: { z: PartieZustand }) {
   const analyse = live ? z.analyse : partie.analyseNach(gezeigt)
   const ichAmZug = spiel.turn() === ich && !spiel.isGameOver()
   const frisch = useMemo(() => (analyse && ichAmZug ? ideenAus(stellung, analyse) : null), [analyse, ichAmZug, stellung])
-  // Während der Vorschau bleiben die Ideen stehen, auch wenn Stockfish weiterrechnet.
+  // Während der Vorschau bleiben die Ideen stehen, auch wenn Stockfish am Ende doch einen klar besseren Zug findet.
   const [fest, setFest] = useState<{ stellung: string; ideen: Ideen } | null>(null)
   // Ebenso die Ideen, über die Claude gerade schreibt: Text und Tabelle müssen zusammenpassen.
-  const [erklaert, setErklaert] = useState<{ stellung: string; ideen: Ideen; tiefe: number; nachtrag: boolean } | null>(null)
+  const [erklaert, setErklaert] = useState<{ stellung: string; ideen: Ideen; tiefe: number } | null>(null)
   const hier = erklaert?.stellung === stellung ? erklaert : null
   const ideen = v && fest?.stellung === stellung ? fest.ideen : (hier?.ideen ?? frisch)
   const gewaehlt = Math.max(0, ideen?.ideen.findIndex((i) => i.folge[0].uci === ideeUci) ?? 0)
@@ -137,10 +134,12 @@ function Partie({ z }: { z: PartieZustand }) {
 
   // ---------- Reiter ----------
   const eigene = z.zuege.map((_, i) => i).filter((i) => i < gezeigt && z.zuege[i].color === ich)
+  /** Erst am Ende der Suche ist der beste Zug endgültig. Was darauf aufbaut (Planfrage, Tipp, Claude), wartet so lange. */
+  const ausgerechnet = !live || !z.rechnet
   const brettfrage = useMemo(() => (z.lernmodus && live && amZug ? erzeugeLernfrage(spiel) : null), [z.lernmodus, live, amZug, spiel])
   // Bei jedem zweiten Zug geht es um den Plan, außer es hängt gerade etwas. Dafür muss Stockfish fertig sein.
   // Eine Frage, die schon offen ist, wird nicht mehr ausgetauscht.
-  if (brettfrage && !['gefahr', 'beute'].includes(brettfrage.art) && eigene.length % 2 === 1 && planLernfrage?.basis !== anzahl && frageOffen !== anzahl && z.analyse && (!z.rechnet || z.analyse.tiefe >= TIPP_TIEFE)) {
+  if (brettfrage && !['gefahr', 'beute'].includes(brettfrage.art) && eigene.length % 2 === 1 && planLernfrage?.basis !== anzahl && frageOffen !== anzahl && z.analyse && ausgerechnet) {
     setPlanLernfrage({ basis: anzahl, frage: erzeugePlanfrage(stellung, z.analyse.varianten, z.zuege.at(-1)) })
   }
   const frage = brettfrage && ((planLernfrage?.basis === anzahl && planLernfrage.frage) || brettfrage)
@@ -152,17 +151,12 @@ function Partie({ z }: { z: PartieZustand }) {
 
   // ---------- Erklärungen von Claude ----------
   const mitKi = useEinstellung('ki').schluessel !== ''
-  const ausgerechnet = !live || !z.rechnet
-  if (mitKi && !v && reiter === 'naechste' && frisch && frisch.ideen.length > 0 && analyse && (ausgerechnet || analyse.tiefe >= KI_TIEFE)) {
-    // Findet Stockfish am Ende doch einen anderen besten Zug, gilt der. Neu erklärt wird er auf Knopfdruck.
-    const ueberholt = hier !== null && ausgerechnet && hier.ideen.ideen[0].folge[0].uci !== frisch.ideen[0].folge[0].uci
-    if (hier === null || ueberholt) setErklaert({ stellung, ideen: frisch, tiefe: analyse.tiefe, nachtrag: ueberholt })
-  }
+  if (mitKi && !v && reiter === 'naechste' && frisch && frisch.ideen.length > 0 && analyse && ausgerechnet && hier === null) setErklaert({ stellung, ideen: frisch, tiefe: analyse.tiefe })
   const planFrage = useMemo(
     () => (hier && mitKi ? planAuftrag({ fen: stellung, zuege: bisher, ich, ideen: hier.ideen, tiefe: hier.tiefe, kurs, absicht, niveau }) : null),
     [hier, mitKi, stellung, bisher, ich, kurs, absicht, niveau],
   )
-  const kiPlan = useKiText(planFrage, live && !hier?.nachtrag && reiter === 'naechste')
+  const kiPlan = useKiText(planFrage, live && reiter === 'naechste')
   const zugFrage = useMemo(() => {
     if (!mitKi || besprochen === null) return null
     // Erst mit der bewerteten Antwort des Gegners ist das Bild vollständig.
@@ -230,8 +224,8 @@ function Partie({ z }: { z: PartieZustand }) {
   const tippStufe = tipp?.basis === anzahl && live && !v ? tipp.stufe : 0
   /** Lernmodus: Unter der Besprechung geht es zur Frage der neuen Stellung. */
   const zurFrage = Boolean(offeneFrage) && live && reiter === 'zug' && besprochen !== null && tippStufe === 0
-  // Alle drei Stufen müssen vom selben Zug handeln. Deshalb entstehen sie auf einmal, sobald die Suche tief genug ist.
-  if (tipp && tippStufe > 0 && !tipp.liste && amZug && z.analyse && (!z.rechnet || z.analyse.tiefe >= TIPP_TIEFE)) {
+  // Alle drei Stufen müssen vom selben Zug handeln. Deshalb entstehen sie auf einmal.
+  if (tipp && tippStufe > 0 && !tipp.liste && amZug && z.analyse && ausgerechnet) {
     setTipp({ ...tipp, liste: tipps(stellung, z.analyse, z.zuege.at(-1)) })
   }
   const tippAktiv = tippStufe > 0 ? tipp?.liste?.[tippStufe - 1] : undefined
