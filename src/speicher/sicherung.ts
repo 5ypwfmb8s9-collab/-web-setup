@@ -4,6 +4,7 @@
 import type { Aktivitaet } from '../fortschritt/statistik'
 import type { Zugurteil } from '../coach/einstufung'
 import { Chess } from 'chess.js'
+import type { Leistung } from '../analyse/elo'
 import { ZUG_SYMBOLE } from '../coach/symbole'
 import { MUSTER, type Eigenfehler } from '../fehler/gedaechtnis'
 import { spieleUci } from '../game/notation'
@@ -65,6 +66,10 @@ function alsAktivitaet(w: unknown): Omit<Aktivitaet, 'id'> | null {
   return a
 }
 
+/** Verlust und Gewicht passen nur zusammen, wenn kein Zug mehr als voll zählt und mehr als die ganze Gewinnchance kostet. */
+const istSumme = (w: unknown): w is Leistung => istObjekt(w) && istZahl(w.verlust) && istZahl(w.gewicht) && istZahl(w.zuege) && w.gewicht <= w.zuege && w.verlust <= w.gewicht * 110
+const nurSumme = ({ verlust, gewicht, zuege }: Leistung) => ({ verlust, gewicht, zuege })
+
 function alsPartie(w: unknown): GespeichertePartie | null {
   if (!istObjekt(w) || !istText(w.id) || !istZeit(w.datum) || !istText(w.stufe) || !istText(w.pgn)) return null
   const uci = liste(w.uci)
@@ -74,6 +79,8 @@ function alsPartie(w: unknown): GespeichertePartie | null {
   if (w.farbe === 'w' || w.farbe === 'b') p.farbe = w.farbe
   if (w.ergebnis === 'sieg' || w.ergebnis === 'niederlage' || w.ergebnis === 'remis') p.ergebnis = w.ergebnis
   if (istText(w.text)) p.text = w.text
+  // Bei welchen Zügen der Coach geholfen hat, steht nur hier. Nachrechnen ließe sich die Elo also nicht.
+  if (istSumme(w.leistung)) p.leistung = { ...nurSumme(w.leistung), ...(istSumme(w.leistung.alle) && { alle: nurSumme(w.leistung.alle) }) }
   // Die Auswertung lässt sich jederzeit neu berechnen und wird deshalb nicht übernommen.
   return p
 }

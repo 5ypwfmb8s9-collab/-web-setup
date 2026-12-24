@@ -112,18 +112,18 @@ describe('Fortschritt übersteht Störungen', () => {
 
   it('ändert ohne Kenntnis des gespeicherten Stands nur die Felder, die wirklich geändert wurden', async () => {
     let app = await starteApp()
-    await app.db.speichere('einstellungen', { name: 'ki', wert: { schluessel: 'geheim-123', modell: 'claude-haiku-5-5', automatisch: false, hinweisWeg: false } })
+    await app.db.speichere('einstellungen', { name: 'ki', wert: { schluessel: 'geheim-123', modell: 'claude-haiku-5-5', automatisch: true } })
     await app.db.speichere('einstellungen', { name: 'brett', wert: { koordinaten: false, zielfelder: false, zentrum: true } })
     verbindung!.close()
     const streik = stoere(wirft)
     app = await starteApp()
     await app.ladeEinstellungen()
-    app.aendere('ki', { hinweisWeg: true })
+    app.aendere('ki', { automatisch: false })
     app.aendere('brett', { zentrum: false })
     app.setzeEinstellung('brett', { ...app.einstellung('brett'), zielfelder: false })
     streik.mockImplementation(echt)
     await app.ladeEinstellungen()
-    expect(app.einstellung('ki')).toEqual({ schluessel: 'geheim-123', modell: 'claude-haiku-5-5', automatisch: false, hinweisWeg: true })
+    expect(app.einstellung('ki')).toEqual({ schluessel: 'geheim-123', modell: 'claude-haiku-5-5', automatisch: false })
     expect(app.einstellung('brett')).toEqual({ koordinaten: false, zielfelder: false, zentrum: false })
   }, 20_000)
 
@@ -199,6 +199,7 @@ describe('Fortschritt übersteht Störungen', () => {
 })
 
 describe('Sicherung', () => {
+  const leistung = { verlust: 61.4, gewicht: 9.8, zuege: 12, alle: { verlust: 70.2, gewicht: 14.5, zuege: 20 } }
   async function gefuellt() {
     const app = await starteApp()
     await app.ladeEinstellungen()
@@ -209,7 +210,7 @@ describe('Sicherung', () => {
     app.setzeEinstellung('sturm', { rekord: 12 })
     app.setzeEinstellung('level', { 1: 3, 2: 2 })
     app.aendere('ki', { schluessel: 'geheim-123' })
-    await app.partieMerken(partie('p1'))
+    await app.partieMerken({ ...partie('p1'), leistung })
     return (await app.erstelleSicherung())!
   }
 
@@ -230,6 +231,8 @@ describe('Sicherung', () => {
     expect(app.einstellung('lektionen')).toEqual(['5:0', '1:0', '2:0'])
     expect(app.einstellung('sturm')).toEqual({ rekord: 20 })
     expect(app.aktivitaeten()).toHaveLength(3)
+    // Ohne diese Zahlen wäre die Elo weg oder zählte Züge mit, bei denen der Coach geholfen hat.
+    expect(await app.allePartien()).toEqual([{ ...partie('p1'), leistung }])
     // Nur ein besserer Rekord: Auch das ist eine Änderung.
     const d = JSON.parse(text)
     d.einstellungen.sturm.rekord = 21
@@ -267,10 +270,11 @@ describe('Sicherung', () => {
       art: 'zentrum-sicherung', fassung: 1,
       einstellungen: { lektionen: ['1:0', 7, null], sturm: { rekord: 'viel' }, eigeneFehler: [{ id: 'x', fen: 'quatsch' }, fehlerMit('8/8 w - - 0 1', 'e2e4'), fehlerMit(ANFANGSFEN, 'e2e5')], taktikWertung: 3, level: { 1: 9, 0: 3, 101: 3, x: 1, 4: 2 } },
       aktivitaeten: [{ zeit: 'gestern', typ: 'taktik', thema: 'fork', richtig: true }, null, { zeit: '2026-12-01T10:00:00Z', typ: 'taktik', thema: 'fork', richtig: true }],
-      partien: [{ ...partie('p2'), uci: ['e9e4'] }, partie('p3')],
+      partien: [{ ...partie('p2'), uci: ['e9e4'] }, { ...partie('p3'), leistung: { ...leistung, gewicht: 900 } }],
     }
     expect(await app.spieleEin(JSON.stringify(kaputt))).toEqual({ uebungen: 1, partien: 1, lektionsaufgaben: 1, sterne: 2, geaendert: true })
     expect(app.einstellung('eigeneFehler')).toEqual([])
     expect(app.einstellung('sturm')).toEqual({ rekord: 0 })
+    expect(await app.allePartien()).toEqual([partie('p3')])
   })
 })

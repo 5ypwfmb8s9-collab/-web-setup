@@ -299,6 +299,37 @@ describe('Partie gegen Stockfish', () => {
       expect(a.p.zustand()).toMatchObject({ hilfen: [], verworfen: [] })
     })
 
+    it('den zweiten Versuch, wenn der erste noch kein Urteil hatte, als Stockfish schon geantwortet hat', async () => {
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      a.antworte([], 30)
+      await ruhe()
+      a.p.ziehe('g2', 'g4')
+      await ruhe()
+      expect(a.p.zustand()).toMatchObject({ zuege: [{ san: 'g4' }, { san: 'e5' }], urteile: [null, null] })
+      a.p.zurueck()
+      a.p.ziehe('e2', 'e4')
+      expect(a.p.zustand()).toMatchObject({ hilfen: [], verworfen: [] })
+    })
+
+    it('einen gesehenen Tipp auch dann, wenn man den Zug danach sofort zurücknimmt', async () => {
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+      a.antworte([], 30)
+      await ruhe()
+      a.p.merkeHilfe()
+      a.p.ziehe('g2', 'g4')
+      a.p.zurueck()
+      expect(a.p.zustand()?.hilfen).toEqual([0])
+      a.p.ziehe('e2', 'e4')
+      expect(a.p.zustand()?.hilfen).toEqual([0])
+    })
+
+    it('keinen Zug, den die Eröffnung schon gezeigt hat, auch wenn man bis dorthin zurückgeht', () => {
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false, uci: ['e2e4', 'e7e5'] })
+      a.p.zurueck()
+      a.p.ziehe('d2', 'd4')
+      expect(a.p.zustand()?.hilfen).toEqual([0])
+    })
+
     it('nichts aus der alten Partie, wenn man nach dem Ende weiterspielt', async () => {
       a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
       await zug('g2g4', [], 'e7e5', -150)

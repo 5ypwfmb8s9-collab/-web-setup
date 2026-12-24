@@ -36,7 +36,7 @@ export interface PartieZustand {
   hilfen: number[]
   /** Zurückgenommene eigene Züge. Auch sie sagen etwas über die Spielstärke. */
   verworfen: Wertung[]
-  /** Zugfolgen, die durch Zurücknehmen verlassen wurden. Wer darin wieder zieht, zieht zum zweiten Mal. */
+  /** Zugfolgen bis zum letzten gezählten Zug, die durch Zurücknehmen verlassen wurden. Wer darin wieder zieht, zieht zum zweiten Mal. */
   verlassen: string[]
   ende: PartieEnde | null
   gegnerDenkt: boolean
@@ -246,14 +246,15 @@ export class PartieSteuerung {
   private kuerze(n: number): void {
     if (!this.z) return
     this.verwerfeSuchen()
-    // Wer sich vertippt und den Zug sofort zurücknimmt, hat noch nichts daraus gelernt. Sein nächster zählt.
-    const vertippt = this.z.zuege.at(-1)?.color === this.z.farbe && !this.z.urteile.at(-1)
-    const linie = vertippt ? this.uci.slice(0, -1) : this.uci
+    // Zum zweiten Mal zieht nur, wessen erster Zug schon gezählt hat oder zur Eröffnung gehörte. Wer so schnell
+    // zurücknimmt, dass es noch kein Urteil gibt, hat noch einen Versuch. So zählt jede Stellung genau einmal.
+    const { zuege, urteile, farbe, vorgabe } = this.z
+    const gezaehlt = zuege.findLastIndex((z, i) => i >= n && z.color === farbe && (i < vorgabe || urteile[i] !== null))
     const neu = this.z.ende
       // Eine beendete Partie ist gespeichert und bleibt, wie sie war. Von hier an ist es eine neue mit gleichem Stamm.
       ? { id: `${stammVon(this.z.id)}~${Date.now()}`, beginn: new Date().toISOString(), verworfen: [], verlassen: [] }
-      : { verworfen: [...this.z.verworfen, ...eigeneWertungen(this.z, n, true)], verlassen: linie.length > n ? [...this.z.verlassen, linie.join(' ')] : this.z.verlassen }
-    this.z = { ...this.z, ...neu, hilfen: this.z.hilfen.filter((i) => i < n), vorgabe: Math.min(this.z.vorgabe, n), zuege: this.z.zuege.slice(0, n), urteile: this.z.urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false, stoerung: false }
+      : { verworfen: [...this.z.verworfen, ...eigeneWertungen(this.z, n, true)], verlassen: gezaehlt < 0 ? this.z.verlassen : [...this.z.verlassen, this.uci.slice(0, gezaehlt + 1).join(' ')] }
+    this.z = { ...this.z, ...neu, hilfen: this.z.hilfen.filter((i) => i <= n), vorgabe: Math.min(vorgabe, n), zuege: this.z.zuege.slice(0, n), urteile: this.z.urteile.slice(0, n), ende: null, analyse: null, drohung: null, rechnet: false, stoerung: false }
     this.nachAenderung()
   }
 
