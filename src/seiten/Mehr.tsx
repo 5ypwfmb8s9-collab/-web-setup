@@ -83,7 +83,7 @@ export function Mehr() {
           />
         )}
         {ton.an && <Zeile titel="Klang der Figuren" wert={KLANGARTEN[ton.klang]} onClick={() => setBlatt('figuren')} />}
-        {ton.an && <Zeile titel="Klang der Signale" text="Richtig, falsch, gewonnen, verloren" wert={SIGNALARTEN[ton.signal]} onClick={() => setBlatt('signale')} />}
+        {ton.an && <Zeile titel="Klang der Signale" text="Richtig, falsch, gewonnen, verloren" wert={SIGNALARTEN[ton.signale]} onClick={() => setBlatt('signale')} />}
         {spuerbar && (
           <Schalter
             an={haptik.an}
@@ -137,10 +137,10 @@ export function Mehr() {
         titel="Klang der Signale"
         offen={blatt === 'signale'}
         onZu={zu}
-        wert={ton.signal}
+        wert={ton.signale}
         arten={SIGNALARTEN}
-        onWahl={(signal) => {
-          aendere('ton', { signal })
+        onWahl={(signale) => {
+          aendere('ton', { signale })
           spiele('geschafft')
         }}
         proben={SIGNALE}

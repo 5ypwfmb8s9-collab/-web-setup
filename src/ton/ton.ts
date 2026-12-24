@@ -63,7 +63,7 @@ function hole(): AudioContext | null {
   ctx = new AudioContext({ latencyHint: 'interactive' })
   ausgang = baueAusgang(ctx)
   void ladeFiguren(ctx)
-  void ladeSignale(ctx, einstellung('ton').signal)
+  void ladeSignale(ctx, einstellung('ton').signale)
   return ctx
 }
 
@@ -101,20 +101,20 @@ export function spiele(klang: Klang, verzoegerungMs = 0, gegner = false): void {
   if (!c || !ausgang) return
   const ziel = ausgang
   const figur = istFigur(klang)
-  const { signal } = einstellung('ton')
+  const instrument = einstellung('ton').signale
   const los = () => {
     zuletzt = klang
     document.documentElement.dataset.ton = klang
     const start = c.currentTime + 0.005 + verzoegerungMs / 1000
-    if (!figur) return spieleSignal(c, ziel, klang, signal, Math.max(start, aufgesetzt + 0.07))
+    if (!figur) return spieleSignal(c, ziel, klang, instrument, Math.max(start, aufgesetzt + 0.07))
     const da = spieleFigur(c, ziel, klang, einstellung('ton').klang, start, gegner)
     if (da === null) erzeugeKlang(c, ziel, klang, start)
     aufgesetzt = da ?? start
   }
-  if (c.state === 'running' && figurenDa() && (figur || signaleDa(signal))) return los()
+  if (c.state === 'running' && figurenDa() && (figur || signaleDa(instrument))) return los()
   // Beim allerersten Ton kurz auf die Aufnahmen warten. Eine Figur soll im Takt bleiben. Ein Signal darf etwas später
   // kommen, aber nie vor der Figur, auf die es folgt.
-  const aufnahmen = figur ? ladeFiguren(c) : Promise.all([ladeFiguren(c), ladeSignale(c, signal)])
+  const aufnahmen = figur ? ladeFiguren(c) : Promise.all([ladeFiguren(c), ladeSignale(c, instrument)])
   const geladen = Promise.race([aufnahmen, new Promise((weiter) => setTimeout(weiter, figur ? 250 : 1000))])
   void Promise.all([c.state === 'running' ? null : c.resume(), geladen]).then(los).catch(() => undefined)
 }

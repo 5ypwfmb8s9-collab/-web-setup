@@ -134,11 +134,11 @@ test('Klang der Signale: jedes Instrument setzt sofort ein, nichts ist berechnet
   const blatt = page.getByRole('dialog', { name: 'Klang der Signale' })
 
   await oeffne(page, '/mehr')
-  await expect(zeile).toContainText('Marimba')
+  await expect(zeile).toContainText('Glas')
   await zeile.click()
   const proben = ['Richtig', 'Falsch', 'Gelöst', 'Gewonnen', 'Verloren', 'Remis']
   const instrumente = new Set<string>()
-  for (const name of ['Marimba', 'Klavier', 'Harfe']) {
+  for (const name of ['Glas', 'Marimba', 'Klavier', 'Harfe']) {
     await vergiss()
     await blatt.getByText(name, { exact: true }).click()
     await expect.poll(async () => (await signale()).length).toBe(1)
@@ -156,7 +156,7 @@ test('Klang der Signale: jedes Instrument setzt sofort ein, nichts ist berechnet
     expect(new Set(gehoert.map((g) => g.ab)).size, 'sechs verschiedene Signale').toBe(proben.length)
     instrumente.add(gehoert.map((g) => g.spitze).join())
   }
-  expect(instrumente.size, 'drei verschiedene Instrumente').toBe(3)
+  expect(instrumente.size, 'vier verschiedene Instrumente').toBe(4)
   expect(await berechnet()).toBe(0)
 
   await page.goto('about:blank')

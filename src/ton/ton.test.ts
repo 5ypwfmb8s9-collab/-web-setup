@@ -3,6 +3,7 @@ import { Chess } from 'chess.js'
 import { FACH, FAECHER, KLANGARTEN, naechstesKnistern, type Klangart } from './figuren'
 import aufnahmen from './figuren.wav?inline'
 import { SIGNALARTEN, STELLEN, versatz } from './signale'
+import glas from './signale-glas.mp3?inline'
 import harfe from './signale-harfe.mp3?inline'
 import klavier from './signale-klavier.mp3?inline'
 import marimba from './signale-marimba.mp3?inline'
@@ -123,7 +124,7 @@ describe('Aufnahmen der Signale', () => {
   })
 
   it('gibt es für jedes Instrument zur Wahl, genau so lang, wie der Code sie abspielt', () => {
-    const dateien = { marimba, klavier, harfe }
+    const dateien = { glas, marimba, klavier, harfe }
     expect(Object.keys(SIGNALARTEN)).toEqual(Object.keys(dateien))
     const [ab, dauer] = stellen[stellen.length - 1]
     for (const datei of Object.values(dateien)) {

@@ -44,9 +44,9 @@ Steine auf ein Brett gesetzt werden. Alle sind gemeinfrei ([CC0 1.0](https://cre
 Geschnitten, im Klang leicht angepasst und vom Nachhall befreit mit `scripts/figurentoene.py`.
 
 Die Signale wie „richtig“ oder „gewonnen“ (`src/ton/signale-*.mp3`) sind aus einzelnen Tönen echter Instrumente gespielt:
-Marimba, Xylofon, Vibrafon, Glockenspiel, Holzblock, Flügel und Harfe. Die Aufnahmen stammen aus der **Versilian Community
-Sample Library** von Versilian Studios, https://github.com/sgossner/VCSL, ebenfalls gemeinfrei
-([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Zusammengesetzt mit `scripts/signaltoene.py`.
+Handklangstäbe, Vibrafon, Glockenspiel, Röhrenglockenspiel, Marimba, Xylofon, Holzblock, Flügel und Harfe. Die Aufnahmen
+stammen aus der **Versilian Community Sample Library** von Versilian Studios, https://github.com/sgossner/VCSL, ebenfalls
+gemeinfrei ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Zusammengesetzt mit `scripts/signaltoene.py`.
 
 Das Klopfen auf dem iPhone (`src/haptik/haptik.ts`) nutzt das Verfahren und die Maße aus **ios-haptics** 3.4.0,
 https://github.com/tijnjh/ios-haptics, unter dieser Lizenz:

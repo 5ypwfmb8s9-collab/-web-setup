@@ -2,26 +2,27 @@
 // Einstellungen zur Wahl. Wann welcher Ton erklingt, steht in scripts/signaltoene.py, das auch die Dateien baut.
 // Quelle und Lizenz stehen in NOTICE.md.
 import type { Signal } from './klang'
+import glas from './signale-glas.mp3?url'
 import harfe from './signale-harfe.mp3?url'
 import klavier from './signale-klavier.mp3?url'
 import marimba from './signale-marimba.mp3?url'
 
-export const SIGNALARTEN = { marimba: 'Marimba', klavier: 'Klavier', harfe: 'Harfe' } as const
+export const SIGNALARTEN = { glas: 'Glas', marimba: 'Marimba', klavier: 'Klavier', harfe: 'Harfe' } as const
 export type Signalart = keyof typeof SIGNALARTEN
-const DATEIEN: Record<Signalart, string> = { marimba, klavier, harfe }
+const DATEIEN: Record<Signalart, string> = { glas, marimba, klavier, harfe }
 
 /** Wo jedes Signal liegt und wie lange es dauert, in Sekunden. In allen Dateien gleich. */
 export const STELLEN: Record<Signal, readonly [ab: number, dauer: number]> = {
-  richtig: [0.12, 0.9],
-  falsch: [1.08, 0.7],
-  geschafft: [1.84, 1.3],
-  bonus: [3.2, 0.9],
-  start: [4.16, 1],
-  sieg: [5.22, 1.9],
-  niederlage: [7.18, 1.8],
-  remis: [9.04, 1.1],
-  unerlaubt: [10.2, 0.3],
-  tick: [10.56, 0.15],
+  richtig: [0.12, 1.1],
+  falsch: [1.28, 0.8],
+  geschafft: [2.14, 1.5],
+  bonus: [3.7, 1],
+  start: [4.76, 1.2],
+  sieg: [6.02, 2.4],
+  niederlage: [8.48, 2.1],
+  remis: [10.64, 1.2],
+  unerlaubt: [11.9, 0.3],
+  tick: [12.26, 0.15],
 }
 
 /** Hier sitzt in jeder Datei ein kurzer Knack, den man nie hört. */

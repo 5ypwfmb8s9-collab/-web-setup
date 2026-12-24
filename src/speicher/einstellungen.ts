@@ -12,8 +12,8 @@ import { kopieVon, kopiereStand, meldeSchreiben } from './kopie'
 import { vereine } from './vereinen'
 
 export interface Einstellungen {
-  /** `klang`: wie stark es knistert, wenn eine Figur aufsetzt. `signal`: welches Instrument „richtig“ oder „gewonnen“ spielt. */
-  ton: { an: boolean; trotzStumm: boolean; klang: Klangart; signal: Signalart }
+  /** `klang`: wie stark es knistert, wenn eine Figur aufsetzt. `signale`: welches Instrument „richtig“ oder „gewonnen“ spielt. */
+  ton: { an: boolean; trotzStumm: boolean; klang: Klangart; signale: Signalart }
   haptik: { an: boolean }
   /** `zentrum`: Rahmen um die vier Mittelfelder. */
   brett: { koordinaten: boolean; zielfelder: boolean; zentrum: boolean }
@@ -50,7 +50,7 @@ export interface Levellauf {
 export type KiModellId = 'claude-opus-5-6' | 'claude-sonnet-5-6' | 'claude-haiku-5-5'
 
 export const STANDARD: Einstellungen = {
-  ton: { an: true, trotzStumm: false, klang: 'fein', signal: 'marimba' },
+  ton: { an: true, trotzStumm: false, klang: 'fein', signale: 'glas' },
   haptik: { an: true },
   brett: { koordinaten: true, zielfelder: true, zentrum: true },
   engine: { netz: 'lite', gruendlichkeit: 'normal' },
