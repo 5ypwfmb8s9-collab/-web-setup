@@ -175,7 +175,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
           fen={fen}
           unten={gedreht === (ich === 'w') ? 'b' : 'w'}
           letzter={folgezug?.zug ?? (v ? null : (zug ?? null))}
-          symbole={!v && zug && urteil ? [{ feld: zug.to, art: urteil.bewertung }] : []}
+          symbole={!v && zug && urteil ? [{ feld: zug.to, art: urteil.bewertung, halbzug: gezeigt }] : []}
           onAntippen={v ? vorschau.schliesse : undefined}
           stift={stift}
         />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import { findeUci, uciVon } from '../game/notation'
-import { beurteile as beurteileRoh, istOpfer, stufeNachVerlust, type Eingabe, type Zugurteil } from './einstufung'
+import { beurteile as beurteileRoh, istOpfer, sobaldFest, stufeNachVerlust, type Bewertung, type Eingabe, type Zugurteil } from './einstufung'
 import { analyse } from './testhilfe'
 
 function beurteile(e: Eingabe): Zugurteil {
@@ -88,6 +88,28 @@ describe('Einstufung nach Gewinnchance', () => {
     const fen = '4k3/8/5q2/8/4P3/8/6n1/1R4K1 w - - 0 1'
     const s = new Chess(fen)
     expect(istOpfer(s, findeUci(s, 'e4e5')!)).toBe(false)
+  })
+})
+
+describe('Ab wann ein Urteil feststeht', () => {
+  /** Zwischenstände einer Suche: Tiefe und das Urteil, das sich daraus ergibt. */
+  const verlauf = (...staende: [number, Bewertung | null][]) => {
+    let jetzt: Bewertung | null = null
+    const fest = sobaldFest(() => (jetzt ? ({ bewertung: jetzt } as Zugurteil) : null))
+    return staende.map(([tiefe, bewertung]) => {
+      jetzt = bewertung
+      return fest({ bestzug: null, tiefe, varianten: [] })
+    })
+  }
+
+  it('wenn es über drei Tiefen gleich bleibt, frühestens ab Tiefe 13', () => {
+    expect(verlauf([9, 'gut'], [10, 'gut'], [11, 'gut'], [12, 'gut'], [13, 'gut'])).toEqual([false, false, false, false, true])
+    expect(verlauf([11, 'patzer'], [12, 'gut'], [13, 'gut'], [14, 'gut'])).toEqual([false, false, false, true])
+    expect(verlauf([11, 'gut'], [12, 'gut'], [13, 'ungenau'], [14, 'gut'], [15, 'ungenau'])).toEqual([false, false, false, false, false])
+  })
+
+  it('und nie, solange es keines gibt', () => {
+    expect(verlauf([11, null], [12, null], [13, null], [14, null])).toEqual([false, false, false, false])
   })
 })
 

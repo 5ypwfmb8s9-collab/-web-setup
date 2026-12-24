@@ -84,7 +84,7 @@ function Besprechung({ zuege, urteile, index, ich, niveau, vorschau, onZeige, on
       {eigener ? (
         <section aria-label="Dein Zug">
           <Kopfzeile zug={zug} urteil={urteil} rechnetNoch={rechnetNoch && !ausEroeffnung} ausEroeffnung={ausEroeffnung} onErklaerung={() => setErklaerung(true)} />
-          <div className="mt-1.5 flex flex-col gap-1 text-[16px] leading-[22px]">
+          <div className={`mt-1.5 flex flex-col gap-1 text-[16px] leading-[22px] ${!urteil && rechnetNoch && !ausEroeffnung ? 'erst-nach-warten' : ''}`}>
             {!urteil ? (
               <p>{ausEroeffnung ? `Damit hat die Partie begonnen. ${grundZu(zuege.slice(0, index + 1), ich)}` : rechnetNoch ? faktenZumZug(zug.before, uciVon(zug), davor) : `Stockfish hat diesen Zug nicht bewertet. ${faktenZumZug(zug.before, uciVon(zug), davor)}`}</p>
             ) : kiText?.urteil ? (
@@ -151,7 +151,8 @@ function Kopfzeile({ zug, urteil, rechnetNoch, ausEroeffnung, vonStockfish, onEr
   const kategorie = urteil && KATEGORIEN[urteil.bewertung]
   return (
     <div className="flex items-center gap-2.5">
-      <div role="status" className="flex min-w-0 items-center gap-2.5">
+      {/* Meist steht das Urteil nach einem Augenblick. Nur wer länger wartet, soll lesen, dass geprüft wird. Sonst blitzt der Satz bloß auf. */}
+      <div role="status" className={`flex min-w-0 items-center gap-2.5 ${!urteil && rechnetNoch ? 'erst-nach-warten' : ''}`}>
         {urteil ? <Zugsymbol art={urteil.bewertung} stumm className="size-[31px] shrink-0" /> : rechnetNoch && <span className="flex w-[29px] shrink-0 justify-center text-leise"><Denkpunkte /></span>}
         <h2 className="text-[23px] leading-7 font-semibold">{kategorie?.name ?? (rechnetNoch ? 'Stockfish prüft deinen Zug' : ausEroeffnung ? 'Eröffnung' : 'Ohne Bewertung')}</h2>
       </div>

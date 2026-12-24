@@ -11,8 +11,9 @@ Lernen steht vor Spielen.
 - **Partie** auf einer eigenen Vollbild-Seite: acht Spielstärken, Weiß oder Schwarz, Ziehen oder Antippen,
   gleitende Figuren, echte Töne für Figuren und Signale (mehrere Klänge zur Wahl), Vibration, Zug zurück,
   Weiterspielen ab jeder früheren Stellung, PGN-Export.
-- **Coach:** bewertet jeden Zug in elf Kategorien und erklärt ihn. „Dein Plan“ zeigt, wohin es geht und warum,
-  die drei besten Züge mit ihrer Fortsetzung auf dem Brett und was der Gegner vorhat.
+- **Coach:** bewertet jeden Zug in elf Kategorien und erklärt ihn. Das Zeichen steht an deiner Figur, bevor Stockfish
+  antwortet. „Dein Plan“ zeigt, wohin es geht und warum, die drei besten Züge mit ihrer Fortsetzung auf dem Brett und
+  was der Gegner vorhat.
 - **Zeichnen:** Pfeile und Felder auf jedem Brett, am Handy durch doppeltes Tippen (beim
   zweiten Mal ziehen gibt einen Pfeil) oder mit dem Stift, mit der Maus wie bei chess.com.
 - **Lernmodus:** stellt vor jedem Zug eine Frage und gibt Tipps in drei Stufen.

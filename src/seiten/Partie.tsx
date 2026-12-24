@@ -10,7 +10,7 @@ import { useStift } from '../brett/stift'
 import { Stiftleiste } from '../brett/Stiftleiste'
 import { Zugsymbol } from '../brett/Zugsymbol'
 import { absicht as absichtZu, stellungFuerDrohung } from '../coach/bester'
-import { BEWERTUNGEN, type Bewertung } from '../coach/einstufung'
+import { BEWERTUNGEN } from '../coach/einstufung'
 import { niveauAusStufe } from '../coach/niveau'
 import { ZUG_SYMBOLE } from '../coach/symbole'
 import { tipps, type Tipp } from '../coach/tipp'
@@ -240,16 +240,13 @@ function Partie({ z }: { z: PartieZustand }) {
   const letzter = folgezug?.zug ?? (v ? null : (z.zuege[gezeigt - 1] ?? null))
   const symbole = useMemo(() => {
     if (v) return []
-    const liste: { feld: string; art: Bewertung }[] = []
-    const urteil = z.urteile[gezeigt - 1]
-    const zug = z.zuege[gezeigt - 1]
-    if (zug && urteil) liste.push({ feld: zug.to, art: urteil.bewertung })
-    const davor = z.zuege[gezeigt - 2]
-    const urteilDavor = z.urteile[gezeigt - 2]
-    // Das Zeichen des vorigen Zugs bleibt stehen, solange die Figur noch dort steht.
-    if (davor && urteilDavor && zug && zug.to !== davor.to) liste.push({ feld: davor.to, art: urteilDavor.bewertung })
-    return liste
-  }, [v, z.urteile, z.zuege, gezeigt])
+    // Das Zeichen des vorigen Zugs bleibt stehen, solange die Figur noch dort steht. Beim Schlagen im Vorbeigehen ist sie weg, obwohl niemand auf ihr Feld gezogen ist.
+    return [gezeigt - 1, gezeigt - 2].flatMap((halbzug) => {
+      const zug = z.zuege[halbzug]
+      const urteil = z.urteile[halbzug]
+      return zug && urteil && spiel.get(zug.to)?.color === zug.color ? [{ feld: zug.to, art: urteil.bewertung, halbzug }] : []
+    })
+  }, [v, z.urteile, z.zuege, gezeigt, spiel])
 
   // Hat der Coach zu dieser Stellung schon Züge gezeigt, zählt der nächste eigene nicht für die Elo.
   const zeigtZuege = live && amZug && (tippStufe > 0 || (reiter === 'naechste' && Boolean(ideen?.ideen.length)))

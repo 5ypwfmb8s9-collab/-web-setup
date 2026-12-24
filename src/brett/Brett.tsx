@@ -36,8 +36,8 @@ interface Props {
   onUnerlaubt?: (von: Square, nach: Square) => void
   pfeile?: Pfeil[]
   markierungen?: Map<string, Markierung>
-  /** Zugsymbole oben rechts an den Figuren. */
-  symbole?: { feld: string; art: SymbolArt }[]
+  /** Zugsymbole oben rechts an den Figuren. Mit der Nummer des Halbzugs erscheint das Zeichen eines Schlagzugs auch dann neu, wenn dort schon das gleiche stand. */
+  symbole?: Brettzeichen[]
   /** Damit teilt das Brett die Zeichnung mit der Leiste darunter. Ohne gibt es keine Farbwahl. */
   stift?: Stift
   /** Dieser König hat verloren und liegt. */
@@ -72,6 +72,20 @@ interface Griff {
   /** Über diesem Feld schwebt die Figur gerade. */
   ueber: Square | null
   schweif?: Ziehschweif | null
+  /** Das Zugsymbol der Figur. Es gehört zu ihr und bleibt nicht allein auf dem leeren Feld zurück. */
+  symbol?: Element | null
+}
+
+function hebeSymbolAb(g: Griff) {
+  g.symbol = g.el.closest('.brett')?.querySelector(`[data-symbol-feld="${g.feld}"]`)
+  g.symbol?.setAttribute('data-abgehoben', '')
+}
+
+/** Die Figur ist nicht mehr in der Luft. */
+function beendeZiehen(g: Griff | null) {
+  g?.schweif?.ende()
+  g?.symbol?.removeAttribute('data-abgehoben')
+  g?.el.removeAttribute('data-zieht')
 }
 
 function lage(feld: string, unten: Color): string {
@@ -84,6 +98,35 @@ function feldName(spiel: Chess, feld: Square): string {
   if (!f) return `${feld}, leer`
   const endung = f.type === 'q' ? '' : 'r'
   return `${feld}, ${f.color === 'w' ? 'weiße' : 'schwarze'}${endung} ${NAME[f.type]}`
+}
+
+interface Brettzeichen {
+  feld: string
+  art: SymbolArt
+  halbzug?: number
+}
+
+const symbolName = (s: Brettzeichen) => `${s.halbzug ?? ''}${s.feld}${s.art}`
+
+/** Zugsymbol oben rechts an seiner Figur. Kommt es zusammen mit dem Zug, wartet es, bis die Figur da ist. */
+function Brettsymbol({ feld, art, unten, nachgereicht }: Brettzeichen & { unten: Color; nachgereicht: boolean }) {
+  // Was beim Erscheinen gilt, bleibt. Eine spätere Änderung würde das Aufpoppen noch einmal abspielen.
+  const [sofort] = useState(nachgereicht)
+  const ort = punktVon(feld, unten)
+  return (
+    <span
+      className="brett-symbol"
+      data-symbol-feld={feld}
+      data-sofort={sofort || undefined}
+      style={{
+        width: `${SYMBOL_GROESSE}%`,
+        left: `${Math.min(100 - SYMBOL_GROESSE, (ort.s + 1) * 12.5 - SYMBOL_GROESSE * 0.66)}%`,
+        top: `${Math.max(0, ort.z * 12.5 - SYMBOL_GROESSE * 0.34)}%`,
+      }}
+    >
+      <Zugsymbol art={art} className="block w-full" />
+    </span>
+  )
 }
 
 export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerlaubt, pfeile, markierungen, symbole, stift: vonAussen, gefallen, onAntippen }: Props) {
@@ -117,6 +160,10 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   const hatZuege = useMemo(() => spiel.moves().length > 0, [spiel])
   const kannZiehen = amZug !== null && spiel.turn() === amZug && hatZuege
 
+  // Diese Zugsymbole standen schon fest, als die Stellung aufs Brett kam. Jedes weitere reicht Stockfish nach.
+  const [mitDemZug, setMitDemZug] = useState({ fen, namen: symbole?.map(symbolName) ?? [] })
+  if (mitDemZug.fen !== fen) setMitDemZug({ fen, namen: symbole?.map(symbolName) ?? [] })
+
   const [abgleich, setAbgleich] = useState(() => ersterAbgleich(fen))
   let bild = abgleich
   if (abgleich.fen !== fen) {
@@ -149,14 +196,16 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     }
   }, [bild.figuren, unten])
 
+  // Ein Zeichen kann auch erst eintreffen, während die Figur schon in der Luft ist.
+  useLayoutEffect(() => {
+    if (griff.current?.zieht) hebeSymbolAb(griff.current)
+  }, [symbole])
+
   // Ein laufender Griff ist nach einem Stellungswechsel hinfällig.
   useEffect(() => {
     const g = griff.current
-    g?.schweif?.ende()
-    if (g && g.el.isConnected) {
-      g.el.style.transition = ''
-      g.el.removeAttribute('data-zieht')
-    }
+    beendeZiehen(g)
+    if (g?.el.isConnected) g.el.style.transition = ''
     griff.current = null
     ansatz.current = null
     zielRef.current?.removeAttribute('data-sichtbar')
@@ -293,6 +342,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       tastbrett.current?.klopfe()
       g.el.style.transition = 'none'
       g.el.setAttribute('data-zieht', '')
+      hebeSymbolAb(g)
       if (schweifRef.current) g.schweif = ziehSchweif(schweifRef.current, g.el, q, groesse)
     }
     const x = e.clientX - g.rect.left - q / 2
@@ -331,7 +381,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     }
     const g = griff.current
     griff.current = null
-    g?.schweif?.ende()
+    beendeZiehen(g)
     zielRef.current?.removeAttribute('data-sichtbar')
     if (!g) {
       const feld = getippt.current
@@ -348,7 +398,6 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       else tastbrett.current?.bestaetige()
       return
     }
-    g.el.removeAttribute('data-zieht')
     const ziel = feldAn(e, g.rect)
     const bleibt = ziel !== null && ziel !== g.feld && versuche(g.feld, ziel)
     if (bleibt) {
@@ -367,12 +416,11 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     beendeTipp(false)
     const g = griff.current
     griff.current = null
-    g?.schweif?.ende()
+    beendeZiehen(g)
     ansatz.current = null
     setEntwurf(null)
     zielRef.current?.removeAttribute('data-sichtbar')
     if (!g) return
-    g.el.removeAttribute('data-zieht')
     g.el.style.transition = ''
     g.el.style.transform = lage(g.feld, unten)
     setWahl(null)
@@ -506,23 +554,9 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
         </svg>
       )}
 
-      {symbole?.map((sym) => {
-        const ort = punktVon(sym.feld, unten)
-        return (
-          <span
-            key={sym.feld + sym.art}
-            className="brett-symbol"
-            data-symbol-feld={sym.feld}
-            style={{
-              width: `${SYMBOL_GROESSE}%`,
-              left: `${Math.min(100 - SYMBOL_GROESSE, (ort.s + 1) * 12.5 - SYMBOL_GROESSE * 0.66)}%`,
-              top: `${Math.max(0, ort.z * 12.5 - SYMBOL_GROESSE * 0.34)}%`,
-            }}
-          >
-            <Zugsymbol art={sym.art} className="block w-full" />
-          </span>
-        )
-      })}
+      {symbole?.map((s) => (
+        <Brettsymbol key={symbolName(s)} {...s} unten={unten} nachgereicht={mitDemZug.fen === fen && !mitDemZug.namen.includes(symbolName(s))} />
+      ))}
 
       {offeneWahl && wahlOrt && (
         <div className="umwandlung" role="dialog" aria-label="Umwandlung" onPointerDown={(e) => e.stopPropagation()}>

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
 import { anDerReihe, brett, coach, expect, feld, fen, figurAuf, hoereMit, ideen, knopf, oeffne, planOeffnen, schalte, setzeFort, starte, test, tippe, wechsle, ziehe } from './hilfe'
 
 const ANFANG = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -47,6 +48,73 @@ test('Zug, Antwort von Stockfish, Zugsymbole und Coach-Text', async ({ page }) =
   await expect(deinZug).toContainText('besetzt das Zentrum')
   await expect(deinZug).toContainText('Lernhinweis:')
   await expect(coach(page).getByRole('heading', { name: 'Antwort von Stockfish' })).toBeVisible()
+})
+
+/** Schreibt mit, welche Zeichen bei welcher Stellung auf dem Brett stehen. */
+async function schreibeMit(page: Page) {
+  type Stand = { fen: string; zeichen: string[] }
+  await brett(page).evaluate((el) => {
+    const verlauf: Stand[] = []
+    const merke = () => verlauf.push({
+      fen: el.dataset.fen!,
+      zeichen: [...el.querySelectorAll<HTMLElement>('[data-symbol-feld]')].map((s) => `${s.dataset.symbolFeld} ${s.querySelector<SVGElement>('[data-zugsymbol]')?.dataset.zugsymbol}`),
+    })
+    new MutationObserver(merke).observe(el, { attributes: true, attributeFilter: ['data-fen'], childList: true, subtree: true })
+    Object.assign(window, { verlauf })
+  })
+  /** Was zuletzt zu sehen war, solange Schwarz am Zug war. */
+  return () => page.evaluate(() => (window as unknown as { verlauf: Stand[] }).verlauf.findLast((s) => s.fen.includes(' b '))?.zeichen ?? [])
+}
+
+test('Das Zeichen steht am eigenen Zug, bevor Stockfish antwortet', async ({ page }) => {
+  await starte(page)
+  const vorDerAntwort = await schreibeMit(page)
+  // Der erste Zug gehört zu den besten, die beiden anderen muss Stockfish eigens prüfen.
+  for (const [von, nach] of [['e2', 'e4'], ['a2', 'a3'], ['h2', 'h4']] as const) {
+    await tippe(page, von, nach)
+    await expect(figurAuf(page, nach)).toHaveAttribute('data-art', 'wp')
+    await anDerReihe(page)
+    expect((await vorDerAntwort()).map((z) => z.slice(0, 2))).toContain(nach)
+  }
+})
+
+test('Auch eine Figur, die sofort geschlagen wird, zeigt vorher ihr Zeichen', async ({ page }) => {
+  // Nach Dxf7+ kann der König nur noch die Dame schlagen.
+  await setzeFort(page, 'e2e4 e7e5 d1h5 b8c6')
+  await expect(page.locator('.brett [data-symbol-feld="c6"]')).toBeVisible({ timeout: 20_000 })
+  const vorDerAntwort = await schreibeMit(page)
+  await tippe(page, 'h5', 'f7')
+  await expect(figurAuf(page, 'f7')).toHaveAttribute('data-art', 'bk', { timeout: 20_000 })
+  expect(await vorDerAntwort()).toContain('f7 patzer')
+})
+
+test('Wird ein Bauer im Vorbeigehen geschlagen, verschwindet auch sein Zeichen', async ({ page }) => {
+  await setzeFort(page, 'e2e4 a7a6 e4e5 d7d5')
+  const zeichen = page.locator('.brett [data-symbol-feld="d5"]')
+  await expect(zeichen).toBeVisible({ timeout: 20_000 })
+  const vorDerAntwort = await schreibeMit(page)
+  await tippe(page, 'e5', 'd6')
+  await expect(figurAuf(page, 'd5')).toHaveCount(0)
+  await expect(zeichen).toHaveCount(0)
+  await anDerReihe(page)
+  expect((await vorDerAntwort()).map((z) => z.slice(0, 2))).toEqual(['d6'])
+})
+
+test('Wer eine bewertete Figur anhebt, lässt ihr Zeichen nicht auf dem leeren Feld zurück', async ({ page }) => {
+  await starte(page)
+  await tippe(page, 'e2', 'e4')
+  await anDerReihe(page)
+  const zeichen = page.locator('.brett [data-symbol-feld="e4"]')
+  await expect(zeichen).toBeVisible()
+  const k = (await feld(page, 'e4').boundingBox())!
+  const [x, y] = [k.x + k.width / 2, k.y + k.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 90, y - 20, { steps: 3 })
+  await expect(zeichen).toBeHidden()
+  await page.mouse.move(x, y, { steps: 3 })
+  await page.mouse.up()
+  await expect(zeichen).toBeVisible()
 })
 
 test('Schwacher Zug: Bewertung, bessere Alternative zum Nachspielen und Erklärung der Zeichen', async ({ page }) => {

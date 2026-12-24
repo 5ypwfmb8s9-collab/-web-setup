@@ -114,6 +114,25 @@ function istVerpasst(o: { verlust: number; gewinnVorher: number; gewinnNachher: 
   return geschenk >= 10 && gewinnNachher >= gewinnDavor - 5 && (gewinnVorher >= 70 || geschenk >= 20)
 }
 
+/** Ab dieser Suchtiefe kann ein Urteil feststehen. */
+const FEST_TIEFE = 13
+const FEST_ANZAHL = 3
+
+/**
+ * Prüft bei jedem Zwischenstand einer Suche nach dem Zug, ob das Urteil schon feststeht: Kommt über drei Tiefen
+ * dasselbe heraus, ändert auch mehr Zeit kaum noch etwas daran. Nachgemessen an rund 200 Zügen mit beiden Netzen:
+ * Es trifft so genauso oft wie nach 0,55 s, steht aber meist schon nach 0,1 bis 0,2 s.
+ */
+export function sobaldFest(bilde: (stand: Ergebnis) => Zugurteil | null): (stand: Ergebnis) => boolean {
+  const verlauf: (Bewertung | undefined)[] = []
+  return (stand) => {
+    if (stand.tiefe <= FEST_TIEFE - FEST_ANZAHL) return false
+    verlauf.push(bilde(stand)?.bewertung)
+    const letzte = verlauf.slice(-FEST_ANZAHL)
+    return stand.tiefe >= FEST_TIEFE && letzte.length === FEST_ANZAHL && letzte[0] !== undefined && letzte.every((b) => b === letzte[0])
+  }
+}
+
 /** Bewertet einen Zug. null, wenn Stockfish keine verlässlichen Zahlen geliefert hat. */
 export function beurteile({ fenVorher, uci, vorher, nachher, vorzug, theorie, gewinnDavor }: Eingabe): Zugurteil | null {
   const spiel = new Chess(fenVorher)

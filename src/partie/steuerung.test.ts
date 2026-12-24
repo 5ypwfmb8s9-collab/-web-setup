@@ -4,21 +4,23 @@ import type { Ergebnis, SuchAuftrag } from '../engine/EngineClient'
 import { uciVon } from '../game/notation'
 import { PartieSteuerung, eigeneWertungen, stammVon, type Dienste, type PartieSicherung, type PartieZustand } from './steuerung'
 
-/** Engine-Ersatz: Der Test entscheidet, wann welche Antwort kommt. */
-function aufbau(antworten: string[] = []) {
-  type Offen = { zuege: string[]; fen?: string; stand?: SuchAuftrag['beiStand']; fertig: (e: Ergebnis | null) => void; gestoppt: boolean; verworfen: boolean }
+/** Engine-Ersatz: Der Test entscheidet, wann welche Antwort kommt. Mit eigener Uhr entscheidet er auch, wie viel Zeit vergeht. */
+function aufbau(antworten: string[] = [], { mitUhr = false } = {}) {
+  type Offen = { zuege: string[]; fen?: string; varianten?: number; stand?: SuchAuftrag['beiStand']; fertig: (e: Ergebnis | null) => void; gestoppt: boolean; verworfen: boolean }
   const suchen: Offen[] = []
   /** Suchen nach der Absicht des Gegners. Sie rechnen an einer Stellung statt an einer Zugfolge. */
   const drohsuchen: Offen[] = []
   const gesichert: (PartieSicherung | null)[] = []
   const beendet: PartieZustand[] = []
   const beurteilt: string[] = []
+  const wecker: { um: number; los: () => void }[] = []
+  let zeit = 0
   let gegnerAufrufe = 0
   const dienste: Dienste = {
     analyse: (a: SuchAuftrag) => {
       let fertig!: (e: Ergebnis | null) => void
       const ergebnis = new Promise<Ergebnis | null>((r) => (fertig = r))
-      const s = { zuege: a.zuege ?? [], fen: a.fen, stand: a.beiStand, fertig, gestoppt: false, verworfen: false }
+      const s = { zuege: a.zuege ?? [], fen: a.fen, varianten: a.optionen?.MultiPV, stand: a.beiStand, fertig, gestoppt: false, verworfen: false }
       ;(a.fen ? drohsuchen : suchen).push(s)
       return { ergebnis, stoppen: () => { s.gestoppt = true }, verwerfen: () => { s.verworfen = true; fertig(null) } }
     },
@@ -27,7 +29,7 @@ function aufbau(antworten: string[] = []) {
       return Promise.resolve(antworten.shift() ?? null)
     },
     grenzen: () => ({ ms: 1000, tiefe: 16 }),
-    warte: () => Promise.resolve(),
+    warte: (ms) => (mitUhr ? new Promise((los) => wecker.push({ um: zeit + ms, los })) : Promise.resolve()),
     theorie: () => null,
     beurteilt: (zug) => beurteilt.push(zug.san),
     sichere: (p) => gesichert.push(p),
@@ -41,7 +43,21 @@ function aufbau(antworten: string[] = []) {
     const zug = best ?? uciVon(spiel.moves({ verbose: true })[0])
     suchen.findLast((s) => s.zuege.join() === zuege.join())!.fertig({ bestzug: zug, tiefe: 16, varianten: [{ tiefe: 16, cp, pv: [zug] }] })
   }
-  return { p, suchen, drohsuchen, gesichert, beendet, beurteilt, antworte, aufrufe: () => gegnerAufrufe }
+  const vergehe = async (ms: number) => {
+    const ziel = zeit + ms
+    for (;;) {
+      await ruhe()
+      const [naechster] = wecker.filter((w) => w.um <= ziel).sort((x, y) => x.um - y.um)
+      if (!naechster) break
+      wecker.splice(wecker.indexOf(naechster), 1)
+      zeit = naechster.um
+      naechster.los()
+    }
+    zeit = ziel
+  }
+  /** Die kurze Suche nur für das Urteil über den letzten Zug dieser Zugfolge. */
+  const urteilssuche = (...zuege: string[]) => suchen.findLast((s) => s.varianten === 1 && s.zuege.join() === zuege.join())
+  return { p, suchen, drohsuchen, gesichert, beendet, beurteilt, antworte, vergehe, urteilssuche, aufrufe: () => gegnerAufrufe }
 }
 const ruhe = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
 
@@ -112,6 +128,114 @@ describe('Partie gegen Stockfish', () => {
     melde({ bestzug: 'e7e5', tiefe: 16, varianten: [{ tiefe: 16, cp: -30, pv: ['e7e5'] }] })
     expect(a.p.zustand()?.urteile[0]?.bewertung).toBe('bester')
     expect(a.p.zustand()?.rechnet).toBe(true)
+  })
+
+  describe('zeigt jedes Urteil bei seinem Zug', () => {
+    const stand = (tiefe: number, cp: number, zug = 'e7e5'): Ergebnis => ({ bestzug: zug, tiefe, varianten: [{ tiefe, cp, pv: [zug] }] })
+    const zuege = () => a.p.zustand()!.zuege.map((z) => z.san)
+    const urteile = () => a.p.zustand()!.urteile.map((u) => u?.bewertung ?? null)
+    beforeEach(() => {
+      a = aufbau(['e7e5', 'b8c6'], { mitUhr: true })
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+    })
+
+    it('sofort, wenn er zu den berechneten Varianten gehört, auch aus einer Suche, die noch läuft', () => {
+      a.suchen[0].stand!(stand(13, 30, 'e2e4'))
+      a.p.ziehe('e2', 'e4')
+      expect(urteile()).toEqual(['bester'])
+      expect(a.urteilssuche('e2e4')).toBeUndefined()
+    })
+
+    it('nicht aus einer Suche, die noch zu flach ist', async () => {
+      a.suchen[0].stand!(stand(8, 30, 'e2e4'))
+      a.p.ziehe('e2', 'e4')
+      expect(urteile()).toEqual([null])
+      a.antworte([], 30, 'e2e4')
+      await ruhe()
+      expect(urteile()).toEqual(['bester'])
+      // Damit ist die kurze Suche überflüssig und hält den Gegner nicht mehr auf.
+      expect(a.urteilssuche('e2e4')?.verworfen).toBe(true)
+    })
+
+    it('bevor der Gegner antwortet, auch wenn dafür noch gerechnet werden muss', async () => {
+      a.antworte([], 30, 'e2e4')
+      await ruhe()
+      a.p.ziehe('a2', 'a3')
+      await a.vergehe(1500)
+      expect(zuege()).toEqual(['a3'])
+      a.urteilssuche('a2a3')!.fertig(stand(15, 0))
+      await a.vergehe(500)
+      // Das Zeichen steht und ist eine Weile zu sehen. Erst danach zieht der Gegner.
+      expect(zuege()).toEqual(['a3'])
+      expect(urteile()).toEqual(['gut'])
+      await a.vergehe(150)
+      expect(zuege()).toEqual(['a3', 'e5'])
+    })
+
+    it('und lässt den Gegner nicht endlos warten, wenn keines kommt', async () => {
+      a.antworte([], 30, 'e2e4')
+      await ruhe()
+      a.p.ziehe('a2', 'a3')
+      await a.vergehe(2900)
+      expect(zuege()).toEqual(['a3'])
+      await a.vergehe(200)
+      expect(zuege()).toEqual(['a3', 'e5'])
+      // Die kurze Suche ist damit überholt. Ihr Urteil liefert die Suche der Stellung nach dem Zug, und es gehört weiter zu ihm.
+      expect(a.urteilssuche('a2a3')!.verworfen).toBe(true)
+      a.antworte(['a2a3'], 0, 'g8f6')
+      await ruhe()
+      expect(urteile()).toEqual(['gut', null])
+    })
+
+    it('ohne Wartezeit nach einer Eröffnung, deren Züge kein Urteil bekommen', async () => {
+      a = aufbau(['e7e5'], { mitUhr: true })
+      a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false, uci: ['e2e4'] })
+      expect(a.urteilssuche('e2e4')).toBeUndefined()
+      await a.vergehe(560)
+      expect(zuege()).toEqual(['e4', 'e5'])
+    })
+
+    it('sobald es sich über drei Tiefen nicht mehr ändert', async () => {
+      a.antworte([], 30, 'e2e4')
+      await ruhe()
+      a.p.ziehe('a2', 'a3')
+      const suche = a.urteilssuche('a2a3')!
+      // Erst sieht der Zug nach einem Patzer aus, dann beruhigt sich die Bewertung.
+      for (const [tiefe, cp] of [[11, 400], [12, 0], [13, 0]] as const) suche.stand!(stand(tiefe, cp))
+      expect(urteile()).toEqual([null])
+      suche.stand!(stand(14, 0))
+      expect(urteile()).toEqual(['gut'])
+      expect(suche.verworfen).toBe(true)
+    })
+
+    it('und nie bei einem anderen, wenn man zurücknimmt und neu zieht', async () => {
+      a.antworte([], 30, 'e2e4')
+      await ruhe()
+      a.p.ziehe('a2', 'a3')
+      const alt = a.urteilssuche('a2a3')!
+      a.p.zurueck()
+      a.p.ziehe('h2', 'h4')
+      for (const tiefe of [11, 12, 13, 14]) alt.stand!(stand(tiefe, 0))
+      await ruhe()
+      expect(urteile()).toEqual([null])
+    })
+
+    it('auch wenn man weiterzieht, bevor der Zug des Gegners beurteilt ist', async () => {
+      a.antworte([], 30, 'e2e4')
+      await ruhe()
+      a.p.ziehe('e2', 'e4')
+      await ruhe()
+      a.antworte(['e2e4'], -30, 'c7c5')
+      await a.vergehe(700)
+      expect(zuege()).toEqual(['e4', 'e5'])
+      const kurz = a.urteilssuche('e2e4', 'e7e5')!
+      a.p.ziehe('g1', 'f3')
+      // Die Suche zur alten Stellung beurteilt jetzt beide Züge auf einmal.
+      expect(kurz.verworfen).toBe(true)
+      a.antworte(['e2e4', 'e7e5'], 40, 'g1f3')
+      await ruhe()
+      expect(urteile()).toEqual(['bester', 'ausgezeichnet', 'bester'])
+    })
   })
 
   it('nimmt keine illegalen Züge an und nur, wenn man am Zug ist', () => {
