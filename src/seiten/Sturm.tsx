@@ -5,6 +5,7 @@ import { BrettSeite, Unterseite } from '../bausteine/Rahmen'
 import { Ueberschrift } from '../bausteine/Liste'
 import { Brett } from '../brett/Brett'
 import { figurBild } from '../brett/figuren'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { warumUnerlaubt } from '../partie/regeln'
 import { merkeAktivitaet } from '../speicher/aktivitaeten'
 import { setzeEinstellung, useEinstellung } from '../speicher/einstellungen'
@@ -172,7 +173,7 @@ function Lauf({ lauf, setLauf, onEnde }: { lauf: Sturmlauf; setLauf: (s: Sturmla
     <BrettSeite
       kopf={(
         <header className="flex h-12 shrink-0 items-center gap-3 pr-4 pl-1.5">
-          <button type="button" aria-label="Sturm beenden" onClick={() => onEnde(lauf)} className="flex size-11 items-center justify-center rounded-full hover:bg-karte"><X aria-hidden="true" className="size-6" /></button>
+          <button type="button" aria-label="Sturm beenden" onClick={() => onEnde(lauf)} className="flex size-11 items-center justify-center rounded-full hover:bg-karte active:bg-karte-hoch"><X aria-hidden="true" className="size-6" /><Tipphaptik /></button>
           <h1 className="sr-only">Aufgaben-Sturm</h1>
           <Uhr bis={lauf.bis} onAbgelaufen={() => onEnde(lauf)} />
           {lauf.zeit && <span key={lauf.zeit.nr} className={`zeitgutschrift text-[17px] font-semibold ${lauf.zeit.sekunden > 0 ? 'text-gut' : 'text-schlecht'}`}>{lauf.zeit.sekunden > 0 ? '+' : '−'}{Math.abs(lauf.zeit.sekunden)} s</span>}

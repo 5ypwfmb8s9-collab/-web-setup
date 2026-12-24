@@ -12,8 +12,8 @@ export type Thema =
   | 'pawnEndgame' | 'rookEndgame' | 'queenEndgame' | 'bishopEndgame' | 'knightEndgame'
 
 export const THEMEN: Record<Thema, { name: string; text: string }> = {
-  mix: { name: 'Bunt gemischt', text: 'Von allem etwas. Du weißt vorher nicht, welches Motiv kommt, wie in einer echten Partie.' },
-  eigen: { name: 'Frisch aus echten Partien', text: 'Zentrum hat sie selbst in Partien gefunden, Stockfish hat jede Lösung geprüft.' },
+  mix: { name: 'Gemischte Aufgaben', text: 'Welches Motiv kommt, erkennst du selbst' },
+  eigen: { name: 'Von Stockfish entdeckt', text: 'Diese Aufgaben hat Stockfish in echten Partien gefunden.' },
   opening: { name: 'Eröffnung', text: 'Taktik in den ersten Zügen, wenn noch nicht alle Figuren entwickelt sind.' },
   middlegame: { name: 'Mittelspiel', text: 'Alle Figuren sind im Spiel. Hier fallen die meisten Entscheidungen.' },
   endgame: { name: 'Endspiel', text: 'Wenige Figuren, aber jeder Zug zählt.' },

@@ -31,8 +31,7 @@ export function MeineFehler() {
     return (
       <Unterseite titel="Meine Fehler" ziel="/aufgaben">
         <Leer figuren={[{ s: 0, z: 0, farbe: 'b', art: 'b' }, { s: 2, z: 2, farbe: 'w', art: 'q' }]} weg={[[0, 0], [1, 1], [2, 2]]} titel="Aus Fehlern werden Aufgaben" knopf="Partie spielen" zu="/partie/neu">
-          <p>Machst du gegen Stockfish einen Fehler, merkt sich die App die Stellung und legt sie dir später wieder vor.</p>
-          <p>Ältere Partien kommen dazu, wenn du ihre Analyse öffnest. Alles bleibt auf diesem Gerät.</p>
+          <p>Nach einer Partie gegen Stockfish übst du hier die Stellungen, in denen du danebenlagst.</p>
         </Leer>
       </Unterseite>
     )
@@ -43,7 +42,7 @@ export function MeineFehler() {
         <MiniBrett fen={(offen[0] ?? liste[liste.length - 1]).fen} unten={(offen[0] ?? liste[liste.length - 1]).farbe} className="w-[42%] max-w-[230px] shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col p-4">
           <h2 className="text-[21px] leading-[25px] font-semibold">{offen.length > 0 ? `Heute ${stellungen(offen.length)}` : 'Für heute fertig'}</h2>
-          <p className="mt-1.5 text-[15.5px] leading-[20px] text-leise">{offen.length > 0 ? 'Aus deinen Partien. Findest du diesmal den besseren Zug?' : naechste ? `Die nächste kommt am ${new Date(naechste).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}.` : 'Du hast alle deine Fehler gelernt.'}</p>
+          <p className="mt-1.5 text-[15.5px] leading-[20px] text-leise">{offen.length > 0 ? 'Findest du diesmal den besseren Zug?' : naechste ? `Die nächste kommt am ${new Date(naechste).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}.` : 'Du hast alle deine Fehler gelernt.'}</p>
           {offen.length > 0 && <Knopf art="haupt" className="mt-3 self-start" onClick={() => gehe('/aufgaben/meine/ueben')}>Jetzt üben</Knopf>}
         </div>
       </div>
@@ -59,7 +58,7 @@ export function MeineFehler() {
           />
         ))}
       </Liste>
-      <p className="mt-4 text-[14.5px] leading-5 text-leise">Gelöste Stellungen kommen nach 1, 3 und 7 Tagen wieder. Nach vier Treffern in Folge gelten sie als gelernt.</p>
+      <p className="mt-4 text-[14.5px] leading-5 text-leise">Jede Stellung kommt wieder, bis du sie viermal in Folge gelöst hast.</p>
     </Unterseite>
   )
 }

@@ -23,6 +23,7 @@ import { NENNT_ZUEGE, erzeugeLernfrage, type Lernfrage } from '../lernen/frage'
 import type { FelderArt } from '../lernen/felderArten'
 import { markierungen } from '../lernen/markierungen'
 import { erzeugePlanfrage } from '../lernen/planfrage'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { gehe } from '../navigation'
 import { CoachZug } from '../partie/CoachZug'
 import { EloTafel } from '../partie/EloTafel'
@@ -306,7 +307,7 @@ function Partie({ z }: { z: PartieZustand }) {
             unter={<span role="status" className="flex items-center">{status}{live && !v && !z.ende && amZug && anzahl > 1 && <span className="hidden min-[400px]:inline">{`, ${lageKurz(gewinn)}`}</span>}</span>}
             ziel="/"
             neben={inDerZeit
-              ? <button type="button" onClick={zurPartie} className="h-full shrink-0 px-4 text-[16px] font-medium text-weg">Zur Partie</button>
+              ? <button type="button" onClick={zurPartie} className="h-full shrink-0 px-4 text-[16px] font-medium text-weg">Zur Partie<Tipphaptik /></button>
               : <span className="pr-3"><Vorsprung fen={fen} ich={ich} /></span>}
           />
         )}

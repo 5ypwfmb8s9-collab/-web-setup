@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test'
-import { anDerReihe, coach, expect, feld, fen, figurAuf, knopf, schalte, starte, test, ziehe } from './hilfe'
+import { anDerReihe, coach, expect, feld, fen, figurAuf, knopf, oeffne, schalte, starte, test, ziehe } from './hilfe'
 
 declare global {
-  interface Window { vibriert: (number | number[])[] }
+  interface Window { vibriert: (number | number[])[]; geklopft: number }
 }
 
 const vibriert = (page: Page) => page.evaluate(() => window.vibriert.splice(0))
@@ -38,11 +38,31 @@ test('Android: Nehmen, erlaubte Felder, Züge und Fehler sind zu spüren, Aussch
 
 // Ob es wirklich klopft, zeigt nur ein echtes iPhone. Geprüft wird hier, dass Brett und Knöpfe mit den
 // unsichtbaren Schaltern genauso funktionieren wie ohne.
+const alsIphone = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1' })
+  Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: true, configurable: true })
+  window.geklopft = 0
+  document.addEventListener('change', (e) => { if ((e.target as Element).closest('.tipphaptik')) window.geklopft++ }, true)
+})
+
+test('iPhone: Zeilen, Menüleiste und Zurück klopfen und führen genau einmal weiter', async ({ page }) => {
+  await alsIphone(page)
+  await oeffne(page, '/aufgaben')
+  const stand = () => page.evaluate(() => [window.geklopft, history.length])
+  const [, laenge] = await stand()
+  await page.getByRole('link', { name: /^Meine Fehler/ }).tap()
+  await expect(page.getByRole('heading', { level: 1, name: 'Meine Fehler' })).toBeVisible()
+  expect(await stand()).toEqual([1, laenge + 1])
+  await knopf(page, 'Zurück').tap()
+  await expect(page.getByRole('heading', { level: 1, name: 'Aufgaben' })).toBeVisible()
+  expect((await stand())[0]).toBe(2)
+  await page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('link', { name: 'Lernen' }).tap()
+  await expect(page.getByRole('heading', { level: 1, name: 'Lernen' })).toBeVisible()
+  expect(await stand()).toEqual([3, laenge + 1])
+})
+
 test('iPhone: Das Brett bleibt mit dem Schalter darüber voll bedienbar', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1' })
-    Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: true, configurable: true })
-  })
+  await alsIphone(page)
   await starte(page)
   const schalter = page.locator('.tastbrett input')
   await expect(schalter).toBeAttached()

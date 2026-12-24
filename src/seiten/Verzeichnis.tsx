@@ -49,8 +49,7 @@ function Familien({ familien }: { familien: Familie[] }) {
       {text.trim() ? <Treffer text={text} /> : (
         <>
           <div className="mt-4"><Segmente name="Erster Zug" wert={anfang} onChange={(neu) => waehle({ anfang: neu })} wahl={[{ wert: 'e4', text: '1. e4' }, { wert: 'd4', text: '1. d4' }, { wert: 'rest', text: 'Andere' }]} /></div>
-          <p className="mt-3 mb-1 text-[15px] leading-5 text-leise">Was am häufigsten gespielt wird, steht oben.</p>
-          <Liste>
+          <Liste className="mt-3">
             {familien.filter((f) => anfangVon(f) === anfang).map((f) => {
               const n = f.eintraege.filter((e) => gelernt.has(e.id)).length
               return (
@@ -59,7 +58,7 @@ function Familien({ familien }: { familien: Familie[] }) {
                   feld={<Zugfeld e={f.haupt} gelernt={n === f.eintraege.length} />}
                   titel={f.name}
                   text={zugfolge(f.haupt.zuege.slice(0, f.haupt.laenge))}
-                  wert={<span aria-label={`${n} von ${f.eintraege.length} gelernt`}>{n > 0 ? `${n}/` : ''}{f.eintraege.length}</span>}
+                  wert={n > 0 && n < f.eintraege.length ? `${n} von ${f.eintraege.length}` : undefined}
                   zu={f.eintraege.length === 1 ? adresseZu(f.haupt) : `/lernen/verzeichnis/${f.kurz}`}
                 />
               )
@@ -116,13 +115,13 @@ function FamilieSeite({ f }: { f: Familie }) {
         </div>
       </div>
       <Liste className="mt-3">
-        <Zeile icon={Compass} titel="Von hier aus erkunden" text="Alle üblichen Züge auf dem Brett" zu={`/lernen/erkunden/${f.haupt.id}`} />
-        <Zeile icon={Target} titel="Taktik aus dieser Eröffnung" text="Aufgaben aus Partien, die so begonnen haben" zu={`/aufgaben/e/${f.kurz}`} />
+        <Zeile icon={Compass} titel="Auf dem Brett ausprobieren" zu={`/lernen/erkunden/${f.haupt.id}`} />
+        <Zeile icon={Target} titel="Taktik aus dieser Eröffnung" zu={`/aufgaben/e/${f.kurz}`} />
         {einzeln.map((e) => zeile(e, e.variante || (f.eintraege.length > 1 ? 'Die Grundzüge' : f.name)))}
       </Liste>
       {abschnitte.map(([name, liste]) => (
         <section key={name}>
-          <Ueberschrift neben={<span className="text-[15.5px] text-leise tabular-nums">{liste.length}</span>}>{name}</Ueberschrift>
+          <Ueberschrift>{name}</Ueberschrift>
           <Liste>{liste.map((e) => zeile(e, e.variante.slice(name.length + 2) || 'Die Grundzüge'))}</Liste>
         </section>
       ))}

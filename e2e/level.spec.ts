@@ -46,9 +46,10 @@ test('Ein Level schaffen: ein Fehler kostet einen Stern, danach zieht die Figur 
   await expect(page.getByRole('button', { name: 'Level 1, 3 von 3 Sternen' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: 'Level 2, hier bist du' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Level 1, 3 von 3 Sternen' })).toBeVisible()
   // Zurück führt von der Karte zur Startseite und nicht noch einmal auf die Karte.
   await page.goBack()
-  await expect(page.getByRole('link', { name: /Level 2.*Mattwiese, 3 Sterne gesammelt/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Level 2.*Mattwiese.*Weiter$/ })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Tagesziel: Dein Bauer ist heute zur Dame geworden' })).toBeVisible()
 })
 

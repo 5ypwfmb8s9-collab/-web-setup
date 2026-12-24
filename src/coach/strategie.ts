@@ -197,7 +197,7 @@ function zentrum(l: Lage): Anlass | null {
   return {
     art: 'zentrum',
     bedarf: 0.3 + (l.spiel.moveNumber() <= 10 ? 0.7 : 0) + Math.max(0, Math.min(0.8, mehr * 0.1)),
-    titel: meine.length === 0 && seine.length === 0 ? 'Das Zentrum besetzen' : seine.length > 0 && meine.length <= seine.length ? 'Um das Zentrum kämpfen' : 'Das Zentrum ausbauen',
+    titel: meine.length === 0 && seine.length === 0 ? 'Das Zentrum besetzen' : seine.length > 0 && meine.length <= seine.length ? 'Ums Zentrum kämpfen' : 'Das Zentrum ausbauen',
     warum: `${mehr >= 3 ? 'Der Gegner hat in der Mitte mehr Einfluss als du.' : mehr <= -3 ? 'In der Mitte hast du mehr Einfluss als der Gegner. Das ist ein Vorteil, den du nutzen kannst.' : 'Die Mitte ist umkämpft, keine Seite hat dort die Oberhand.'} Von dort erreichen Figuren beide Flügel am schnellsten.`,
     merke: 'Die Felder d4, e4, d5 und e5 sind die wichtigsten auf dem Brett. Kämpf zuerst um sie.',
     dient: (z) => {

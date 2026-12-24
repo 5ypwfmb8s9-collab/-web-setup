@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { Liste, Randfeld } from '../bausteine/Liste'
+import { Verweis } from '../bausteine/Verweis'
 import type { ThemaStand } from '../fortschritt/statistik'
-import { gehe } from '../navigation'
 import { THEMA_ICON } from '../taktik/symbole'
 import { THEMEN, istThema } from '../taktik/themen'
 
@@ -13,10 +13,9 @@ export function ThemenBalken({ stand }: { stand: ThemaStand[] }) {
         const t = s.thema as keyof typeof THEMEN
         const Icon = THEMA_ICON[t]
         return (
-          <a
+          <Verweis
             key={t}
-            href={`#/aufgaben/t/${t}`}
-            onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); gehe(`/aufgaben/t/${t}`) } }}
+            zu={`/aufgaben/t/${t}`}
             aria-label={`${THEMEN[t].name}: ${s.richtig} von ${s.gesamt} gelöst. Jetzt üben`}
             className="group flex min-h-[58px] items-stretch transition-colors hover:bg-karte/60 active:bg-karte"
           >
@@ -33,7 +32,7 @@ export function ThemenBalken({ stand }: { stand: ThemaStand[] }) {
               </span>
               <ChevronRight aria-hidden="true" className="-mr-1.5 size-5 shrink-0 text-matt" strokeWidth={2} />
             </span>
-          </a>
+          </Verweis>
         )
       })}
     </Liste>

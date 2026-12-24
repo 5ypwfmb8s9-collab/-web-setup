@@ -106,7 +106,7 @@ export const SCHWARZ: Kurs[] = [
     ],
   },
   {
-    id: 'pirc', gruppe: 'se4', name: 'Pirc-Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: Weiß die Mitte lassen und sie später angreifen.',
+    id: 'pirc', gruppe: 'se4', name: 'Pirc-Verteidigung', farbe: 'b', kurz: 'Weiß die Mitte lassen und sie später angreifen.',
     linien: [
       {
         titel: 'Klassisch',
@@ -174,7 +174,7 @@ export const SCHWARZ: Kurs[] = [
     ],
   },
   {
-    id: 'aljechin', gruppe: 'se4', name: 'Aljechin-Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: die weißen Bauern nach vorn locken und dann angreifen.',
+    id: 'aljechin', gruppe: 'se4', name: 'Aljechin-Verteidigung', farbe: 'b', kurz: 'Die weißen Bauern nach vorn locken und dann angreifen.',
     linien: [
       {
         titel: 'Weiß entwickelt sich ruhig',
@@ -278,7 +278,7 @@ export const SCHWARZ: Kurs[] = [
     ],
   },
   {
-    id: 'halbslawisch', gruppe: 'sd4', name: 'Halbslawische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: c6 und e6 zusammen. Fest und voller Gegenspiel.',
+    id: 'halbslawisch', gruppe: 'sd4', name: 'Halbslawische Verteidigung', farbe: 'b', kurz: 'Mit c6 und e6 zusammen: fest und voller Gegenspiel.',
     linien: [
       {
         titel: 'Meraner Variante',
@@ -305,7 +305,7 @@ export const SCHWARZ: Kurs[] = [
     ],
   },
   {
-    id: 'gruenfeld', gruppe: 'sd4', name: 'Grünfeld-Indische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: Weiß die Mitte geben und sie mit Figuren zerlegen.',
+    id: 'gruenfeld', gruppe: 'sd4', name: 'Grünfeld-Indische Verteidigung', farbe: 'b', kurz: 'Weiß die Mitte geben und sie mit Figuren zerlegen.',
     linien: [
       {
         titel: 'Abtauschvariante',
@@ -380,7 +380,7 @@ export const SCHWARZ: Kurs[] = [
     ],
   },
   {
-    id: 'hollaendisch', gruppe: 'sd4', name: 'Holländische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: mit f5 von Anfang an um den Königsflügel kämpfen.',
+    id: 'hollaendisch', gruppe: 'sd4', name: 'Holländische Verteidigung', farbe: 'b', kurz: 'Mit f5 von Anfang an um den Königsflügel kämpfen.',
     linien: [
       {
         titel: 'Stonewall: die Steinmauer',
@@ -436,7 +436,7 @@ export const SCHWARZ: Kurs[] = [
     ],
   },
   {
-    id: 'benoni', gruppe: 'sd4', name: 'Moderne Benoni-Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: ungleiche Bauern und scharfes Gegenspiel.',
+    id: 'benoni', gruppe: 'sd4', name: 'Moderne Benoni-Verteidigung', farbe: 'b', kurz: 'Ungleiche Bauern und scharfes Gegenspiel.',
     linien: [
       {
         titel: 'Klassisch',
@@ -465,7 +465,7 @@ export const SCHWARZ: Kurs[] = [
     ],
   },
   {
-    id: 'wolga', gruppe: 'sd4', name: 'Wolga-Gambit', farbe: 'b', kurz: 'Gegen 1. d4: ein Bauer für zwei offene Linien und langen Druck.',
+    id: 'wolga', gruppe: 'sd4', name: 'Wolga-Gambit', farbe: 'b', kurz: 'Ein Bauer für zwei offene Linien und langen Druck.',
     linien: [
       {
         titel: 'Weiß nimmt an',

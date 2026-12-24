@@ -1,61 +1,66 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
-import { ChevronLeft, GraduationCap, House, Menu, Puzzle, Route, TrendingUp, type LucideIcon } from 'lucide-react'
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { ChevronLeft, GraduationCap, House, Puzzle, Route, Settings, UserRound, type LucideIcon } from 'lucide-react'
 import { useHeute } from '../fortschritt/heute'
 import { faellige } from '../fehler/gedaechtnis'
-import { vibriere } from '../haptik/haptik'
 import { Tipphaptik } from '../haptik/Tipphaptik'
 import { gehe, rolleZumAnfang, tabVon, useOrt, zurueck, type Tab } from '../navigation'
 import { useEinstellung } from '../speicher/einstellungen'
+import { Verweis } from './Verweis'
 
 const TABS: { tab: Tab; pfad: string; text: string; icon: LucideIcon }[] = [
   { tab: 'start', pfad: '/', text: 'Start', icon: House },
   { tab: 'level', pfad: '/level', text: 'Level', icon: Route },
   { tab: 'aufgaben', pfad: '/aufgaben', text: 'Aufgaben', icon: Puzzle },
   { tab: 'lernen', pfad: '/lernen', text: 'Lernen', icon: GraduationCap },
-  { tab: 'fortschritt', pfad: '/fortschritt', text: 'Fortschritt', icon: TrendingUp },
-  { tab: 'mehr', pfad: '/mehr', text: 'Mehr', icon: Menu },
+  { tab: 'profil', pfad: '/fortschritt', text: 'Profil', icon: UserRound },
 ]
 
-/** Bündige Leiste unten auf dem Handy, Spalte links auf breiten Bildschirmen. Der aktive Bereich steht auf einem hellen Feld. */
+/** Bündige Leiste unten auf dem Handy, Spalte links auf breiten Bildschirmen. Ein helles Feld gleitet zum gewählten Bereich. */
 export function TabLeiste() {
   const ort = useOrt()
   const aktiv = tabVon(ort)
+  const einstellungen = ort.teile[0] === 'mehr'
   const heute = useHeute()
   /** Eigene Fehler, die heute zum Üben anstehen. */
   const offen = faellige(useEinstellung('eigeneFehler'), heute).length
+  // Die Einstellungen gehören zum Profil. Am Computer haben sie eine eigene Zeile, dann ist nur die hervorgehoben.
+  const nurHandy = 'breit:font-normal breit:text-leise breit:hover:text-text'
   return (
     <nav
       aria-label="Hauptmenü"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-linie bg-grund pb-[max(4px,calc(var(--unten)-8px))] breit:inset-y-0 breit:right-auto breit:w-[212px] breit:border-t-0 breit:border-r breit:pb-0 breit:pl-[var(--links)]"
+      className="tableiste fixed inset-x-0 bottom-0 z-30 border-t border-linie bg-grund/93 pb-[max(4px,calc(var(--unten)-8px))] backdrop-blur-lg breit:inset-y-0 breit:right-auto breit:w-[212px] breit:border-t-0 breit:border-r breit:pb-0 breit:pl-[var(--links)]"
     >
-      <div className="mx-auto flex max-w-[520px] breit:mx-0 breit:h-full breit:flex-col breit:p-3 breit:pt-7">
+      <div className="mx-auto max-w-[520px] breit:mx-0 breit:flex breit:h-full breit:flex-col breit:p-3 breit:pt-7">
         <span className="hidden items-center gap-3 px-2 pb-7 font-titel text-[24px] font-semibold breit:flex">
           <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-9 rounded-[9px]" />
           Zentrum
         </span>
-        {TABS.map(({ tab, pfad, text, icon: Icon }) => (
-          <a
-            key={tab}
-            href={`#${pfad}`}
-            aria-current={aktiv === tab ? 'page' : undefined}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey) return
-              e.preventDefault()
-              if (ort.pfad === pfad) rolleZumAnfang()
-              else gehe(pfad)
-            }}
-            className={`group flex min-w-0 flex-1 flex-col items-center gap-[3px] pt-[7px] pb-1 text-[12px] leading-4 breit:min-h-[52px] breit:flex-none breit:flex-row breit:gap-3 breit:rounded-[10px] breit:p-2 breit:text-[17px] ${aktiv === tab ? 'font-medium text-text' : 'text-leise hover:text-text'}`}
-          >
-            <span className={`relative flex h-[30px] w-[34px] items-center justify-center rounded-[7px] transition-colors breit:size-9 ${aktiv === tab ? 'bg-text text-tinte' : 'group-hover:bg-karte'}`}>
-              <Icon aria-hidden="true" strokeWidth={1.9} className="size-[22px]" />
-              {tab === 'aufgaben' && offen > 0 && (
-                <span aria-hidden="true" className="absolute -top-1.5 -right-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] bg-weg px-1 text-[12px] leading-none font-semibold text-tinte tabular-nums shadow-[0_0_0_2px_var(--color-grund)]">{Math.min(offen, 99)}</span>
-              )}
-            </span>
-            {text}
-            {tab === 'aufgaben' && offen > 0 && <span className="sr-only">, {offen === 1 ? 'ein Fehler steht' : `${offen} Fehler stehen`} zum Üben an</span>}
-          </a>
-        ))}
+        <div className="relative flex breit:flex-col" style={{ '--n': TABS.findIndex((t) => t.tab === aktiv), '--zahl': TABS.length } as CSSProperties}>
+          <span aria-hidden="true" className={`tabfeld ${einstellungen ? 'breit:hidden!' : ''}`}><span /></span>
+          {TABS.map(({ tab, pfad, text, icon: Icon }) => (
+            <Verweis
+              key={tab}
+              zu={pfad}
+              // Wie in anderen Apps: Ein zweites Antippen führt an den Anfang des Bereichs, ein anderer Bereich ist einfach da.
+              onGehe={() => (ort.pfad === pfad ? rolleZumAnfang() : gehe(pfad, { art: aktiv === tab ? 'zurueck' : 'gleich' }))}
+              aria-current={aktiv === tab ? (ort.pfad === pfad ? 'page' : 'true') : undefined}
+              className={`group flex min-w-0 flex-1 flex-col items-center gap-[3px] pt-[7px] pb-1 text-[12px] leading-4 transition-colors breit:min-h-[52px] breit:flex-none breit:flex-row breit:gap-3 breit:p-2 breit:text-[17px] ${aktiv === tab ? `font-medium text-text ${einstellungen ? nurHandy : ''}` : 'text-leise hover:text-text'}`}
+            >
+              <span className={`relative flex h-[30px] w-[46px] items-center justify-center transition-[color,transform] duration-200 group-active:scale-88 motion-reduce:transition-none breit:size-9 ${aktiv === tab ? `text-tinte ${einstellungen ? 'breit:text-inherit' : ''}` : ''}`}>
+                <Icon aria-hidden="true" strokeWidth={1.9} className="size-[22px]" />
+                {tab === 'aufgaben' && offen > 0 && (
+                  <span aria-hidden="true" className="absolute -top-1 right-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] bg-weg px-1 text-[12px] leading-none font-semibold text-tinte tabular-nums shadow-[0_0_0_2px_var(--color-grund)] breit:-top-1.5 breit:-right-2">{Math.min(offen, 99)}</span>
+                )}
+              </span>
+              {text}
+              {tab === 'aufgaben' && offen > 0 && <span className="sr-only">, {offen === 1 ? 'ein Fehler steht' : `${offen} Fehler stehen`} zum Üben an</span>}
+            </Verweis>
+          ))}
+        </div>
+        <Verweis zu="/mehr" aria-current={einstellungen ? 'page' : undefined} className={`mt-auto hidden min-h-[52px] items-center gap-3 p-2 text-[17px] transition-colors breit:flex ${einstellungen ? 'font-medium text-text' : 'text-leise hover:text-text'}`}>
+          <span className={`flex size-9 items-center justify-center rounded-[8px] ${einstellungen ? 'bg-text text-tinte' : ''}`}><Settings aria-hidden="true" strokeWidth={1.9} className="size-[22px]" /></span>
+          Einstellungen
+        </Verweis>
       </div>
     </nav>
   )
@@ -93,13 +98,20 @@ export function TabSeite({ titel, children, neben, weit }: { titel: string; chil
   )
 }
 
-/** Kopfzeile von Unterseiten mit Zurück-Knopf. */
+function ZurueckKnopf({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" aria-label="Zurück" onClick={onClick} className="flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-karte active:bg-karte-hoch">
+      <ChevronLeft aria-hidden="true" className="size-7" strokeWidth={2.1} />
+      <Tipphaptik />
+    </button>
+  )
+}
+
+/** Kopfzeile von Seiten mit Brett. */
 export function Kopf({ bild, titel, unter, ziel, neben, onZurueck }: { bild?: ReactNode; titel: ReactNode; unter?: ReactNode; ziel: string; neben?: ReactNode; onZurueck?: () => void }) {
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 px-1.5 knapp:h-[42px]">
-      <button type="button" aria-label="Zurück" onClick={() => (onZurueck ? onZurueck() : zurueck(ziel))} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-karte active:bg-karte-hoch">
-        <ChevronLeft aria-hidden="true" className="size-7" strokeWidth={2.1} />
-      </button>
+      <ZurueckKnopf onClick={() => (onZurueck ? onZurueck() : zurueck(ziel))} />
       {bild}
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-[19px] leading-[23px] font-semibold">{titel}</h1>
@@ -110,14 +122,16 @@ export function Kopf({ bild, titel, unter, ziel, neben, onZurueck }: { bild?: Re
   )
 }
 
-/** Unterseite, die normal rollt (Einstellungen, Verlauf). */
-export function Unterseite({ titel, ziel, children, neben }: { titel: string; ziel: string; children: ReactNode; neben?: ReactNode }) {
+/** Unterseite, die normal rollt (Einstellungen, Verlauf). Der Titel steht in der Mitte, die Linie kommt erst beim Rollen. */
+export function Unterseite({ titel, ziel, children }: { titel: string; ziel: string; children: ReactNode }) {
+  const gerollt = useSyncExternalStore(beobachteRollen, () => window.scrollY > 4)
   return (
     <div className="min-h-dvh">
-      <div className="sticky top-0 z-20 bg-grund/90 pt-[var(--oben)] backdrop-blur-lg">
-        <div className="mx-auto max-w-[672px]">
-          <Kopf titel={titel} ziel={ziel} neben={neben} />
-        </div>
+      <div className={`sticky top-0 z-20 border-b bg-grund/90 pt-[var(--oben)] backdrop-blur-lg transition-colors duration-150 ${gerollt ? 'border-linie' : 'border-transparent'}`}>
+        <header className="mx-auto flex h-12 max-w-[672px] items-center px-1.5">
+          <ZurueckKnopf onClick={() => zurueck(ziel)} />
+          <h1 className="min-w-0 flex-1 truncate pr-11 text-center text-[19px] leading-[23px] font-semibold">{titel}</h1>
+        </header>
       </div>
       <main className="mx-auto w-full max-w-[660px] px-4 pt-2 pb-[calc(var(--unten)+88px)] breit:pb-14">{children}</main>
     </div>
@@ -156,7 +170,7 @@ export function BrettSeite({ kopf, brett, unter, seite, leiste }: {
 /** Knopf der Werkzeugleiste unter dem Brett. */
 export function Werkzeug({ icon: Icon, text, onClick, disabled, aktiv }: { icon: LucideIcon; text: string; onClick: () => void; disabled?: boolean; aktiv?: boolean }) {
   return (
-    <button type="button" onClick={() => { vibriere('tick'); onClick() }} disabled={disabled} aria-pressed={aktiv} className={`flex h-[52px] flex-col items-center justify-center gap-[3px] text-[12.5px] leading-4 whitespace-nowrap transition-colors hover:bg-karte active:bg-karte-hoch disabled:opacity-35 knapp:h-[46px] knapp:gap-0.5 ${aktiv ? 'text-weg' : 'text-text'}`}>
+    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={aktiv} className={`flex h-[52px] flex-col items-center justify-center gap-[3px] text-[12.5px] leading-4 whitespace-nowrap transition-colors hover:bg-karte active:bg-karte-hoch disabled:opacity-35 knapp:h-[46px] knapp:gap-0.5 ${aktiv ? 'text-weg' : 'text-text'}`}>
       <Icon aria-hidden="true" className="size-[22px] knapp:size-5" strokeWidth={1.9} />
       {text}
       {!disabled && <Tipphaptik />}

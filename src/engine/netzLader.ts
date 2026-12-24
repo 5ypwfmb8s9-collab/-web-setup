@@ -29,14 +29,14 @@ export function netzStarten(): void {
       if (da) return analyseEngine.setzeNetz('voll')
       // Bei knappem Speicher räumen Browser auch einmal auf.
       aendere('engine', { netz: 'lite' })
-      setze({ fehler: 'Das große Netz liegt nicht mehr auf deinem Gerät. Der Coach rechnet mit dem kleinen, bis du es neu lädst.' })
+      setze({ fehler: 'Die große Fassung liegt nicht mehr auf deinem Gerät. Bis du sie neu lädst, rechnet der Coach mit der kleinen.' })
     })
   }
   analyseEngine.beobachte(() => {
     if (!analyseEngine.zuGross || einstellung('engine').netz !== 'voll') return
     // Dauerhaft zurück zum kleinen Netz, sonst wartet man bei jedem Start vergeblich auf das große.
     aendere('engine', { netz: 'lite' })
-    setze({ fehler: 'Das große Netz startet auf diesem Gerät nicht, wahrscheinlich fehlt Arbeitsspeicher. Der Coach rechnet wieder mit dem kleinen.' })
+    setze({ fehler: 'Die große Fassung startet auf diesem Gerät nicht, wahrscheinlich fehlt Arbeitsspeicher. Der Coach rechnet wieder mit der kleinen.' })
   })
 }
 
@@ -76,7 +76,7 @@ export async function ladeNetz(): Promise<void> {
 }
 
 function fehlerText(e: unknown): string {
-  if (e instanceof DOMException && e.name === 'QuotaExceededError') return 'Auf deinem Gerät ist zu wenig Platz. Das große Netz braucht rund 100 MB.'
+  if (e instanceof DOMException && e.name === 'QuotaExceededError') return 'Auf deinem Gerät ist zu wenig Platz. Die große Fassung braucht rund 100 MB.'
   return 'Der Download ist abgebrochen. Prüf deine Internetverbindung und lade noch einmal.'
 }
 

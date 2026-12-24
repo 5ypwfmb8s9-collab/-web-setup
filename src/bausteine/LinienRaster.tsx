@@ -2,6 +2,7 @@ import type { Color } from 'chess.js'
 import { figurBild } from '../brett/figuren'
 import type { Folgezug } from '../coach/folge'
 import { sanTeile, zugInWorten } from '../game/notation'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 
 /** Ein Zug als Figurenbild und Feld, z. B. ♘ f3. Für Anfänger leichter zu lesen als „Sf3“. */
 export function ZugBild({ san, farbe, className, bild = 'size-[23px]' }: { san: string; farbe: Color; className?: string; bild?: string }) {
@@ -52,6 +53,7 @@ export function LinienRaster({ folge, ich, schritt, onSchritt, spalten = 5 }: {
               className={`flex min-h-10 min-w-0 items-center justify-center text-[15px] font-medium transition-colors ${aktiv ? 'bg-weg text-tinte' : gezeigt ? 'bg-karte-hoch' : 'bg-karte hover:bg-karte-hoch'}`}
             >
               <ZugBild san={f.san} farbe={f.farbe} bild="size-[21px]" />
+              <Tipphaptik />
             </button>
           )
         }),

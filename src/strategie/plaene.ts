@@ -7,7 +7,7 @@ export type PlanArt = Extract<ZielArt, 'entwicklung' | 'koenig' | 'zentrum' | 'a
 export const PLAENE: Record<PlanArt, { name: string; text: string; icon: LucideIcon; lektion?: number }> = {
   entwicklung: { name: 'Figuren entwickeln', text: 'Erst alle Figuren ins Spiel bringen, dann angreifen.', icon: Rocket, lektion: 13 },
   koenig: { name: 'König sichern', text: 'Rechtzeitig rochieren und die Bauern vor dem König zusammenhalten.', icon: Shield, lektion: 9 },
-  zentrum: { name: 'Um das Zentrum kämpfen', text: 'Wer die Mitte beherrscht, kommt überall schneller hin.', icon: Target, lektion: 12 },
+  zentrum: { name: 'Ums Zentrum kämpfen', text: 'Wer die Mitte beherrscht, kommt überall schneller hin.', icon: Target, lektion: 12 },
   angriff: { name: 'König angreifen', text: 'Erst genug Figuren heranführen, dann zuschlagen.', icon: Crosshair, lektion: 20 },
   linie: { name: 'Linien besetzen', text: 'Türme brauchen Linien, auf denen kein eigener Bauer steht.', icon: Castle, lektion: 5 },
   schwach: { name: 'Schwache Bauern angreifen', text: 'Ein Bauer ohne Nachbarn bindet Figuren, die ihn decken müssen.', icon: TrendingUp },
@@ -27,7 +27,7 @@ export const PLAN_GRUPPEN: { titel: string; arten: PlanArt[] }[] = [
 ]
 
 export const PLAN_ARTEN = PLAN_GRUPPEN.flatMap((g) => g.arten)
-export const MIX = { name: 'Gemischte Pläne', text: 'Welcher Plan gefragt ist, musst du selbst erkennen, wie in einer Partie.', icon: Blocks }
+export const MIX = { name: 'Gemischte Pläne', text: 'Welcher Plan passt, erkennst du selbst', icon: Blocks }
 
 export function istPlanArt(t: string | undefined): t is PlanArt {
   return t !== undefined && Object.hasOwn(PLAENE, t)

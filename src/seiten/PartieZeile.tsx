@@ -7,7 +7,7 @@ const ERGEBNIS = { sieg: 'Gewonnen', niederlage: 'Verloren', remis: 'Remis' }
 
 /** Beendete Partie in einer Liste. Der König zeigt deine Farbe, die Zahl deine Elo. Antippen öffnet die Analyse. */
 export function PartieZeile({ p, elo }: { p: GespeichertePartie; elo: Einschaetzung | undefined }) {
-  const datum = new Date(p.datum).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })
+  const datum = new Date(p.datum).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
   const zuege = Math.ceil(p.uci.length / 2)
   return (
     <Zeile

@@ -27,8 +27,8 @@ export function MehrKi() {
 
   return (
     <Unterseite titel="Erklärungen von Claude" ziel="/mehr">
-      <p className="mb-2.5 text-[15.5px] leading-[22px]"><b className="font-semibold">Du brauchst das nicht.</b> Der Coach der App ist kostenlos, läuft auf deinem Gerät und erklärt jeden Zug aus der Rechnung von Stockfish, auch ohne Internet. Hier geht es um einen freiwilligen Zusatz, den Anthropic dir berechnet.</p>
-      <p className="text-[15.5px] leading-[22px]">Claude ist die KI von Anthropic. Sie erklärt dir in eigenen Worten, warum ein Zug gut oder schwach war, was der Gegner vorhat und wie es weitergeht. Gerechnet wird weiter mit Stockfish. Jeder Satz wird mit der Stellung verglichen, bevor du ihn siehst.</p>
+      <p className="mb-2.5 text-[16px] leading-[22px]"><b className="font-semibold">Du brauchst das nicht.</b> Der Coach erklärt dir jeden Zug kostenlos, auch ohne Internet.</p>
+      <p className="text-[16px] leading-[22px]">Wenn du möchtest, beschreibt Claude, die KI von Anthropic, deine Züge zusätzlich in eigenen Worten. Dafür brauchst du dort ein Konto mit Guthaben. Jeder Satz wird mit der Stellung verglichen, bevor du ihn siehst.</p>
 
       {ki.schluessel ? <Gespeichert /> : <Eingabe />}
 
@@ -42,10 +42,10 @@ export function MehrKi() {
         />
       </Liste>
       {fehler && <p role="alert" className="mt-2 text-[14.5px] leading-5 text-schlecht">{FEHLER_TEXT[fehler]}</p>}
-      <p className="mt-2 text-[13.5px] leading-[18px] text-leise">Rechts steht, was eine Partie mit 40 Zügen ungefähr kostet, wenn Claude jeden Zug erklärt. Anthropic rechnet nach Textmenge ab.</p>
+      <p className="mt-2 text-[14.5px] leading-5 text-leise">Rechts steht, was eine Partie mit 40 Zügen ungefähr kostet.</p>
 
       <Liste className="mt-6">
-        <Schalter an={ki.automatisch} onChange={(automatisch) => aendere('ki', { automatisch })} titel="Automatisch erklären" text="Aus: Claude schreibt nur, wenn du auf „Von Claude erklären lassen“ tippst" />
+        <Schalter an={ki.automatisch} onChange={(automatisch) => aendere('ki', { automatisch })} titel="Automatisch erklären" text="Sonst nur, wenn du auf „Von Claude erklären lassen“ tippst" />
       </Liste>
 
       {verbrauch.texte > 0 && (
@@ -57,7 +57,7 @@ export function MehrKi() {
       )}
 
       <Ueberschrift>Was gesendet wird</Ueberschrift>
-      <p className="text-[14.5px] leading-5 text-leise">Die Züge der Partie, die Stellung und die Werte von Stockfish. Dein Name oder andere Angaben zu dir sind nicht dabei. Der Schlüssel liegt nur auf diesem Gerät und geht nur an Anthropic. Opus 5.6 setzt voraus, dass Anthropic die Anfragen 30 Tage speichern darf. Lehnen Opus oder Sonnet eine Anfrage ab, springt ein anderes Claude-Modell ein.</p>
+      <p className="text-[14.5px] leading-5 text-leise">Die Stellung, die Züge, die Werte von Stockfish, wie viel Erfahrung du hast und ob du eine Aufgabe gelöst hast. Der Schlüssel liegt auf diesem Gerät und geht nur an Anthropic. Opus 5.6 setzt voraus, dass Anthropic die Anfragen 30 Tage speichern darf. Lehnen Opus oder Sonnet eine Anfrage ab, springt ein anderes Claude-Modell ein.</p>
     </Unterseite>
   )
 }
@@ -75,7 +75,7 @@ function Gespeichert() {
       <p className="flex-1 text-[15.5px] leading-[20px]">Eingerichtet
         <span className="block text-[13.5px] leading-[18px] text-leise">Schlüssel endet auf {schluessel.slice(-4)}</span>
       </p>
-      <Knopf art="gefahr" onClick={() => aendere('ki', { schluessel: '', hinweisWeg: false })}>Entfernen</Knopf>
+      <Knopf art="gefahr" onClick={() => aendere('ki', { schluessel: '' })}>Entfernen</Knopf>
     </div>
   )
 }

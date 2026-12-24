@@ -64,7 +64,7 @@ test('Eine Eröffnung lernen und aus dem Kopf spielen', async ({ page }) => {
   }
   await expect(seite).toContainText('Aus dem Kopf gespielt.')
   await wechsle(page, '/lernen/eroeffnungen')
-  await expect(page.getByLabel(/^1 von \d+ Varianten gelernt$/)).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Londoner System.*1 von \d+$/ })).toBeVisible()
   // Beim nächsten Mal schlägt die App vor, sie zu wiederholen.
   await expect(page.getByRole('link', { name: /Wiederholen.*Londoner System/ })).toHaveAttribute('href', '#/lernen/eroeffnung/london/1')
 })
@@ -81,7 +81,7 @@ test('Eine neue Partie kann mit einer Eröffnung beginnen, auch mit Schwarz', as
 
 test('Von der Grundstellung aus erkunden, üben und gegen Stockfish weiterspielen', async ({ page, isMobile }) => {
   await oeffne(page, '/lernen/eroeffnungen')
-  await page.getByRole('link', { name: /Von der Grundstellung aus/ }).click()
+  await page.getByRole('link', { name: /^Selbst ausprobieren/ }).click()
   const kopf = page.getByRole('heading', { level: 1 })
   const seite = page.getByRole('region', { name: 'Eröffnung' })
   await expect(kopf).toHaveText('Grundstellung')

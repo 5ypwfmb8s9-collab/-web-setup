@@ -15,7 +15,7 @@ export interface Einstellungen {
   /** `zentrum`: Rahmen um die vier Mittelfelder. */
   brett: { koordinaten: boolean; zielfelder: boolean; zentrum: boolean }
   engine: { netz: Netz; gruendlichkeit: 'schnell' | 'normal' | 'gruendlich' }
-  ki: { schluessel: string; modell: KiModellId; automatisch: boolean; hinweisWeg: boolean }
+  ki: { schluessel: string; modell: KiModellId; automatisch: boolean }
   /** Fertige Texte und ihre Kosten in US-Dollar, aus den Zahlen der API zusammengezählt. */
   kiVerbrauch: { texte: number; dollar: number }
   spiel: { stufe: number; farbe: 'w' | 'b' | 'zufall'; lernmodus: boolean }
@@ -51,7 +51,7 @@ export const STANDARD: Einstellungen = {
   haptik: { an: true },
   brett: { koordinaten: true, zielfelder: true, zentrum: true },
   engine: { netz: 'lite', gruendlichkeit: 'normal' },
-  ki: { schluessel: '', modell: 'claude-opus-5-6', automatisch: true, hinweisWeg: false },
+  ki: { schluessel: '', modell: 'claude-opus-5-6', automatisch: true },
   kiVerbrauch: { texte: 0, dollar: 0 },
   spiel: { stufe: 3, farbe: 'w', lernmodus: false },
   coachReiter: 'zug',

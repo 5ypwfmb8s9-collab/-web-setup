@@ -10,7 +10,7 @@ import { aendere, useEinstellung } from '../speicher/einstellungen'
 import { spiele } from '../ton/ton'
 import { partie } from './laufend'
 import type { PartieZustand } from './steuerung'
-import { kopiere, teileDatei } from './teilen'
+import { kannTeilen, kopiere, teileDatei } from './teilen'
 
 function beobachteVollbild(f: () => void) {
   document.addEventListener('fullscreenchange', f)
@@ -26,6 +26,7 @@ export function PartieMenue({ z, offen, onZu }: { z: PartieZustand; offen: boole
   const [meldung, setMeldung] = useState<string | null>(null)
   const gespielt = z.zuege.length > 0 && !z.ende
   const stufe = stufeZu(z.stufe)
+  const teilen = kannTeilen() ? 'Partie teilen' : 'Partie als Datei speichern'
 
   function schliesse() {
     setSicher(null)
@@ -45,20 +46,20 @@ export function PartieMenue({ z, offen, onZu }: { z: PartieZustand; offen: boole
   return (
     <Blatt titel="Partie" offen={offen} onZu={schliesse}>
       <Liste>
-        <Schalter an={z.lernmodus} onChange={(an) => { partie.setzeLernmodus(an); aendere('spiel', { lernmodus: an }) }} titel="Lernmodus" text="Vor jedem Zug eine Frage zur Stellung" />
-        <Schalter an={ton.an} onChange={(an) => aendere('ton', { an })} titel="Ton" />
+        <Schalter an={z.lernmodus} onChange={(an) => { partie.setzeLernmodus(an); aendere('spiel', { lernmodus: an }) }} titel="Lernmodus" text="Vor jedem Zug eine kurze Frage" />
+        <Schalter an={ton.an} onChange={(an) => aendere('ton', { an })} titel="Töne" />
         {haptikArt() && <Schalter an={haptik.an} onChange={(an) => aendere('haptik', { an })} titel="Vibration" />}
       </Liste>
       <Liste className="mt-3">
         {z.ende && partie.kannZurueck && <Zeile icon={Undo2} titel="Letzten Zug zurücknehmen" pfeil={false} onClick={() => { schliesse(); partie.zurueck() }} />}
-        <Zeile icon={RotateCcw} titel={sicher === 'neustart' ? 'Noch einmal tippen: Partie verwerfen' : 'Neustart'} text={z.start.length > 0 ? 'Wieder nach derselben Eröffnung' : 'Von vorn, mit gleicher Stärke und Farbe'} pfeil={false} onClick={() => frage('neustart', () => { partie.neustart(); spiele('start') })} />
-        <Zeile icon={Plus} titel="Neue Partie" text="Stärke und Farbe neu wählen" onClick={() => { schliesse(); gehe('/partie/neu') }} />
+        <Zeile icon={RotateCcw} titel={sicher === 'neustart' ? 'Noch einmal tippen: Partie verwerfen' : 'Neustart'} text={z.start.length > 0 ? 'Mit derselben Eröffnung' : 'Mit gleicher Stärke und Farbe'} pfeil={false} onClick={() => frage('neustart', () => { partie.neustart(); spiele('start') })} />
+        <Zeile icon={Plus} titel="Neue Partie" text="Stärke und Farbe wählen" onClick={() => { schliesse(); gehe('/partie/neu') }} />
         {!z.ende && <Zeile icon={Flag} titel={sicher === 'aufgeben' ? 'Noch einmal tippen: aufgeben' : 'Aufgeben'} pfeil={false} onClick={() => frage('aufgeben', () => partie.aufgeben())} />}
       </Liste>
       {z.zuege.length > 0 && (
         <Liste className="mt-3">
-          <Zeile icon={Copy} titel="Züge kopieren" text="Im PGN-Format, z. B. für Lichess" pfeil={false} onClick={() => void kopiere(pgn()).then((ok) => setMeldung(ok ? 'Die Züge sind kopiert.' : 'Kopieren ist hier nicht erlaubt. Nimm „PGN-Datei speichern“.'))} />
-          <Zeile icon={Share} titel="PGN-Datei speichern" pfeil={false} onClick={() => void teileDatei('zentrum-partie.pgn', pgn()).then((r) => setMeldung(r === 'abgebrochen' ? null : r === 'geteilt' ? 'Die Datei ist geteilt.' : 'Die Datei ist gespeichert.'))} />
+          <Zeile icon={Copy} titel="Züge kopieren" text="Zum Einfügen in andere Schach-Apps" pfeil={false} onClick={() => void kopiere(pgn()).then((ok) => setMeldung(ok ? 'Die Züge sind kopiert.' : `Kopieren ist hier nicht erlaubt. Nimm „${teilen}“.`))} />
+          <Zeile icon={Share} titel={teilen} pfeil={false} onClick={() => void teileDatei('zentrum-partie.pgn', pgn()).then((r) => setMeldung(r === 'abgebrochen' ? null : r === 'geteilt' ? 'Die Datei ist geteilt.' : 'Die Datei ist gespeichert.'))} />
         </Liste>
       )}
       {document.fullscreenEnabled && (

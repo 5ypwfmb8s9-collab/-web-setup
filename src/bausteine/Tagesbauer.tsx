@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { figurBild } from '../brett/figuren'
 import { bauernReihe, TAGESZIEL } from '../fortschritt/statistik'
-import { gehe } from '../navigation'
+import { Verweis } from './Verweis'
 
 /** Hier stand der Bauer, als die Startseite zuletzt zu sehen war. Von dort geht er weiter. */
 let zuletzt: number | null = null
@@ -20,9 +20,8 @@ export function Tagesbauer({ uebungen }: { uebungen: number }) {
   const dame = steht === 8
   const text = rest === 0 ? 'Dein Bauer ist heute zur Dame geworden' : uebungen === 0 ? `Mit ${TAGESZIEL} Übungen wird dein Bauer zur Dame` : `Noch ${rest === 1 ? 'eine Übung' : `${rest} Übungen`} bis zur Dame`
   return (
-    <a
-      href="#/fortschritt"
-      onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); gehe('/fortschritt') } }}
+    <Verweis
+      zu="/fortschritt"
       aria-label={`Tagesziel: ${text}`}
       className="-mx-4 mb-4 block active:brightness-95 breit:mx-0"
     >
@@ -42,6 +41,6 @@ export function Tagesbauer({ uebungen }: { uebungen: number }) {
           <img key={dame ? 'q' : 'p'} src={figurBild('w', dame ? 'q' : 'p')} alt="" className="size-full" />
         </span>
       </span>
-    </a>
+    </Verweis>
   )
 }

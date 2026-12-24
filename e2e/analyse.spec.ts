@@ -8,7 +8,7 @@ const PARTIE = {
 
 test('Analyse: Überblick, Zug für Zug und der wichtigste Fehler als Übung', async ({ page }) => {
   await oeffne(page, '/fortschritt', { partien: [PARTIE] })
-  await page.getByRole('link', { name: /^Verloren gegen Stockfish/ }).click()
+  await page.getByRole('link', { name: /^Verloren/ }).click()
   await expect(page.getByRole('row', { name: /Genauigkeit/ })).toContainText('%', { timeout: 40_000 })
   await expect(page.getByRole('row', { name: /Patzer/ })).toBeVisible()
 
@@ -45,9 +45,9 @@ test('Analyse: Überblick, Zug für Zug und der wichtigste Fehler als Übung', a
 
   // Beim zweiten Öffnen ist die Auswertung sofort da und die Partie nicht doppelt gespeichert.
   await page.goto('/#/fortschritt')
-  await expect(page.getByRole('link', { name: /^Verloren gegen Stockfish/ })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: /^Verloren/ })).toHaveCount(1)
   await page.reload()
-  await page.getByRole('link', { name: /^Verloren gegen Stockfish/ }).click()
+  await page.getByRole('link', { name: /^Verloren/ }).click()
   await expect(page.getByRole('row', { name: /Genauigkeit/ })).toBeVisible({ timeout: 2000 })
 })
 

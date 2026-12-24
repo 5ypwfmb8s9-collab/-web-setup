@@ -37,7 +37,6 @@ export function AufgabenEroeffnungen() {
         feld={<Zugfeld e={f.haupt} gelernt={n === aufgaben.length} />}
         titel={f.name}
         text={zugfolge(f.haupt.zuege.slice(0, f.haupt.laenge))}
-        wert={<span aria-label={`${n} von ${aufgaben.length} Aufgaben gesehen`}>{n > 0 ? `${n}/` : ''}{aufgaben.length}</span>}
         zu={`/aufgaben/e/${f.kurz}`}
       />
     )
@@ -54,7 +53,7 @@ export function AufgabenEroeffnungen() {
         </div>
       ) : !alle || !verzeichnis ? <p role="status" className="mt-5 text-[16px] text-leise">Aufgaben werden geladen …</p> : (
         <>
-          <p role="status" className="mt-4 mb-1 text-[15px] leading-5 text-leise">{passend.length === 0 ? 'Nichts gefunden. Such nach einem Teil des Namens wie „gambit“.' : 'Typische Treffer und Fallen aus echten Partien, passend zu deiner Wertung.'}</p>
+          <p role="status" className="mt-4 text-[15px] leading-5 text-leise">{passend.length === 0 && 'Nichts gefunden. Such nach einem Teil des Namens wie „gambit“.'}</p>
           {eigene.length > 0 && <><Ueberschrift>Deine Eröffnungen</Ueberschrift><Liste>{eigene.map(zeile)}</Liste></>}
           {eigene.length > 0 && andere.length > 0 && <Ueberschrift>Weitere Eröffnungen</Ueberschrift>}
           <Liste>{andere.map(zeile)}</Liste>

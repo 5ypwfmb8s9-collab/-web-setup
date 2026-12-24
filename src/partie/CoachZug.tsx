@@ -12,6 +12,7 @@ import type { Niveau } from '../coach/niveau'
 import { analyseGegnerzug, faktenZumZug, textZumGegnerzug, textZumZug, zahlenText } from '../coach/texte'
 import { grundZu } from '../eroeffnung/gruende'
 import { uciVon, zugMitGrund } from '../game/notation'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import type { ZugText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
 import type { KiStand } from '../ki/useKiText'
@@ -157,6 +158,7 @@ function Kopfzeile({ zug, urteil, rechnetNoch, ausEroeffnung, vonStockfish, onEr
       {kategorie && (
         <button type="button" onClick={onErklaerung} aria-label="Was bedeuten die Zeichen?" className="-my-2.5 -ml-3 flex size-11 shrink-0 items-center justify-center rounded-full text-matt hover:text-text">
           <CircleQuestionMark aria-hidden="true" className="size-[18px]" />
+          <Tipphaptik />
         </button>
       )}
       <span className="ml-auto flex shrink-0 items-center gap-1 text-[18px] font-medium">
@@ -218,6 +220,7 @@ function Alternative({ titel, fen, folge: uci, san, text, vonKi, ich, davor, vor
           {aktiv ? <EyeOff aria-hidden="true" className="size-[18px]" /> : <Eye aria-hidden="true" className="size-[18px]" />}
           {aktiv ? 'Schließen' : 'Zeigen'}
         </span>
+        <Tipphaptik />
       </button>
       {aktiv && (
         <div className="mt-2 flex flex-col gap-2">

@@ -9,6 +9,7 @@ import { aussicht, type Kurs } from '../coach/strategie'
 import { gewinnVon } from '../engine/gewinn'
 import { ideeZu } from '../eroeffnung/ideen'
 import { zugInWorten, zugMitGrund } from '../game/notation'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import type { PlanText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
 import type { KiStand } from '../ki/useKiText'
@@ -101,6 +102,7 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
               >
                 <ZugBild san={x.folge[0].san} farbe={x.folge[0].farbe} bild="size-[27px]" />
                 <span className="text-[14px] font-normal text-leise tabular-nums">{x.zeile.matt !== undefined ? `Matt ${Math.abs(x.zeile.matt)}` : wertText(x.zeile)}</span>
+                <Tipphaptik />
               </button>
             ))}
           </div>
@@ -115,6 +117,7 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
         <button type="button" onClick={onAbspielen} className="flex min-h-10 items-center gap-2 self-start text-[16px] font-medium text-weg">
           {laeuft ? <Pause aria-hidden="true" className="size-[17px]" fill="currentColor" /> : <Play aria-hidden="true" className="size-[17px]" fill="currentColor" />}
           {laeuft ? 'Anhalten' : 'Diese Züge abspielen'}
+          <Tipphaptik />
         </button>
       </section>
 
@@ -137,7 +140,7 @@ export function PlanTafel({ fen, kurs, ideen: { ideen, hinweis }, gewaehlt, onId
           <ul className="flex flex-col gap-1.5">
             {ausblick.map((a) => <li key={a} className="text-[16px] leading-[22px]">{a}</li>)}
           </ul>
-          <button type="button" onClick={() => onSchritt(idee.folge.length)} className="mt-1 flex min-h-10 items-center gap-2 text-[16px] font-medium text-weg"><Eye aria-hidden="true" className="size-[18px]" />Diese Stellung ansehen</button>
+          <button type="button" onClick={() => onSchritt(idee.folge.length)} className="mt-1 flex min-h-10 items-center gap-2 text-[16px] font-medium text-weg"><Eye aria-hidden="true" className="size-[18px]" />Diese Stellung ansehen<Tipphaptik /></button>
         </Abschnitt>
       )}
 
@@ -183,5 +186,5 @@ function AbsichtZeile({ absicht, an, onZeige }: { absicht: Absicht; an: boolean;
 
 /** Legt den Zug des Gegners als Pfeil aufs Brett. */
 function ZeigeKnopf({ an, onZeige }: { an: boolean; onZeige: () => void }) {
-  return <button type="button" aria-pressed={an} onClick={onZeige} className="-my-2.5 min-h-11 shrink-0 pl-2 text-[16px] font-medium text-weg">{an ? 'Ausblenden' : 'Zeigen'}</button>
+  return <button type="button" aria-pressed={an} onClick={onZeige} className="-my-2.5 min-h-11 shrink-0 pl-2 text-[16px] font-medium text-weg">{an ? 'Ausblenden' : 'Zeigen'}<Tipphaptik /></button>
 }

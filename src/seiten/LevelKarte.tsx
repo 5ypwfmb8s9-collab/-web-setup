@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Star } from 'lucide-react'
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Sterne } from '../bausteine/Sterne'
 import { figurBild } from '../brett/figuren'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { gemerkt } from '../level/karte'
 import { platzVon, REIHEN, SPALTEN } from '../level/pfad'
 import { aktuellesLevel, istOffen, STERNE, sterneInWelt, type LevelStand } from '../level/stand'
@@ -95,6 +96,7 @@ export function LevelKarte() {
         <button type="button" onClick={rolleZumAnfang} className="frisch fixed right-4 bottom-[calc(var(--unten)+76px)] z-20 flex h-12 items-center gap-2 rounded-[10px] bg-text pr-3.5 pl-3 font-semibold text-tinte shadow-[0_4px_16px_rgb(10_14_32/0.5)] breit:bottom-6">
           {weg === 'oben' ? <ArrowUp aria-hidden="true" className="size-5" /> : <ArrowDown aria-hidden="true" className="size-5" />}
           Zu Level {aktuell}
+          <Tipphaptik />
         </button>
       )}
       <Levelblatt nr={wahl} stand={stand} aktuell={aktuell} lauf={lauf} onZu={() => setWahl(null)} onAnderes={setWahl} />
@@ -126,6 +128,7 @@ function Levelfeld({ plan, stand, aktuell, figur, onWahl }: { plan: LevelPlan; s
         {hier && <img ref={figur} src={figurBild('w', WELTEN[welt].figur)} alt="" className="absolute right-[3%] bottom-[2%] z-1 size-[82%]" />}
         {sterne > 0 && !hier && <Sterne n={sterne} stumm className="size-[17px]" />}
         {sterne > 0 && hier && <span className="absolute top-1 right-1.5 z-2"><Sterne n={sterne} stumm className="size-3" /></span>}
+        <Tipphaptik />
       </button>
     </li>
   )
@@ -154,6 +157,10 @@ function Levelblatt({ nr, stand, aktuell, lauf, onZu, onAnderes }: { nr: number 
   const geloest = lauf[nr]?.geloest ?? 0
   const naechste = WELTEN.at(plan.welt + 1)
   const thema = THEMEN[plan.themen[0]]
+  const hinweis = !offen ? `Dieses Level öffnet sich, sobald du Level ${nr - 1} geschafft hast.`
+    : plan.art === 'pruefung' && nr > aktuell ? 'Die Prüfung geht jederzeit. Schaffst du sie, sind auch alle Level davor offen.'
+      // Wer die Regel ein paar Mal gelesen hat, kennt sie.
+      : aktuell <= 5 ? 'Du beginnst mit drei Sternen. Jeder Fehler und jeder Tipp kostet einen. Sind alle weg, beginnt das Level von vorn.' : null
   return (
     <Blatt titel={plan.art === 'pruefung' ? `Level ${nr}: Prüfung` : `Level ${nr}`} offen onZu={onZu}>
       <p className="text-[18px] leading-6 font-semibold">{plan.art === 'motiv' ? thema.name : plan.art === 'mischung' ? 'Gemischt' : welt.name}</p>
@@ -164,14 +171,10 @@ function Levelblatt({ nr, stand, aktuell, lauf, onZu, onAnderes }: { nr: number 
               : 'Fünf schwere Aufgaben quer durch die Welten. Danach hast du den ganzen Weg geschafft.'}
       </p>
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-linie pt-3.5 text-[15.5px] leading-[21px]">
-        <span>{plan.themen.length} Aufgaben, Schwierigkeit um {Math.round(plan.wertung / 50) * 50}</span>
+        <span>{plan.themen.length} Aufgaben</span>
         <span className="text-stern"><Sterne n={sterne} className="size-[22px]" /></span>
       </div>
-      <p className="mt-2 text-[15px] leading-[21px] text-leise">
-        {!offen ? `Dieses Level öffnet sich, sobald du Level ${nr - 1} geschafft hast.`
-          : plan.art === 'pruefung' && nr > aktuell ? 'Die Prüfung geht jederzeit. Schaffst du sie, sind auch alle Level davor offen.'
-            : 'Du beginnst mit drei Sternen. Jeder Fehler und jeder Tipp kostet einen. Sind alle weg, beginnt das Level von vorn.'}
-      </p>
+      {hinweis && <p className="mt-2 text-[15px] leading-[21px] text-leise">{hinweis}</p>}
       {offen
         ? <Knopf art="haupt" className="mt-5 min-h-[54px] w-full text-[17px]" onClick={() => gehe(`/level/${nr}`)}>{geloest > 0 ? `Weiter bei Aufgabe ${geloest + 1}` : sterne > 0 ? 'Noch einmal spielen' : 'Los geht’s'}</Knopf>
         : <Knopf art="haupt" className="mt-5 min-h-[54px] w-full text-[17px]" onClick={() => onAnderes(aktuell)}>Zu Level {aktuell}</Knopf>}

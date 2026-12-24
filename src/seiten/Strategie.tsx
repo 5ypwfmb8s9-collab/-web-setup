@@ -3,7 +3,7 @@ import { Chess, type Move } from 'chess.js'
 import { BookOpen, ChevronDown, CircleCheck, CircleX, Eye, Lightbulb, Pencil, RotateCcw, SkipForward } from 'lucide-react'
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
-import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
+import { Raster, Rasterfeld, Ueberschrift } from '../bausteine/Liste'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Brett, type Pfeil } from '../brett/Brett'
 import { useStift } from '../brett/stift'
@@ -14,6 +14,7 @@ import { textZumZug } from '../coach/texte'
 import { spieleUci, zugInWorten } from '../game/notation'
 import { planAuftrag } from '../ki/auftrag'
 import { useKiText } from '../ki/useKiText'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { gehe, useOrt, zurueck } from '../navigation'
 import { ideenAus } from '../partie/ideen'
 import { Antworten } from '../partie/LernFrage'
@@ -201,6 +202,7 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
       <span className="truncate">{name}</span>
       <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-weg" strokeWidth={2.4} />
       <span className="sr-only">Plan wechseln</span>
+      <Tipphaptik />
     </button>
   )
 
@@ -251,14 +253,15 @@ function Training({ a, frage, alle, wahl, onNochmal }: { a: Planaufgabe; frage: 
                   ki={ki}
                 />
                 {PLAENE[a.art].lektion && (
-                  <button type="button" onClick={() => gehe(`/lernen/${PLAENE[a.art].lektion}`)} className="mt-3 flex min-h-10 items-center gap-2 text-[15.5px] text-weg"><BookOpen aria-hidden="true" className="size-[18px]" />Lektion dazu lesen</button>
+                  <button type="button" onClick={() => gehe(`/lernen/${PLAENE[a.art].lektion}`)} className="mt-3 flex min-h-10 items-center gap-2 text-[15.5px] text-weg"><BookOpen aria-hidden="true" className="size-[18px]" />Lektion dazu lesen<Tipphaptik /></button>
                 )}
                 <p className="mt-2 text-[14.5px] leading-[18px] text-matt">Aus einer Partie zweier Spieler mit etwa {Math.round(a.elo / 50) * 50} Wertungspunkten auf Lichess.</p>
               </>
             ) : phase === 'gegner' || phase === 'plan' ? (
               <div className="flex min-h-full flex-col">
-                <h2 className="mb-2.5 text-[18px] leading-6 font-semibold">Welcher Plan passt hier?</h2>
-                <Antworten optionen={frage.optionen} richtig={frage.richtig} antwort={null} onAntwort={(i) => { setMeldung(null); setAntwort(i); setPhase('zug') }} />
+                <h2 className="text-[18px] leading-6 font-semibold">Welcher Plan passt hier?</h2>
+                {wahl !== 'mix' && <p className="mt-0.5 text-[15.5px] leading-5 text-leise">{PLAENE[wahl].text}</p>}
+                <div className="mt-2.5"><Antworten optionen={frage.optionen} richtig={frage.richtig} antwort={null} onAntwort={(i) => { setMeldung(null); setAntwort(i); setPhase('zug') }} /></div>
                 {blick && <p role="status" className="mt-3 rounded-[10px] bg-karte px-3 py-2.5 text-[16px] leading-[22px]"><b className="font-semibold text-weg">Tipp: </b>{frage.blick}</p>}
                 {meldung && <p role="alert" className="mt-2.5 text-[16px] leading-[22px] text-leise">{meldung}</p>}
                 <HeuteReihe typ="strategie" />
@@ -345,17 +348,17 @@ function ArtenBlatt({ offen, onZu, aktuell }: { offen: boolean; onZu: () => void
     onZu()
     if (w !== aktuell) gehe(`/aufgaben/plan/${w}`, { ersetzen: true, art: 'gleich' })
   }
-  const zeile = (w: Wahl) => {
+  const feld = (w: Wahl) => {
     const p = w === 'mix' ? MIX : PLAENE[w]
-    return <Zeile key={w} icon={p.icon} titel={p.name} pfeil={false} wert={w === aktuell ? <CircleCheck aria-label="Ausgewählt" className="size-5 text-weg" /> : undefined} onClick={() => waehle(w)} />
+    return <Rasterfeld key={w} icon={p.icon} titel={p.name} gewaehlt={w === aktuell} onClick={() => waehle(w)} />
   }
   return (
     <Blatt titel="Plan wählen" offen={offen} onZu={onZu}>
-      <Liste>{zeile('mix')}</Liste>
+      <Raster>{feld('mix')}</Raster>
       {PLAN_GRUPPEN.map((g) => (
         <section key={g.titel}>
           <Ueberschrift>{g.titel}</Ueberschrift>
-          <Liste>{g.arten.map(zeile)}</Liste>
+          <Raster>{g.arten.map(feld)}</Raster>
         </section>
       ))}
     </Blatt>

@@ -9,9 +9,14 @@ export async function kopiere(text: string): Promise<boolean> {
   }
 }
 
+const alsDatei = (name: string, inhalt: string, art = 'text/plain') => new File([inhalt], name, { type: art })
+
+/** Lässt sich eine Partie auf diesem Gerät teilen? Sonst wird sie als Datei gespeichert. */
+export const kannTeilen = () => navigator.canShare?.({ files: [alsDatei('partie.pgn', '*')] }) ?? false
+
 /** Öffnet das Teilen-Menü des Handys, sonst lädt es die Datei herunter. */
-export async function teileDatei(name: string, inhalt: string, art = 'text/plain'): Promise<'geteilt' | 'gespeichert' | 'abgebrochen'> {
-  const datei = new File([inhalt], name, { type: art })
+export async function teileDatei(name: string, inhalt: string, art?: string): Promise<'geteilt' | 'gespeichert' | 'abgebrochen'> {
+  const datei = alsDatei(name, inhalt, art)
   if (navigator.canShare?.({ files: [datei] })) {
     try {
       await navigator.share({ files: [datei], title: name })

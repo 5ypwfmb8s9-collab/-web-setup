@@ -1,5 +1,6 @@
 import { Eraser, Undo2 } from 'lucide-react'
 import { Knopf } from '../bausteine/Bedienung'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { ZEICHENFARBEN, type Stift, type Zeichenfarbe } from './stift'
 
 const KNOPF = 'flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-karte active:bg-karte-hoch disabled:opacity-35'
@@ -17,11 +18,12 @@ export function Stiftleiste({ stift }: { stift: Stift }) {
           {(Object.keys(ZEICHENFARBEN) as Zeichenfarbe[]).map((farbe) => (
             <button key={farbe} type="button" role="radio" aria-checked={stift.farbe === farbe} aria-label={ZEICHENFARBEN[farbe].name} onClick={() => stift.setzeFarbe(farbe)} className="flex h-11 w-10 items-center justify-center">
               <span className={`size-[26px] rounded-full transition-shadow ${stift.farbe === farbe ? 'shadow-[0_0_0_2px_var(--color-grund),0_0_0_4.5px_var(--color-text)]' : ''}`} style={{ backgroundColor: ZEICHENFARBEN[farbe].knopf }} />
+              <Tipphaptik />
             </button>
           ))}
         </div>
-        <button type="button" aria-label="Letzten Strich zurücknehmen" onClick={stift.zurueck} disabled={!stift.kannZurueck} className={`${KNOPF} ml-auto`}><Undo2 aria-hidden="true" className="size-[22px]" strokeWidth={1.9} /></button>
-        <button type="button" aria-label="Zeichnung löschen" onClick={stift.leere} disabled={stift.striche.length === 0} className={KNOPF}><Eraser aria-hidden="true" className="size-[22px]" strokeWidth={1.9} /></button>
+        <button type="button" aria-label="Letzten Strich zurücknehmen" onClick={stift.zurueck} disabled={!stift.kannZurueck} className={`${KNOPF} ml-auto`}><Undo2 aria-hidden="true" className="size-[22px]" strokeWidth={1.9} />{stift.kannZurueck && <Tipphaptik />}</button>
+        <button type="button" aria-label="Zeichnung löschen" onClick={stift.leere} disabled={stift.striche.length === 0} className={KNOPF}><Eraser aria-hidden="true" className="size-[22px]" strokeWidth={1.9} />{stift.striche.length > 0 && <Tipphaptik />}</button>
         <Knopf art="haupt" className="ml-1.5" onClick={() => stift.setzeAn(false)}>Fertig</Knopf>
       </div>
     </div>

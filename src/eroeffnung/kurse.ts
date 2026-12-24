@@ -18,13 +18,13 @@ export interface Linie {
 
 /** Die Gruppen in der Reihenfolge der Übersicht. */
 export const GRUPPEN = {
-  e4: 'Mit Weiß: 1. e4',
-  gegen: 'Mit Weiß: Antworten auf 1. e4',
-  d4: 'Mit Weiß: 1. d4',
-  flanke: 'Mit Weiß: andere erste Züge',
-  se4: 'Mit Schwarz gegen 1. e4',
-  sd4: 'Mit Schwarz gegen 1. d4',
-  ssonst: 'Mit Schwarz gegen den Rest',
+  e4: 'Du beginnst mit e4',
+  gegen: 'Schwarz antwortet anders auf e4',
+  d4: 'Du beginnst mit d4',
+  flanke: 'Andere erste Züge',
+  se4: 'Weiß beginnt mit e4',
+  sd4: 'Weiß beginnt mit d4',
+  ssonst: 'Weiß beginnt anders',
 } as const
 
 export interface Kurs {
@@ -495,7 +495,7 @@ const GRUND: Kurs[] = [
     ],
   },
   {
-    id: 'sizilianisch', gruppe: 'se4', name: 'Sizilianische Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: kämpferisch und auf Gegenangriff ausgelegt.',
+    id: 'sizilianisch', gruppe: 'se4', name: 'Sizilianische Verteidigung', farbe: 'b', kurz: 'Kämpferisch und auf Gegenangriff ausgelegt.',
     linien: [
       {
         titel: 'Najdorf',
@@ -621,7 +621,7 @@ const GRUND: Kurs[] = [
     ],
   },
   {
-    id: 'franzoesisch', gruppe: 'se4', name: 'Französische Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: fester Stand und Angriff auf die weiße Mitte.',
+    id: 'franzoesisch', gruppe: 'se4', name: 'Französische Verteidigung', farbe: 'b', kurz: 'Fester Stand und Angriff auf die weiße Mitte.',
     linien: [
       {
         titel: 'Vorstoß mit e5',
@@ -706,7 +706,7 @@ const GRUND: Kurs[] = [
     ],
   },
   {
-    id: 'carokann', gruppe: 'se4', name: 'Caro-Kann-Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: solide, und der Läufer auf c8 kommt frei.',
+    id: 'carokann', gruppe: 'se4', name: 'Caro-Kann-Verteidigung', farbe: 'b', kurz: 'Solide, und der Läufer auf c8 kommt frei.',
     linien: [
       {
         titel: 'Klassisch',
@@ -793,7 +793,7 @@ const GRUND: Kurs[] = [
     ],
   },
   {
-    id: 'skandinavisch', gruppe: 'se4', name: 'Skandinavische Verteidigung', farbe: 'b', kurz: 'Gegen 1. e4: sofort zuschlagen. Wenig Theorie, klarer Plan.',
+    id: 'skandinavisch', gruppe: 'se4', name: 'Skandinavische Verteidigung', farbe: 'b', kurz: 'Sofort zuschlagen. Wenig Theorie, klarer Plan.',
     linien: [
       {
         titel: 'Dame nach a5',
@@ -844,7 +844,7 @@ const GRUND: Kurs[] = [
     ],
   },
   {
-    id: 'offen', gruppe: 'se4', name: 'Offene Spiele mit 1. … e5', farbe: 'b', kurz: 'Gegen 1. e4: klassisch dagegenhalten und schnell entwickeln.',
+    id: 'offen', gruppe: 'se4', name: 'Offene Spiele mit 1. … e5', farbe: 'b', kurz: 'Klassisch dagegenhalten und schnell entwickeln.',
     linien: [
       {
         titel: 'Gegen Italienisch',
@@ -974,7 +974,7 @@ const GRUND: Kurs[] = [
     ],
   },
   {
-    id: 'abgelehnt', gruppe: 'sd4', name: 'Abgelehntes Damengambit', farbe: 'b', kurz: 'Gegen 1. d4: die Mitte halten und gesund entwickeln.',
+    id: 'abgelehnt', gruppe: 'sd4', name: 'Abgelehntes Damengambit', farbe: 'b', kurz: 'Die Mitte halten und gesund entwickeln.',
     linien: [
       {
         titel: 'Klassisch',
@@ -1032,7 +1032,7 @@ const GRUND: Kurs[] = [
     ],
   },
   {
-    id: 'slawisch', gruppe: 'sd4', name: 'Slawische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: d5 stützen und den Läufer von c8 frei halten.',
+    id: 'slawisch', gruppe: 'sd4', name: 'Slawische Verteidigung', farbe: 'b', kurz: 'Den Bauern auf d5 stützen und den Läufer von c8 frei halten.',
     linien: [
       {
         titel: 'Hauptweg',
@@ -1087,7 +1087,7 @@ const GRUND: Kurs[] = [
     ],
   },
   {
-    id: 'koenigsindisch', gruppe: 'sd4', name: 'Königsindische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: Weiß die Mitte lassen und sie dann angreifen.',
+    id: 'koenigsindisch', gruppe: 'sd4', name: 'Königsindische Verteidigung', farbe: 'b', kurz: 'Weiß die Mitte lassen und sie dann angreifen.',
     linien: [
       {
         titel: 'Klassisch',
@@ -1148,7 +1148,7 @@ const GRUND: Kurs[] = [
     ],
   },
   {
-    id: 'nimzo', gruppe: 'sd4', name: 'Nimzowitsch-Indische Verteidigung', farbe: 'b', kurz: 'Gegen 1. d4: mit einer Fesselung um das Feld e4 kämpfen.',
+    id: 'nimzo', gruppe: 'sd4', name: 'Nimzowitsch-Indische Verteidigung', farbe: 'b', kurz: 'Mit einer Fesselung um das Feld e4 kämpfen.',
     linien: [
       {
         titel: 'Weiß spielt e3',

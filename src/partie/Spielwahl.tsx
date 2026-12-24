@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import type { Color } from 'chess.js'
 import { figurBild } from '../brett/figuren'
 import { STUFEN } from '../engine/stufen'
-import { vibriere } from '../haptik/haptik'
 import { Tipphaptik } from '../haptik/Tipphaptik'
 
 /** Was dich auf der gewählten Stufe erwartet. */
@@ -43,7 +42,7 @@ export function Feld({ an, hell, name, onClick, className, children }: { an: boo
       role="radio"
       aria-checked={an}
       aria-label={name}
-      onClick={() => { vibriere('tick'); onClick() }}
+      onClick={onClick}
       className={`relative flex items-center justify-center text-tinte transition-[filter] ${hell ? 'bg-hell' : 'bg-dunkel'} ${an ? 'z-1 shadow-[inset_0_0_0_4px_#7a52e8]' : 'hover:brightness-108'} ${className}`}
     >
       {children}

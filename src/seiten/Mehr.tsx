@@ -1,12 +1,10 @@
 import { useState } from 'react'
-import { CircleQuestionMark, Cpu, HardDriveDownload, Info, MessageSquareText, Smartphone, Sparkles, Volume2 } from 'lucide-react'
-import { Auswahl, Blatt, Schalter } from '../bausteine/Bedienung'
+import { CircleQuestionMark, Cpu, Info, Luggage, MessageSquareText, Smartphone, Sparkles } from 'lucide-react'
+import { Auswahl, Blatt, Knopf, Schalter } from '../bausteine/Bedienung'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
-import { TabSeite } from '../bausteine/Rahmen'
-import { GRUENDLICH_TEXT } from '../engine/stufen'
+import { Unterseite } from '../bausteine/Rahmen'
 import { SPRACHEN } from '../coach/niveau'
 import { haptikArt, vibriere } from '../haptik/haptik'
-import { modellZu } from '../ki/modelle'
 import { laeuftAlsApp } from '../installieren'
 import { Zeichenerklaerung } from '../partie/Zeichenerklaerung'
 import { aendere, useEinstellung } from '../speicher/einstellungen'
@@ -25,41 +23,29 @@ const HOERPROBEN: { klang: Klang; text: string }[] = [
   { klang: 'falsch', text: 'Falsch' },
 ]
 
+/** Einstellungen. Sie liegen im Profil hinter dem Zahnrad. */
 export function Mehr() {
   const ton = useEinstellung('ton')
   const haptik = useEinstellung('haptik')
   const brett = useEinstellung('brett')
   const ki = useEinstellung('ki')
-  const engine = useEinstellung('engine')
   const coach = useEinstellung('coach')
   const [mitStumm] = useState(kannTrotzStumm)
   const [spuerbar] = useState(haptikArt)
-  const [blatt, setBlatt] = useState<'sprache' | 'zeichen' | null>(null)
+  const [blatt, setBlatt] = useState<'sprache' | 'zeichen' | 'toene' | null>(null)
+  const zu = () => setBlatt(null)
   return (
-    <TabSeite titel="Mehr">
+    <Unterseite titel="Einstellungen" ziel="/fortschritt">
       <Ueberschrift>Coach</Ueberschrift>
       <Liste>
-        <Zeile icon={Cpu} titel="Stockfish" text={engine.netz === 'voll' ? 'Rechnet mit dem großen Netz' : 'Rechnet mit dem kleinen Netz'} wert={GRUENDLICH_TEXT[engine.gruendlichkeit]} zu="/mehr/stockfish" />
-        <Zeile icon={MessageSquareText} titel="Sprache des Coachs" text={SPRACHEN[coach.sprache].text} wert={SPRACHEN[coach.sprache].titel} onClick={() => setBlatt('sprache')} />
-        <Zeile icon={CircleQuestionMark} titel="Was bedeuten die Zeichen?" text="Vom brillanten Zug bis zum Patzer" onClick={() => setBlatt('zeichen')} />
-        <Zeile icon={Sparkles} titel="Zusatz: Texte von Claude" text={ki.schluessel ? (ki.automatisch ? 'Schreibt nach jedem Zug' : 'Schreibt auf Knopfdruck') : 'Kostet Geld und ist nicht nötig. Der Coach ist kostenlos'} wert={ki.schluessel ? modellZu(ki.modell).name : undefined} zu="/mehr/ki" />
+        <Zeile icon={MessageSquareText} titel="Sprache des Coachs" wert={SPRACHEN[coach.sprache].titel} onClick={() => setBlatt('sprache')} />
+        <Zeile icon={CircleQuestionMark} titel="Was bedeuten die Zeichen?" onClick={() => setBlatt('zeichen')} />
+        <Zeile icon={Cpu} titel="Stockfish" text="Wie genau der Coach rechnet" zu="/mehr/stockfish" />
+        <Zeile icon={Sparkles} titel="Erklärungen von Claude" text={ki.schluessel ? undefined : 'Freiwillig, kostet Geld'} wert={ki.schluessel ? 'An' : undefined} zu="/mehr/ki" />
       </Liste>
 
       <Ueberschrift>{spuerbar ? 'Ton und Vibration' : 'Ton'}</Ueberschrift>
       <Liste>
-        {spuerbar && (
-          <Schalter
-            an={haptik.an}
-            onChange={(an) => {
-              aendere('haptik', { an })
-              if (an) vibriere('zug')
-            }}
-            titel="Vibration"
-            text={spuerbar === 'schalter'
-              ? 'Du spürst, wenn du eine Figur nimmst und wo sie hin darf. Am iPhone muss dafür unter „Töne & Haptik“ die System-Haptik an sein'
-              : 'Du spürst Züge, Schach und Fehler, auch wenn der Ton aus ist'}
-          />
-        )}
         <Schalter
           an={ton.an}
           onChange={(an) => {
@@ -67,9 +53,8 @@ export function Mehr() {
             if (an) spiele('zug')
           }}
           titel="Töne"
-          text="Beim Ziehen, Schlagen, Schach und am Ende einer Partie"
         />
-        {mitStumm && (
+        {mitStumm && ton.an && (
           <Schalter
             an={ton.trotzStumm}
             onChange={(trotzStumm) => {
@@ -78,35 +63,37 @@ export function Mehr() {
               if (trotzStumm) spiele('zug')
             }}
             titel="Auch bei stummem iPhone"
-            text="Sonst bleibt die App still, wenn der Stummschalter an ist"
           />
         )}
-        {ton.an && (
-          <div className="border-t border-linie px-4 py-3">
-            <h3 className="flex items-center gap-2 font-sans text-[14.5px] text-leise"><Volume2 aria-hidden="true" className="size-[17px]" />Zum Anhören antippen</h3>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {HOERPROBEN.map(({ klang, text }) => (
-                <button key={klang} type="button" onClick={() => spiele(klang)} className="min-h-11 rounded-[8px] bg-karte px-3.5 text-[15.5px] hover:bg-karte-hoch active:brightness-90">{text}</button>
-              ))}
-            </div>
-          </div>
+        {ton.an && <Zeile titel="Töne anhören" onClick={() => setBlatt('toene')} />}
+        {spuerbar && (
+          <Schalter
+            an={haptik.an}
+            onChange={(an) => {
+              aendere('haptik', { an })
+              if (an) vibriere('zug')
+            }}
+            titel="Vibration"
+            text={spuerbar === 'schalter' ? 'Spürst du nichts? Dann schalte am iPhone unter „Töne & Haptik“ die System-Haptik ein.' : undefined}
+          />
         )}
       </Liste>
 
       <Ueberschrift>Brett</Ueberschrift>
       <Liste>
-        <Schalter an={brett.zielfelder} onChange={(zielfelder) => aendere('brett', { zielfelder })} titel="Mögliche Züge zeigen" text="Punkte auf allen Feldern, die eine angetippte Figur erreicht" />
-        <Schalter an={brett.koordinaten} onChange={(koordinaten) => aendere('brett', { koordinaten })} titel="Koordinaten" text="Buchstaben und Zahlen am Brettrand" />
-        <Schalter an={brett.zentrum} onChange={(zentrum) => aendere('brett', { zentrum })} titel="Zentrum hervorheben" text="Feiner Rahmen um e4, d4, e5 und d5, die wichtigsten Felder" />
+        <Schalter an={brett.zielfelder} onChange={(zielfelder) => aendere('brett', { zielfelder })} titel="Mögliche Züge zeigen" />
+        <Schalter an={brett.koordinaten} onChange={(koordinaten) => aendere('brett', { koordinaten })} titel="Buchstaben und Zahlen am Rand" />
+        <Schalter an={brett.zentrum} onChange={(zentrum) => aendere('brett', { zentrum })} titel="Zentrum einrahmen" text="Die wichtigsten Felder: e4, d4, e5 und d5" />
       </Liste>
 
       <Ueberschrift>App</Ueberschrift>
       <Liste>
-        {!laeuftAlsApp() && <Zeile icon={Smartphone} titel="Als App installieren" text="Eigenes Symbol, ganzer Bildschirm, läuft ohne Internet" zu="/mehr/installieren" />}
-        <Zeile icon={HardDriveDownload} titel="Fortschritt sichern" text="Als Datei speichern oder auf ein anderes Gerät mitnehmen" zu="/mehr/sicherung" />
-        <Zeile icon={Info} titel="Über Zentrum" text="Quellen, Lizenzen und Datenschutz" zu="/mehr/ueber" />
+        {!laeuftAlsApp() && <Zeile icon={Smartphone} titel="Als App installieren" text="Eigenes Symbol, läuft auch ohne Internet" zu="/mehr/installieren" />}
+        <Zeile icon={Luggage} titel="Fortschritt mitnehmen" text="Nur nötig, wenn du das Handy wechselst" zu="/mehr/sicherung" />
+        <Zeile icon={Info} titel="Über Zentrum" text="Datenschutz, Quellen und Lizenzen" zu="/mehr/ueber" />
       </Liste>
-      <Blatt titel="Sprache des Coachs" offen={blatt === 'sprache'} onZu={() => setBlatt(null)}>
+
+      <Blatt titel="Sprache des Coachs" offen={blatt === 'sprache'} onZu={zu}>
         <Liste>
           <Auswahl
             name="Sprache des Coachs"
@@ -116,7 +103,12 @@ export function Mehr() {
           />
         </Liste>
       </Blatt>
-      <Zeichenerklaerung offen={blatt === 'zeichen'} onZu={() => setBlatt(null)} />
-    </TabSeite>
+      <Blatt titel="Töne anhören" offen={blatt === 'toene'} onZu={zu}>
+        <div className="grid grid-cols-3 gap-2">
+          {HOERPROBEN.map(({ klang, text }) => <Knopf key={klang} onClick={() => spiele(klang)} className="px-1">{text}</Knopf>)}
+        </div>
+      </Blatt>
+      <Zeichenerklaerung offen={blatt === 'zeichen'} onZu={zu} />
+    </Unterseite>
   )
 }

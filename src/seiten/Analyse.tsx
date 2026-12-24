@@ -22,11 +22,12 @@ import { spieleUci, zugInWorten } from '../game/notation'
 import { merkeAusAnalyse } from '../fehler/merken'
 import { zugAuftrag } from '../ki/auftrag'
 import { useKiText } from '../ki/useKiText'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { gehe, useOrt } from '../navigation'
 import { CoachZug } from '../partie/CoachZug'
 import { Fehleruebung } from '../partie/Fehleruebung'
 import { useElo, usePartien } from '../partie/gespeichert'
-import { kopiere, teileDatei } from '../partie/teilen'
+import { kannTeilen, kopiere, teileDatei } from '../partie/teilen'
 import { useVorschau } from '../partie/vorschau'
 import { Zugleiste } from '../partie/Zugleiste'
 import { useNiveau } from '../speicher/niveau'
@@ -166,7 +167,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
           titel="Partie-Analyse"
           unter={v ? `Vorschau, Zug ${v.schritt} von ${v.folge.length}` : `Gegen Stockfish, ${p.stufe}, ${datum}`}
           ziel="/"
-          neben={v ? <button type="button" onClick={vorschau.schliesse} className="h-full shrink-0 px-4 text-[16px] font-medium text-weg">Zur Partie</button> : undefined}
+          neben={v ? <button type="button" onClick={vorschau.schliesse} className="h-full shrink-0 px-4 text-[16px] font-medium text-weg">Zur Partie<Tipphaptik /></button> : undefined}
         />
       )}
       brett={(
@@ -219,7 +220,7 @@ function Analyse({ p }: { p: GespeichertePartie }) {
           <Werkzeug icon={Pencil} text="Zeichnen" onClick={() => stift.setzeAn(true)} />
           <Werkzeug icon={RefreshCw} text="Drehen" onClick={() => setGedreht(!gedreht)} />
           <Werkzeug icon={Copy} text="Kopieren" onClick={() => void kopiere(p.pgn).then((ok) => setMeldung(ok ? 'Die Züge sind kopiert.' : 'Kopieren ist hier nicht erlaubt. Speichere die Datei.'))} />
-          <Werkzeug icon={Share} text="PGN-Datei" onClick={() => void teileDatei('zentrum-partie.pgn', p.pgn).then((r) => setMeldung(r === 'abgebrochen' ? null : r === 'geteilt' ? 'Die Datei ist geteilt.' : 'Die Datei ist gespeichert.'))} />
+          <Werkzeug icon={Share} text={kannTeilen() ? 'Teilen' : 'Speichern'} onClick={() => void teileDatei('zentrum-partie.pgn', p.pgn).then((r) => setMeldung(r === 'abgebrochen' ? null : r === 'geteilt' ? 'Die Datei ist geteilt.' : 'Die Datei ist gespeichert.'))} />
         </Werkzeugleiste>
       )}
     />
@@ -309,6 +310,7 @@ function Fehlerliste({ a, ich, zuege, onUeben }: { a: PartieAnalyse; ich: Color;
                   <span className="flex items-center gap-1.5 text-[15.5px] font-semibold">Zug {Math.floor(h / 2) + 1}: <ZugBild san={z.san} farbe={z.farbe} /><Zugsymbol art={z.bewertung} className="size-[18px]" /></span>
                   <span className="mt-0.5 block text-[15px] leading-[20px] text-leise">Kostete dich {Math.round(z.verlust)} Prozentpunkte Gewinnchance.</span>
                 </span>
+                <Tipphaptik />
               </button>
             </li>
           )

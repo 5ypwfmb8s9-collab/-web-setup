@@ -39,8 +39,8 @@ export function NeueFigur() {
         <div key={neu.feld} className="meldung-oben flex w-full max-w-[420px] items-stretch overflow-hidden rounded-[10px] bg-text text-tinte shadow-[0_8px_24px_rgb(10_14_32/0.55)]">
           <span className="flex w-[58px] shrink-0 items-center justify-center bg-dunkel"><img src={figurBild('w', neu.art)} alt="" className="size-12" /></span>
           <span className="py-2.5 pr-4 pl-3.5">
-            <span className="block font-titel text-[18px] leading-[22px] font-semibold">Neue Figur auf {neu.feld}</span>
-            <span className="block text-[15px] leading-[19px]">Ziel erreicht: {neu.titel}</span>
+            <span className="block font-titel text-[18px] leading-[22px] font-semibold">Ziel erreicht: {neu.titel}</span>
+            <span className="block text-[15px] leading-[19px]">Im Profil steht dafür eine neue Figur.</span>
           </span>
         </div>
       )}

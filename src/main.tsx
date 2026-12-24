@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { figurenVorladen } from './brett/figuren'
 import { netzStarten } from './engine/netzLader'
+import { tippenSpuerbarMachen } from './haptik/haptik'
 import { installierenVorbereiten, laeuftAlsApp } from './installieren'
 import { navigationStarten } from './navigation'
 import { partie } from './partie/laufend'
@@ -33,6 +34,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 installierenVorbereiten()
 tonFreischalten()
+tippenSpuerbarMachen()
 navigationStarten()
 figurenVorladen()
 

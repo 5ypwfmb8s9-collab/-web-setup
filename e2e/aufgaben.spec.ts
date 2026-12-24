@@ -118,6 +118,7 @@ test('Gelöst: Die Wertung steigt, und die nächste Aufgabe ist eine andere', as
 
 async function oeffneVerlauf(page: Page) {
   await knopf(page, 'Zurück').click()
+  await page.getByRole('link', { name: /^Wertung/ }).click()
   await page.getByRole('link', { name: /^Aufgabenverlauf/ }).click()
   await expect(page.getByRole('heading', { name: 'Aufgabenverlauf' })).toBeVisible()
 }

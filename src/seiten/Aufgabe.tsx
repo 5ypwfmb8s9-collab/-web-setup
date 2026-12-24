@@ -3,7 +3,7 @@ import { BookOpen, Check, ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, 
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { LinienRaster } from '../bausteine/LinienRaster'
-import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
+import { Raster, Rasterfeld, Ueberschrift } from '../bausteine/Liste'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Sterne } from '../bausteine/Sterne'
 import { Brett, type Pfeil } from '../brett/Brett'
@@ -19,6 +19,7 @@ import { uciVon, zugMitGrund } from '../game/notation'
 import { aufgabenAuftrag, type AufgabenText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
 import { useKiText, type KiStand } from '../ki/useKiText'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { gehe, useOrt, zurueck } from '../navigation'
 import { useVorschau } from '../partie/vorschau'
 import { warumUnerlaubt } from '../partie/regeln'
@@ -128,6 +129,7 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
   const v = vorschau.aktiv
   const fertig = stand.phase === 'fertig'
   const level = quelle.art === 'level' ? quelle : null
+  const matt = (quelle.art === 'thema' || quelle.art === 'level') && quelle.thema?.startsWith('mateIn')
   const ohneSterne = level?.sterne === 0
   const tippKostet = level !== null && !level.tippFrei
 
@@ -225,6 +227,7 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
       <span className="truncate">{THEMEN[quelle.thema].name}</span>
       <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-weg" strokeWidth={2.4} />
       <span className="sr-only">Thema wechseln</span>
+      <Tipphaptik />
     </button>
   ) : quelle.art === 'tag' ? 'Aufgabe des Tages' : quelle.art === 'fehler' ? 'Fehler wiederholen' : quelle.art === 'eroeffnung' ? quelle.name : 'Aufgabe wiederholen'
 
@@ -284,8 +287,9 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
                   fehler={stand.letzterFehler !== null}
                   weiter={stand.zuege.length > 1}
                   farbe={farbe}
-                  auftrag={(quelle.art === 'thema' || quelle.art === 'level') && quelle.thema?.startsWith('mateIn') ? mattText(restZuege(r, stand)) : null}
+                  auftrag={matt ? mattText(restZuege(r, stand)) : null}
                 />
+                {quelle.art === 'thema' && quelle.thema !== 'mix' && !matt && stand.zuege.length <= 1 && stand.tippJetzt === 0 && !stand.letzterFehler && <p className="mt-3 text-[16px] leading-[22px]">{THEMEN[quelle.thema].text}</p>}
                 {stand.letzterFehler && (
                   <div className="mt-2.5 flex flex-col gap-1 text-[16px] leading-[22px]" aria-live="polite">
                     {gruende?.nach === stand.letzterFehler.after
@@ -404,7 +408,7 @@ function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrun
             {warum.map((u) => (
               <li key={u.text} className="flex items-start gap-2.5 text-[16px] leading-[22px]">
                 <span className="flex-1">{u.text}</span>
-                <button type="button" aria-pressed={gezeigt === u} onClick={() => onGrund(gezeigt === u ? null : u)} className="-my-2 min-h-10 shrink-0 px-1 text-[15.5px] text-weg">{gezeigt === u ? 'Ausblenden' : 'Zeigen'}</button>
+                <button type="button" aria-pressed={gezeigt === u} onClick={() => onGrund(gezeigt === u ? null : u)} className="-my-2 min-h-10 shrink-0 px-1 text-[15.5px] text-weg">{gezeigt === u ? 'Ausblenden' : 'Zeigen'}<Tipphaptik /></button>
               </li>
             ))}
           </ul>
@@ -427,14 +431,14 @@ function ThemenBlatt({ offen, onZu, aktuell }: { offen: boolean; onZu: () => voi
     onZu()
     if (t !== aktuell) gehe(`/aufgaben/t/${t}`, { ersetzen: true, art: 'gleich' })
   }
-  const zeile = (t: Thema) => <Zeile key={t} icon={THEMA_ICON[t]} titel={THEMEN[t].name} pfeil={false} wert={t === aktuell ? <CircleCheck aria-label="Ausgewählt" className="size-5 text-weg" /> : undefined} onClick={() => waehle(t)} />
+  const feld = (t: Thema) => <Rasterfeld key={t} icon={THEMA_ICON[t]} titel={THEMEN[t].name} gewaehlt={t === aktuell} onClick={() => waehle(t)} />
   return (
     <Blatt titel="Thema wählen" offen={offen} onZu={onZu}>
-      <Liste>{zeile('mix')}{zeile('eigen')}</Liste>
+      <Raster>{feld('mix')}{feld('eigen')}</Raster>
       {THEMEN_GRUPPEN.map((g) => (
         <section key={g.titel}>
           <Ueberschrift>{g.titel}</Ueberschrift>
-          <Liste>{g.themen.map(zeile)}</Liste>
+          <Raster>{g.themen.map(feld)}</Raster>
         </section>
       ))}
     </Blatt>

@@ -13,10 +13,10 @@ test('Ohne Schlüssel: volle Erklärung vom eigenen Coach und keine Anfrage an C
   await tippe(page, 'e2', 'e4')
   await anDerReihe(page)
   await expect(coach(page)).toContainText('besetzt das Zentrum')
-  // Der eigene Coach reicht aus. Der kostenpflichtige Zusatz drängt sich nicht auf, ist aber unter „Mehr“ zu finden.
+  // Der eigene Coach reicht aus. Der kostenpflichtige Zusatz drängt sich nicht auf, ist aber in den Einstellungen zu finden.
   await expect(page.getByText(/Claude/)).toHaveCount(0)
   await wechsle(page, '/mehr')
-  await page.getByRole('link', { name: /Texte von Claude/ }).click()
+  await page.getByRole('link', { name: /Erklärungen von Claude/ }).click()
   await expect(page.getByRole('heading', { name: 'Erklärungen von Claude' })).toBeVisible()
   expect(claude.anfragen).toHaveLength(0)
 })

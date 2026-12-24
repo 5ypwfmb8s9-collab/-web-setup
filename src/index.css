@@ -108,8 +108,8 @@
   img {
     -webkit-user-drag: none;
   }
-  /* Auf dem iPhone liegt über wichtigen Knöpfen eine unsichtbare Beschriftung, die sie klopfen lässt. */
-  button:has(> .tipphaptik) {
+  /* Auf dem iPhone liegt über Knöpfen und Links eine unsichtbare Beschriftung, die sie klopfen lässt. */
+  :is(a, button, label):has(> .tipphaptik) {
     position: relative;
   }
   .tipphaptik {
@@ -453,6 +453,46 @@
 .frisch {
   animation: aufpoppen 260ms cubic-bezier(0.2, 1.5, 0.45, 1) backwards;
 }
+/* Das helle Feld der Menüleiste gleitet zum gewählten Bereich, wie eine Figur, die zieht. */
+.tabfeld {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  width: calc(100% / var(--zahl));
+  height: 30px;
+  transform: translateX(calc(var(--n) * 100%));
+  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tabfeld > span {
+  width: 46px;
+  border-radius: 8px;
+  background: var(--color-text);
+}
+@media (width >= 900px), (orientation: landscape) and (width >= 700px) {
+  .tabfeld {
+    top: 0;
+    justify-content: flex-start;
+    width: 100%;
+    height: 52px;
+    padding: 8px;
+    transform: translateY(calc(var(--n) * 100%));
+  }
+  .tabfeld > span {
+    width: 36px;
+  }
+}
+/* Auch bei einer Auswahl nebeneinander gleitet das helle Feld zur neuen Wahl. */
+.wahlfeld {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / var(--zahl));
+  border-radius: 7px;
+  background: var(--color-text);
+  transform: translateX(calc(var(--n) * 100%));
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
 /* Listen sind Brettränder: Ihre Symbole stehen auf hellen und dunklen Feldern im Wechsel. */
 .randfeld {
   background-color: var(--color-dunkel);
@@ -460,6 +500,28 @@
 }
 :nth-child(even) > .randfeld {
   background-color: var(--color-hell);
+}
+/* Lange Namen wie „Springerendspiel“ dürfen sich teilen, kurze wie „Zentrum“ nicht. */
+.rastername {
+  hyphens: auto;
+  hyphenate-limit-chars: 10 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+/* In zwei Spalten wechselt das Muster auch von Zeile zu Zeile. Bei drei Spalten ergibt es sich von selbst. */
+.raster > :nth-child(4n) > .randfeld {
+  background-color: var(--color-dunkel);
+}
+.raster > :nth-child(4n + 3) > .randfeld {
+  background-color: var(--color-hell);
+}
+@media (width >= 900px), (orientation: landscape) and (width >= 700px) {
+  .raster > :nth-child(odd) > .randfeld {
+    background-color: var(--color-dunkel);
+  }
+  .raster > :nth-child(even) > .randfeld {
+    background-color: var(--color-hell);
+  }
 }
 .rollen {
   overflow-y: auto;
@@ -492,6 +554,32 @@ html[data-wechsel="gleich"]::view-transition-new(root),
 html[data-wechsel="gleich"]::view-transition-old(root) {
   animation-duration: 130ms;
 }
+/* Die Menüleiste bleibt beim Seitenwechsel stehen. Nur ihr neues Bild zählt, darin gleitet das helle Feld weiter. */
+.tableiste {
+  view-transition-name: tableiste;
+}
+::view-transition-group(tableiste),
+::view-transition-new(tableiste) {
+  animation: none;
+}
+::view-transition-old(tableiste) {
+  display: none;
+}
+/* Seiten mit Brett haben keine Leiste. Sie fährt nach unten weg und kommt von dort zurück, am Computer blendet sie über. */
+::view-transition-old(tableiste):only-child {
+  display: block;
+  animation: leiste-weg 220ms cubic-bezier(0.4, 0, 0.7, 0.4) forwards;
+}
+::view-transition-new(tableiste):only-child {
+  animation: leiste-da 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (width >= 900px), (orientation: landscape) and (width >= 700px) {
+  ::view-transition-old(tableiste):only-child { animation: grund-raus 200ms ease-out forwards; }
+  ::view-transition-new(tableiste):only-child { animation: grund-rein 200ms ease-out; }
+}
+@keyframes leiste-weg { to { transform: translateY(100%); } }
+@keyframes leiste-da { from { transform: translateY(100%); } }
+@keyframes grund-raus { to { opacity: 0; } }
 @keyframes von-rechts { from { transform: translateX(100%); } }
 @keyframes nach-rechts { to { transform: translateX(100%); } }
 @keyframes weich-raus { to { transform: translateX(-24%); filter: brightness(0.6); } }
@@ -502,7 +590,7 @@ html[data-wechsel="gleich"]::view-transition-old(root) {
 .blatt {
   animation: blatt-rein 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.blatt-grund {
+.blatt::backdrop {
   animation: grund-rein 200ms ease-out;
 }
 @keyframes denken {
@@ -533,10 +621,10 @@ html[data-wechsel="gleich"]::view-transition-old(root) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .figur, .figur[data-gefallen], .taste { transition: none; }
+  .figur, .figur[data-gefallen], .taste, .tabfeld, .wahlfeld { transition: none; }
   .frisch, .auftritt, .meldung-oben { animation: none; }
   .figur.geschlagen { animation: none; display: none; }
-  .brett-symbol, .blatt, .blatt-grund { animation: none; }
+  .brett-symbol, .blatt, .blatt::backdrop { animation: none; }
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }

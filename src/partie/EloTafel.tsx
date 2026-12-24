@@ -4,6 +4,7 @@ import { MINDEST_ZUEGE, einschaetzungen, eloSchnitt, leistungIn } from '../analy
 import { Blatt } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { figurBild } from '../brett/figuren'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { usePartien } from './gespeichert'
 import { partie } from './laufend'
 import { stammVon, type PartieZustand } from './steuerung'
@@ -37,6 +38,7 @@ export function EloTafel({ z }: { z: PartieZustand }) {
                 <span className="block text-[14.5px] leading-[19px] text-leise">{hier.mitHilfe ? 'Mit Hilfe gespielt' : schnitt ? `Bisher im Schnitt ${schnitt}` : 'Geschätzt aus deinen Zügen'}</span>
               </span>
               <CircleHelp aria-label="Wie entsteht die Zahl?" className="size-5 shrink-0 text-leise" strokeWidth={1.9} />
+              <Tipphaptik />
             </>
           )}
       </button>

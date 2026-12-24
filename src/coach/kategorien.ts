@@ -19,7 +19,7 @@ export const KATEGORIEN: Record<Bewertung, Kategorie> = {
   stark: {
     name: 'Großartig', zeichen: '!',
     bedeutung: 'Ein besonders starker Zug, der eine wichtige Chance nutzt.',
-    wann: 'Der einzige gute Zug: Jeder andere kostet mindestens 15 Punkte Gewinnchance.',
+    wann: 'Der einzige gute Zug: Jeder andere kostet mindestens 15 Prozentpunkte Gewinnchance.',
   },
   bester: {
     name: 'Bester Zug', zeichen: '',
@@ -29,12 +29,12 @@ export const KATEGORIEN: Record<Bewertung, Kategorie> = {
   ausgezeichnet: {
     name: 'Ausgezeichnet', zeichen: '',
     bedeutung: 'Ein nahezu perfekter Zug.',
-    wann: 'Er kostet höchstens 2 Punkte Gewinnchance.',
+    wann: 'Er kostet höchstens 2 Prozentpunkte Gewinnchance.',
   },
   gut: {
     name: 'Gut', zeichen: '',
     bedeutung: 'Ein solider und sinnvoller Zug.',
-    wann: 'Er kostet 2 bis 5 Punkte Gewinnchance.',
+    wann: 'Er kostet 2 bis 5 Prozentpunkte Gewinnchance.',
   },
   theorie: {
     name: 'Theorie', zeichen: '',
@@ -44,12 +44,12 @@ export const KATEGORIEN: Record<Bewertung, Kategorie> = {
   ungenau: {
     name: 'Ungenauigkeit', zeichen: '?!',
     bedeutung: 'Der Zug ist spielbar, aber nicht optimal.',
-    wann: 'Er kostet 5 bis 10 Punkte Gewinnchance.',
+    wann: 'Er kostet 5 bis 10 Prozentpunkte Gewinnchance.',
   },
   fehler: {
     name: 'Fehler', zeichen: '?',
     bedeutung: 'Der Zug verschlechtert die Stellung deutlich.',
-    wann: 'Er kostet 10 bis 20 Punkte Gewinnchance.',
+    wann: 'Er kostet 10 bis 20 Prozentpunkte Gewinnchance.',
   },
   verpasst: {
     name: 'Chance verpasst', zeichen: '',
@@ -59,7 +59,7 @@ export const KATEGORIEN: Record<Bewertung, Kategorie> = {
   patzer: {
     name: 'Patzer', zeichen: '??',
     bedeutung: 'Ein schwerer Fehler, der die Stellung massiv verschlechtert.',
-    wann: 'Er kostet mehr als 20 Punkte Gewinnchance.',
+    wann: 'Er kostet mehr als 20 Prozentpunkte Gewinnchance.',
   },
   erzwungen: {
     name: 'Erzwungen', zeichen: '',

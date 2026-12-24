@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
-export type Tab = 'start' | 'level' | 'aufgaben' | 'lernen' | 'fortschritt' | 'mehr'
+export type Tab = 'start' | 'level' | 'aufgaben' | 'lernen' | 'profil'
 
 export interface Ort {
   pfad: string
@@ -39,7 +39,7 @@ const rollstand = new Map<string, number>()
 /** Seiten, die nicht oben beginnen: Der Level-Pfad öffnet sich beim aktuellen Level. */
 const anfang = new Map<string, number>()
 
-const TABS = ['', 'level', 'aufgaben', 'lernen', 'fortschritt', 'mehr']
+const TABS = ['level', 'aufgaben', 'lernen', 'fortschritt']
 const istTabSeite = (o: Ort) => o.teile.length === 0 || (o.teile.length === 1 && TABS.includes(o.teile[0]))
 
 function wechselArt(alt: Ort, neu: Ort, rueckwaerts: boolean): Wechsel {
@@ -102,9 +102,10 @@ const gemerkteTiefe = () => (history.state as { tiefe?: number } | null)?.tiefe
 function folge(e: Event): void {
   const vorher = tiefe
   const gemerkt = gemerkteTiefe()
-  tiefe = gemerkt ?? vorher + 1
-  if (gemerkt === undefined) history.replaceState({ tiefe }, '')
   const neu = lies()
+  // Ein Link auf die Seite, die schon zu sehen ist, ersetzt nur ihren Eintrag im Verlauf.
+  tiefe = gemerkt ?? (neu.pfad === ziel.pfad ? vorher : vorher + 1)
+  if (gemerkt === undefined) history.replaceState({ tiefe }, '')
   uebergang(neu, wechselArt(ziel, neu, tiefe < vorher), (e as PopStateEvent).hasUAVisualTransition)
 }
 
@@ -153,10 +154,11 @@ export function useOrt(): Ort {
   )
 }
 
+/** Der Bereich der Menüleiste, zu dem eine Seite gehört. Die Einstellungen liegen im Profil. */
 export function tabVon(o: Ort): Tab {
   const erster = o.teile[0]
-  if (erster === 'level' || erster === 'aufgaben' || erster === 'lernen' || erster === 'fortschritt' || erster === 'mehr') return erster
-  return 'start'
+  if (erster === 'level' || erster === 'aufgaben' || erster === 'lernen') return erster
+  return erster === 'fortschritt' || erster === 'mehr' ? 'profil' : 'start'
 }
 
 /** Seiten, die den ganzen Bildschirm brauchen: Partie, Aufgabe, Lektion, Eröffnung, Analyse. */

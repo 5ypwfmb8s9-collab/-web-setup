@@ -4,6 +4,7 @@ import { Knopf } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { Kopf } from '../bausteine/Rahmen'
 import { figurBild } from '../brett/figuren'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { useLevel } from '../level/daten'
 import { gemerkt } from '../level/karte'
 import { aktuellesLevel, istOffen, mitSternen, STERNE } from '../level/stand'
@@ -115,7 +116,7 @@ function Ergebnis({ plan, sterne, neu, onNeu }: { plan: LevelPlan; sterne: numbe
   }
   return (
     <main style={{ backgroundColor: welt.farben.grund }} className="fixed inset-0 flex flex-col px-4 pt-[var(--oben)] pb-[max(16px,var(--unten))]">
-      <button type="button" aria-label="Zur Karte" onClick={() => zurKarte(false)} className="-mx-2.5 mt-0.5 flex size-11 items-center justify-center rounded-full hover:bg-text/10 active:bg-text/20"><X aria-hidden="true" className="size-6" /></button>
+      <button type="button" aria-label="Zur Karte" onClick={() => zurKarte(false)} className="-mx-2.5 mt-0.5 flex size-11 items-center justify-center rounded-full hover:bg-text/10 active:bg-text/20"><X aria-hidden="true" className="size-6" /><Tipphaptik /></button>
       <div role="status" className="mx-auto flex w-full max-w-[420px] flex-1 flex-col items-center justify-center text-center">
         <img src={figurBild('w', welt.figur)} alt="" className="mb-3 size-28" />
         <div className="grid w-full max-w-[330px] grid-cols-3" role="img" aria-label={`${sterne} von ${STERNE} Sternen`}>

@@ -47,18 +47,18 @@ test('Fortschritt lässt sich als Datei speichern und woanders einspielen', asyn
     einstellungen: { lektionen: ['1:0', '2:0'] as never },
     aktivitaeten: [{ zeit: new Date().toISOString(), typ: 'taktik', thema: 'fork', richtig: true, raetselId: 'x1' }],
   })
-  await page.getByRole('link', { name: /^Fortschritt sichern/ }).click()
-  const [datei] = await Promise.all([page.waitForEvent('download'), knopf(page, 'Sicherung speichern').click()])
+  await page.getByRole('link', { name: /^Fortschritt mitnehmen/ }).click()
+  const [datei] = await Promise.all([page.waitForEvent('download'), knopf(page, 'Datei speichern').click()])
   expect(datei.suggestedFilename()).toMatch(/^zentrum-sicherung-\d{4}-\d\d-\d\d\.json$/)
-  await expect(page.getByRole('status')).toHaveText('Die Sicherung ist gespeichert.')
+  await expect(page.getByRole('status')).toHaveText('Die Datei ist gespeichert.')
   const inhalt = readFileSync(await datei.path())
 
   const anderes = await browser.newContext({ baseURL })
   const dort = await anderes.newPage()
   await dort.goto('./#/mehr/sicherung')
-  const wahl = dort.getByLabel('Datei der Sicherung')
+  const wahl = dort.getByLabel('Datei mit deinem Fortschritt')
   await wahl.setInputFiles({ name: 'urlaub.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') })
-  await expect(dort.getByRole('status')).toContainText('Das ist keine Sicherung von Zentrum.')
+  await expect(dort.getByRole('status')).toContainText('Diese Datei stammt nicht von Zentrum.')
   await wahl.setInputFiles({ name: 'sicherung.json', mimeType: 'application/json', buffer: inhalt })
   await expect(dort.getByRole('status')).toHaveText('Eingespielt. Neu dazugekommen: 1 Übung, 2 Lektionsaufgaben.')
   await dort.goto('./#/')

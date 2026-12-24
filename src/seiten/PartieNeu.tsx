@@ -47,14 +47,14 @@ export function PartieNeu() {
       </div>
 
       <Liste className="mt-6">
-        <Schalter an={wahl.lernmodus} onChange={(lernmodus) => aendere('spiel', { lernmodus })} titel="Lernmodus" text="Vor jedem Zug eine Frage zur Stellung, mit Tipps in drei Stufen" />
+        <Schalter an={wahl.lernmodus} onChange={(lernmodus) => aendere('spiel', { lernmodus })} titel="Lernmodus" text="Vor jedem Zug eine kurze Frage" />
       </Liste>
 
       <Knopf art="haupt" className="mt-6 min-h-[56px] w-full text-[18px]" onClick={starten}>Partie starten</Knopf>
       {offen && <p className="mt-2.5 text-center text-[14.5px] text-leise">Deine laufende Partie wird dabei verworfen.</p>}
 
       <Liste className="mt-7">
-        <Zeile icon={BookOpen} titel="Mit einer Eröffnung beginnen" text="Wähl auf dem Brett die ersten Züge und spiel von dort weiter" zu={`/lernen/erkunden${wahl.farbe === 'b' ? '/b' : ''}`} />
+        <Zeile icon={BookOpen} titel="Mit einer Eröffnung beginnen" text="Du wählst die ersten Züge" zu={`/lernen/erkunden${wahl.farbe === 'b' ? '/b' : ''}`} />
       </Liste>
     </Unterseite>
   )

@@ -9,9 +9,9 @@ import { aendere, useEinstellung, type Einstellungen } from '../speicher/einstel
 
 type Gruendlichkeit = Einstellungen['engine']['gruendlichkeit']
 const ZEIT: Record<Gruendlichkeit, string> = {
-  schnell: 'Stockfish rechnet bis zu 4 Sekunden an jeder Stellung. Das schont den Akku.',
-  normal: 'Stockfish rechnet bis zu 10 Sekunden an jeder Stellung.',
-  gruendlich: 'Stockfish rechnet bis zu 25 Sekunden an jeder Stellung. Das braucht mehr Akku.',
+  schnell: 'Bis zu 4 Sekunden je Stellung. Das schont den Akku.',
+  normal: 'Bis zu 10 Sekunden je Stellung.',
+  gruendlich: 'Bis zu 25 Sekunden je Stellung. Das braucht mehr Akku.',
 }
 
 export function MehrStockfish() {
@@ -20,27 +20,27 @@ export function MehrStockfish() {
   const laedt = netz.anteil !== null
   return (
     <Unterseite titel="Stockfish" ziel="/mehr">
-      <p className="text-[15.5px] leading-[22px]">Alle Vorschläge und Bewertungen des Coachs berechnet Stockfish in voller Stärke, egal gegen welche Stufe du spielst.</p>
+      <p className="text-[16px] leading-[22px]">Der Coach rechnet immer in voller Stärke, egal gegen welche Stufe du spielst.</p>
 
-      <Ueberschrift>Netz</Ueberschrift>
+      <Ueberschrift>Fassung</Ueberschrift>
       <Liste>
         <Auswahl<Netz>
-          name="Netz"
+          name="Fassung"
           wert={engine.netz}
           onChange={(wahl) => {
             if (wahl === 'voll' && !netz.da) void ladeNetz()
             else waehleNetz(wahl)
           }}
           wahl={[
-            { wert: 'lite', titel: 'Kleines Netz', text: 'Schon dabei. Startet sofort und reicht für die meisten Stellungen.', rechts: '2 MB' },
-            { wert: 'voll', titel: 'Großes Netz', text: netz.da ? 'Liegt auf deinem Gerät. Beurteilt schwierige Stellungen genauer.' : 'Beurteilt schwierige Stellungen genauer. Wird einmal geladen, am besten im WLAN.', rechts: '95 MB' },
+            { wert: 'lite', titel: 'Kleine Fassung', text: 'Schon dabei und meistens genau genug.', rechts: '2 MB' },
+            { wert: 'voll', titel: 'Große Fassung', text: netz.da ? 'Liegt auf deinem Gerät. In schwierigen Stellungen genauer.' : 'In schwierigen Stellungen genauer. Lade sie am besten im WLAN.', rechts: '95 MB' },
           ]}
         />
       </Liste>
       {laedt ? (
         <div className="mt-3 flex items-center gap-3">
           <div className="flex-1">
-            <div role="progressbar" aria-label="Großes Netz wird geladen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((netz.anteil ?? 0) * 100)} className="h-1.5 overflow-hidden rounded-full bg-karte-hoch">
+            <div role="progressbar" aria-label="Große Fassung wird geladen" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((netz.anteil ?? 0) * 100)} className="h-1.5 overflow-hidden rounded-full bg-karte-hoch">
               <div className="h-full rounded-full bg-weg transition-[width] duration-200" style={{ width: `${(netz.anteil ?? 0) * 100}%` }} />
             </div>
             <p className="mt-1.5 text-[13.5px] leading-[18px] text-leise tabular-nums">{Math.round((netz.anteil ?? 0) * 95)} von 95 MB geladen. Du kannst inzwischen weiterspielen.</p>
@@ -48,20 +48,20 @@ export function MehrStockfish() {
           <Knopf onClick={brichAb}>Abbrechen</Knopf>
         </div>
       ) : !netz.da && netz.da !== null ? (
-        <Knopf art="haupt" className="mt-3 min-h-[50px] w-full" onClick={() => void ladeNetz()}>Großes Netz laden (95 MB)</Knopf>
+        <Knopf art="haupt" className="mt-3 min-h-[50px] w-full" onClick={() => void ladeNetz()}>Große Fassung laden (95 MB)</Knopf>
       ) : netz.da && (
-        <Knopf art="gefahr" className="mt-3 w-full" onClick={() => void entferneNetz()}><Trash2 aria-hidden="true" className="size-[18px]" />Großes Netz vom Gerät löschen</Knopf>
+        <Knopf art="gefahr" className="mt-3 w-full" onClick={() => void entferneNetz()}><Trash2 aria-hidden="true" className="size-[18px]" />Große Fassung löschen</Knopf>
       )}
       {netz.fehler && <p role="alert" className="mt-2 text-[14.5px] leading-5 text-schlecht">{netz.fehler}</p>}
 
-      <Ueberschrift>Gründlichkeit</Ueberschrift>
+      <Ueberschrift>Rechenzeit</Ueberschrift>
       <Segmente<Gruendlichkeit>
-        name="Gründlichkeit"
+        name="Rechenzeit"
         wert={engine.gruendlichkeit}
         onChange={(gruendlichkeit) => aendere('engine', { gruendlichkeit })}
         wahl={(Object.keys(GRUENDLICH_TEXT) as Gruendlichkeit[]).map((wert) => ({ wert, text: GRUENDLICH_TEXT[wert] }))}
       />
-      <p className="mt-2 text-[14.5px] leading-5 text-leise">{ZEIT[engine.gruendlichkeit]} Erste Vorschläge siehst du schon nach etwa einer Sekunde, danach werden sie genauer.</p>
+      <p className="mt-2 text-[14.5px] leading-5 text-leise">{ZEIT[engine.gruendlichkeit]} Den ersten Vorschlag siehst du meist schon nach etwa einer Sekunde.</p>
     </Unterseite>
   )
 }

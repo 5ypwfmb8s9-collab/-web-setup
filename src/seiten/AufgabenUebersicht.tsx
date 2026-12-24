@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
+import { History } from 'lucide-react'
 import { useHeute } from '../fortschritt/heute'
 import { Leer } from '../bausteine/Leer'
 import { Kurve } from '../bausteine/Kurve'
-import { Karte, Ueberschrift } from '../bausteine/Liste'
+import { Karte, Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
 import { tagName } from '../fortschritt/datum'
-import { MINDEST_VERSUCHE, staerkenUndSchwaechen, themenStand } from '../fortschritt/statistik'
+import { staerkenUndSchwaechen, themenStand } from '../fortschritt/statistik'
 import { useAktivitaeten } from '../speicher/aktivitaeten'
 import { useEinstellung } from '../speicher/einstellungen'
 import { THEMEN, istThema } from '../taktik/themen'
@@ -78,11 +79,14 @@ export function AufgabenUebersicht() {
           </div>
         ))}
       </dl>
+      <Liste className="mt-5">
+        <Zeile icon={History} titel="Aufgabenverlauf" text="Frühere Aufgaben noch einmal lösen" zu="/aufgaben/verlauf" />
+      </Liste>
 
       {schwaechen.length > 0 && <><Ueberschrift>Das solltest du üben</Ueberschrift><ThemenBalken stand={schwaechen} /></>}
       {staerken.length > 0 && <><Ueberschrift>Das kannst du schon gut</Ueberschrift><ThemenBalken stand={staerken} /></>}
       {rest.length > 0 && <><Ueberschrift>{gezeigt.size > 0 ? 'Weitere Themen' : 'Deine Themen'}</Ueberschrift><ThemenBalken stand={[...rest].sort((a, b) => b.gesamt - a.gesamt)} /></>}
-      <p className="mt-4 text-[14.5px] leading-[19px] text-leise">Ein Thema gilt als Stärke oder Schwäche, sobald du {MINDEST_VERSUCHE} Aufgaben dazu versucht hast. Aufgaben mit Tipp und Wiederholungen zählen nicht mit.</p>
+      {stand.length > 0 && <p className="mt-4 text-[14.5px] leading-[19px] text-leise">Aufgaben mit Tipp und Wiederholungen zählen hier nicht mit.</p>}
     </Unterseite>
   )
 }

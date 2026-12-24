@@ -39,14 +39,23 @@ for (const gefuellt of [false, true]) {
   })
 }
 
-test('Hauptmenü und Zurück', async ({ page }) => {
+test('Hauptmenü und Zurück', async ({ page, isMobile }) => {
   await oeffne(page, '/')
   const menue = page.getByRole('navigation', { name: 'Hauptmenü' })
-  for (const [name, titel] of [['Level', 'Level'], ['Aufgaben', 'Aufgaben'], ['Lernen', 'Lernen'], ['Fortschritt', 'Fortschritt'], ['Mehr', 'Mehr'], ['Start', 'Zentrum']]) {
+  for (const [name, titel] of [['Level', 'Level'], ['Aufgaben', 'Aufgaben'], ['Lernen', 'Lernen'], ['Profil', 'Profil'], ['Start', 'Zentrum']]) {
     await menue.getByRole('link', { name }).click()
     await expect(page.getByRole('heading', { level: 1, name: titel })).toBeVisible()
     await expect(menue.getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
   }
+  // Die Einstellungen gehören zum Profil: am Handy hinter dem Zahnrad, am Computer unten in der Spalte.
+  await menue.getByRole('link', { name: 'Profil' }).click()
+  await page.getByRole('link', { name: 'Einstellungen' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible()
+  await expect(menue.getByRole('link', { name: 'Profil' })).toHaveAttribute('aria-current', 'true')
+  // Hell hinterlegt ist immer nur ein Eintrag. Am Computer ist es jetzt die Zeile „Einstellungen“.
+  await expect(menue.locator('.tabfeld')).toBeVisible({ visible: isMobile })
+  await knopf(page, 'Zurück').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Profil' })).toBeVisible()
   // „Zurück“ führt dorthin, wo man herkam, an dieselbe Stelle der Liste.
   await menue.getByRole('link', { name: 'Lernen' }).click()
   const lektion = page.getByRole('link', { name: new RegExp(`^${LEKTIONEN[11].titel}`) })
@@ -81,17 +90,18 @@ test('Zurück-Geste, schnelles Tippen, Links und Neuladen führen nie auf eine f
   await expect(page.getByRole('navigation', { name: 'Hauptmenü' })).toBeVisible()
 
   // Doppelt auf „Zurück“ getippt geht es nur eine Seite zurück.
-  await page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('link', { name: 'Mehr' }).click()
+  await page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('link', { name: 'Profil' }).click()
+  await page.getByRole('link', { name: 'Einstellungen' }).click()
   await page.getByRole('link', { name: /^Stockfish/ }).click()
   await expect(titel('Stockfish')).toBeVisible()
   await knopf(page, 'Zurück').dblclick()
-  await expect(titel('Mehr')).toBeVisible()
+  await expect(titel('Einstellungen')).toBeVisible()
 
   // Nach dem Neuladen weiß die App noch, woher man kam.
   await wechsle(page, '/aufgaben/verlauf')
   await page.reload()
   await knopf(page, 'Zurück').click()
-  await expect(titel('Mehr')).toBeVisible()
+  await expect(titel('Einstellungen')).toBeVisible()
 
   // Direkt geöffnet gibt es kein Davor: Zurück führt zur übergeordneten Seite.
   await page.goto('about:blank')
@@ -107,7 +117,7 @@ test('Zurück-Geste, schnelles Tippen, Links und Neuladen führen nie auf eine f
 test('Einstellungen wirken auf dem Brett und bleiben nach dem Neuladen', async ({ page }) => {
   await oeffne(page, '/mehr')
   await schalte(page, /^Mögliche Züge zeigen/)
-  await schalte(page, /^Koordinaten/)
+  await schalte(page, /^Buchstaben und Zahlen am Rand/)
   await schalte(page, /^Töne/)
   await page.goto('/#/aufgaben/id/q3oXU')
   await page.reload()

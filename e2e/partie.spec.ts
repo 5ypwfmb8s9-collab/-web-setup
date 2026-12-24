@@ -120,7 +120,7 @@ test('Töne: Zug, Schlagen und unerlaubter Zug klingen verschieden, Ausschalten 
   await anDerReihe(page)
 
   await knopf(page, 'Menü').click()
-  await schalte(page, 'Ton')
+  await schalte(page, 'Töne')
   await knopf(page, 'Schließen').click()
   await page.evaluate(() => delete document.documentElement.dataset.ton)
   await knopf(page, 'Zug zurück').click()
@@ -274,7 +274,7 @@ test('Nach der Partie steht deine Elo da, in Analyse und Fortschritt dieselbe', 
   expect(zahl).toBeGreaterThan(800)
   expect(zahl).toBeLessThan(1400)
   await tafel.click()
-  await expect(page.getByRole('dialog', { name: 'Deine Elo' })).toContainText('Es zählen nur Züge, die du allein gefunden hast.')
+  await expect(page.getByRole('dialog', { name: 'Deine Elo' })).toContainText('Es zählen nur Züge, die du allein findest.')
   await knopf(page, 'Schließen').click()
 
   await knopf(page, 'Analysieren').click()
@@ -290,7 +290,7 @@ test('Zeigt der Coach die Züge vorher, zählt die Partie als eine mit Hilfe', a
   const tafel = page.getByRole('region', { name: 'Ergebnis' }).getByRole('button', { name: /Deine Elo in dieser Partie/ })
   await expect(tafel).toContainText('Mit Hilfe gespielt', { timeout: 20_000 })
   await tafel.click()
-  await expect(page.getByRole('dialog', { name: 'Deine Elo' })).toContainText('Spiel einmal ohne „Dein Plan“')
+  await expect(page.getByRole('dialog', { name: 'Deine Elo' })).toContainText('Deshalb zählt die Partie nicht zu deinem Schnitt.')
   await knopf(page, 'Schließen').click()
   await wechsle(page, '/fortschritt')
   await expect(page.getByRole('link', { name: /^Gewonnen .*, mit Hilfe/ })).toBeVisible()
@@ -333,7 +333,7 @@ test('Züge durchblättern und als PGN speichern', async ({ page }) => {
 
   await knopf(page, 'Menü').click()
   const download = page.waitForEvent('download')
-  await knopf(page, 'PGN-Datei speichern').click()
+  await page.getByRole('button', { name: /^Partie (teilen|als Datei speichern)$/ }).click()
   const datei = await download
   expect(datei.suggestedFilename()).toBe('zentrum-partie.pgn')
   expect(readFileSync(await datei.path(), 'utf8')).toContain('1. e4 e5 2. Nf3 Nc6')

@@ -4,12 +4,12 @@ import { DEFAULT_POSITION } from 'chess.js'
 import { Segmente, Suchfeld } from '../bausteine/Bedienung'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
+import { Verweis } from '../bausteine/Verweis'
 import { MiniBrett } from '../brett/MiniBrett'
 import { GRUPPEN, KURSE, kennungDer, schritte, type Kurs } from '../eroeffnung/kurse'
 import { ausVerzeichnis, naechsteWiederholung } from '../eroeffnung/lernstand'
 import { einfach, suchtext, useVerzeichnis } from '../eroeffnung/verzeichnis'
 import { sanDeutsch } from '../game/notation'
-import { gehe } from '../navigation'
 import { useEinstellung } from '../speicher/einstellungen'
 import { Treffer } from './Verzeichnis'
 
@@ -31,30 +31,26 @@ export function Eroeffnungen() {
       <Suchfeld name="Eröffnung suchen" platzhalter="Name oder Züge, z. B. e4 c5" wert={text} onChange={(neu) => waehle({ text: neu })} />
       {text.trim() ? <Treffer text={text} kurse={kursTreffer(text, gelernt)} /> : (
         <>
-          <a
-            href="#/lernen/erkunden"
-            onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); gehe('/lernen/erkunden') } }}
-            className="-mx-4 mt-4 flex items-stretch bg-karte transition-colors hover:bg-karte-hoch breit:mx-0"
-          >
+          <Verweis zu="/lernen/erkunden" className="-mx-4 mt-4 flex items-stretch bg-karte transition-colors hover:bg-karte-hoch active:bg-karte-hoch breit:mx-0">
             <MiniBrett fen={DEFAULT_POSITION} className="w-[42%] max-w-[230px] shrink-0" />
             <span className="flex min-w-0 flex-1 flex-col p-4">
-              <span className="font-titel text-[21px] leading-[25px] font-semibold">Von der Grundstellung aus</span>
-              <span className="mt-1.5 text-[15.5px] leading-[20px] text-leise">Zieh selbst und sieh, welche Eröffnung daraus wird und wie es weitergeht.</span>
+              <span className="font-titel text-[21px] leading-[25px] font-semibold">Selbst ausprobieren</span>
+              <span className="mt-1.5 text-[15.5px] leading-[20px] text-leise">Zieh vom ersten Zug an und sieh, welche Eröffnung daraus wird.</span>
               <span className="mt-auto pt-3 text-[16px] font-medium text-weg">Erkunden</span>
             </span>
-          </a>
+          </Verweis>
           <Liste className="mt-3">
             {wiederholung && <Zeile icon={Repeat} titel="Wiederholen" text={wiederholung.name} aktion="Üben" zu={wiederholung.zu} />}
             <Zeile
               icon={BookOpen}
               titel="Alle Eröffnungen"
-              text={verzeichnis ? `${verzeichnis.eintraege.length} Eröffnungen und Varianten mit Namen` : 'Alle Eröffnungen und Varianten mit Namen'}
-              wert={gelernt.some((k) => k.startsWith('v:')) ? <span aria-label={`${ausVerzeichnis(gelernt).size} gelernt`}>{ausVerzeichnis(gelernt).size}</span> : undefined}
+              text="Zum Nachschlagen und Üben"
+              wert={gelernt.some((k) => k.startsWith('v:')) ? `${ausVerzeichnis(gelernt).size} gelernt` : undefined}
               zu="/lernen/verzeichnis"
             />
           </Liste>
 
-          <Ueberschrift neben={<span className="text-[15.5px] text-leise tabular-nums">{KURSE.length} Kurse</span>}>Zug für Zug erklärt</Ueberschrift>
+          <Ueberschrift>Zug für Zug erklärt</Ueberschrift>
           <Segmente name="Seite" wert={farbe} onChange={(neu) => waehle({ farbe: neu })} wahl={[{ wert: 'w', text: 'Mit Weiß' }, { wert: 'b', text: 'Mit Schwarz' }]} />
           {gruppen.map((g) => (
             <section key={g}>
@@ -94,7 +90,7 @@ function KursZeile({ k, gelernt }: { k: Kurs; gelernt: string[] }) {
       feld={n === k.linien.length ? <Check className="size-7" strokeWidth={2.6} /> : <Erstzug k={k} />}
       titel={k.name}
       text={k.kurz}
-      wert={<span aria-label={`${n} von ${k.linien.length} Varianten gelernt`}>{n}/{k.linien.length}</span>}
+      wert={n > 0 && n < k.linien.length ? `${n} von ${k.linien.length}` : undefined}
       zu={`/lernen/eroeffnung/${k.id}`}
     />
   )

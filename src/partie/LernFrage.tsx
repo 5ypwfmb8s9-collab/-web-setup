@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { Knopf } from '../bausteine/Bedienung'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import type { Lernfrage } from '../lernen/frage'
 import { spiele } from '../ton/ton'
 
@@ -27,6 +28,7 @@ export function Antworten({ optionen, richtig, antwort, onAntwort }: { optionen:
             {stimmt && <Check aria-hidden="true" className="size-5 shrink-0" strokeWidth={2.6} />}
             {falsch && <X aria-hidden="true" className="size-5 shrink-0" strokeWidth={2.6} />}
             {o}
+            {antwort === null && <Tipphaptik />}
           </button>
         )
       })}

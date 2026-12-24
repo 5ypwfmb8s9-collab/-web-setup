@@ -83,13 +83,13 @@ test('Nach dem ersten Besuch läuft alles ohne Internet', async ({ page, server,
   expect(await page.evaluate(() => [...document.images].filter((b) => b.complete && b.naturalWidth === 0).length)).toBe(0)
 })
 
-test('Großes Netz: laden, ohne Internet damit rechnen, wieder löschen', async ({ page, server, erlaubteMeldungen }) => {
+test('Große Fassung von Stockfish: laden, ohne Internet damit rechnen, wieder löschen', async ({ page, server, erlaubteMeldungen }) => {
   erlaubteMeldungen.push(...OHNE_NETZ)
   await oeffne(page, '/mehr/stockfish')
   await bereitFuerOffline(page)
-  await knopf(page, 'Großes Netz laden (95 MB)').click()
+  await knopf(page, 'Große Fassung laden (95 MB)').click()
   await expect(page.getByText('Liegt auf deinem Gerät.')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('radio', { name: /^Großes Netz/ })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /^Große Fassung/ })).toBeChecked()
   expect(server.anfragen.filter((a) => a === 'engine/stockfish-voll.wasm')).toHaveLength(1)
   await server.aus()
 
@@ -101,8 +101,8 @@ test('Großes Netz: laden, ohne Internet damit rechnen, wieder löschen', async 
   await rechnetNurMit(page, 'stockfish-gross.js')
 
   await wechsle(page, '/mehr/stockfish')
-  await knopf(page, 'Großes Netz vom Gerät löschen').click()
-  await expect(knopf(page, 'Großes Netz laden (95 MB)')).toBeVisible()
+  await knopf(page, 'Große Fassung löschen').click()
+  await expect(knopf(page, 'Große Fassung laden (95 MB)')).toBeVisible()
   expect((await speicher(page)).filter((n) => n.startsWith('zentrum-netz'))).toEqual([])
   await wechsle(page, '/partie')
   await tippe(page, 'e2', 'e4')
@@ -111,7 +111,7 @@ test('Großes Netz: laden, ohne Internet damit rechnen, wieder löschen', async 
   await rechnetNurMit(page, 'stockfish.js')
 })
 
-test('Großes Netz: Abbrechen und ein abgerissener Download', async ({ page, server, erlaubteMeldungen }) => {
+test('Große Fassung von Stockfish: Abbrechen und ein abgerissener Download', async ({ page, server, erlaubteMeldungen }) => {
   erlaubteMeldungen.push(...OHNE_NETZ, /ERR_CONTENT_LENGTH_MISMATCH/, /ERR_INCOMPLETE_CHUNKED_ENCODING/)
   let trenne = () => {}
   server.ersetze('engine/stockfish-voll.wasm', (a) => {
@@ -120,8 +120,8 @@ test('Großes Netz: Abbrechen und ein abgerissener Download', async ({ page, ser
     trenne = () => a.destroy()
   })
   await oeffne(page, '/mehr/stockfish')
-  const laden = knopf(page, 'Großes Netz laden (95 MB)')
-  const balken = page.getByRole('progressbar', { name: 'Großes Netz wird geladen' })
+  const laden = knopf(page, 'Große Fassung laden (95 MB)')
+  const balken = page.getByRole('progressbar', { name: 'Große Fassung wird geladen' })
   await laden.click()
   await expect(balken).toHaveAttribute('aria-valuenow', '25')
   // Der Download läuft weiter, während man woanders ist.
@@ -137,7 +137,7 @@ test('Großes Netz: Abbrechen und ein abgerissener Download', async ({ page, ser
   trenne()
   await expect(page.getByRole('alert')).toContainText('Prüf deine Internetverbindung und lade noch einmal.')
   await expect(laden).toBeVisible()
-  await expect(page.getByRole('radio', { name: /^Kleines Netz/ })).toBeChecked()
+  await expect(page.getByRole('radio', { name: /^Kleine Fassung/ })).toBeChecked()
 })
 
 test('Startet das große Netz nicht, rechnet der Coach ohne Pause mit dem kleinen weiter', async ({ page, server, erlaubteMeldungen }) => {
@@ -147,7 +147,7 @@ test('Startet das große Netz nicht, rechnet der Coach ohne Pause mit dem kleine
   await page.clock.install()
   await oeffne(page, '/mehr/stockfish')
   await bereitFuerOffline(page)
-  await knopf(page, 'Großes Netz laden (95 MB)').click()
+  await knopf(page, 'Große Fassung laden (95 MB)').click()
   await expect(page.getByText('Liegt auf deinem Gerät.')).toBeVisible({ timeout: 30_000 })
   await wechsle(page, '/partie/neu')
   await knopf(page, 'Partie starten').click()
@@ -160,8 +160,8 @@ test('Startet das große Netz nicht, rechnet der Coach ohne Pause mit dem kleine
   // Nach einer halben Minute gibt die App auf, stellt die Wahl zurück und erklärt, warum.
   await wechsle(page, '/mehr/stockfish')
   await page.clock.fastForward(31_000)
-  await expect(page.getByRole('alert')).toContainText('Das große Netz startet auf diesem Gerät nicht')
-  await expect(page.getByRole('radio', { name: /^Kleines Netz/ })).toBeChecked()
+  await expect(page.getByRole('alert')).toContainText('Die große Fassung startet auf diesem Gerät nicht')
+  await expect(page.getByRole('radio', { name: /^Kleine Fassung/ })).toBeChecked()
   expect(laufendeEngines(page)).not.toContain('stockfish-gross.js')
 })
 
@@ -228,7 +228,7 @@ test.describe('Ohne Service Worker, etwa beim allerersten Besuch', () => {
   test('läuft auch das große Netz', async ({ page, erlaubteMeldungen }) => {
     erlaubteMeldungen.push(/Service Worker registration blocked/)
     await oeffne(page, '/mehr/stockfish')
-    await knopf(page, 'Großes Netz laden (95 MB)').click()
+    await knopf(page, 'Große Fassung laden (95 MB)').click()
     await expect(page.getByText('Liegt auf deinem Gerät.')).toBeVisible({ timeout: 30_000 })
     await wechsle(page, '/partie/neu')
     await knopf(page, 'Partie starten').click()

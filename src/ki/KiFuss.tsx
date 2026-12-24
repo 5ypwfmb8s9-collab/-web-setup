@@ -1,5 +1,7 @@
 import { Sparkles } from 'lucide-react'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
+import { Verweis } from '../bausteine/Verweis'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 import { BRAUCHT_EINSTELLUNG, FEHLER_TEXT } from './claude'
 import type { KiStand } from './useKiText'
 
@@ -10,7 +12,7 @@ export function KiFuss({ stand, knopf = 'Von Claude erklären lassen' }: { stand
   return (
     <div className="mt-3 flex min-h-9 items-center gap-2 text-[14.5px] leading-[18px] text-leise" aria-live="polite" data-ki={phase}>
       {phase === 'bereit' ? (
-        <button type="button" onClick={starte} className="flex min-h-9 items-center gap-2 text-[15.5px] text-weg"><Sparkles aria-hidden="true" className="size-[17px]" />{knopf}</button>
+        <button type="button" onClick={starte} className="flex min-h-9 items-center gap-2 text-[15.5px] text-weg"><Sparkles aria-hidden="true" className="size-[17px]" />{knopf}<Tipphaptik /></button>
       ) : phase === 'schreibt' ? (
         <><Sparkles aria-hidden="true" className="size-4 shrink-0 text-weg" /><span>Claude schreibt</span><Denkpunkte /></>
       ) : phase === 'fertig' ? (
@@ -19,8 +21,8 @@ export function KiFuss({ stand, knopf = 'Von Claude erklären lassen' }: { stand
         <>
           <span className="flex-1">{FEHLER_TEXT[fehler]}</span>
           {BRAUCHT_EINSTELLUNG.has(fehler)
-            ? <a href="#/mehr/ki" className="flex min-h-9 shrink-0 items-center text-[15.5px] text-weg">Einstellungen</a>
-            : <button type="button" onClick={starte} className="min-h-9 shrink-0 text-[15.5px] text-weg">Erneut</button>}
+            ? <Verweis zu="/mehr/ki" className="flex min-h-9 shrink-0 items-center text-[15.5px] text-weg">Einstellungen</Verweis>
+            : <button type="button" onClick={starte} className="min-h-9 shrink-0 text-[15.5px] text-weg">Erneut<Tipphaptik /></button>}
         </>
       )}
     </div>

@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { Check, Search, X } from 'lucide-react'
-import { useHaptik, vibriere } from '../haptik/haptik'
+import { useHaptik } from '../haptik/haptik'
 import { Tipphaptik } from '../haptik/Tipphaptik'
 
 export function Knopf({ children, onClick, art = 'normal', disabled, className, type = 'button', ...rest }: {
@@ -24,15 +24,13 @@ export function Knopf({ children, onClick, art = 'normal', disabled, className, 
     <button
       {...rest}
       type={type}
-      onClick={() => {
-        if (art === 'haupt') vibriere('tick')
-        onClick?.()
-      }}
+      onClick={onClick}
       disabled={disabled}
       className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] px-4 text-[16.5px] leading-5 transition disabled:opacity-40 ${farbe} ${className ?? ''}`}
     >
       {children}
-      {art === 'haupt' && !disabled && <Tipphaptik />}
+      {/* Ein Knopf, der ein Formular absendet, bleibt frei: Der Schalter darüber könnte das Absenden verhindern. */}
+      {type === 'button' && !disabled && <Tipphaptik />}
     </button>
   )
 }
@@ -42,12 +40,12 @@ export function Schalter({ an, onChange, titel, text }: { an: boolean; onChange:
   const haptik = useHaptik()
   return (
     <label htmlFor={id} className="group flex cursor-pointer items-center">
-      <span className="ml-4 flex min-h-[58px] flex-1 items-center gap-4 border-linie py-2.5 pr-4 group-not-first:border-t">
+      <span className="ml-4 flex min-h-[58px] flex-1 items-center gap-4 border-linie py-2.5 pr-4 group-not-first:border-t breit:ml-0">
         <span className="flex-1">
           <span className="block text-[17px] leading-[22px] font-medium">{titel}</span>
           {text && <span className="block text-[14.5px] leading-[19px] text-leise">{text}</span>}
         </span>
-        <input id={id} type="checkbox" role="switch" switch={haptik === 'schalter' ? '' : undefined} checked={an} onChange={(e) => { vibriere('tick'); onChange(e.target.checked) }} className="peer sr-only" />
+        <input id={id} type="checkbox" role="switch" switch={haptik === 'schalter' ? '' : undefined} checked={an} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
         <span aria-hidden="true" className="relative h-[30px] w-[54px] shrink-0 rounded-[8px] bg-karte-hoch transition-colors peer-checked:bg-weg peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-weg after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-[6px] after:bg-leise after:transition-[transform,background-color] peer-checked:after:translate-x-6 peer-checked:after:bg-tinte" />
       </span>
     </label>
@@ -92,7 +90,8 @@ export function Segmente<T extends string>({ wert, onChange, wahl, name }: {
   name: string
 }) {
   return (
-    <div role="radiogroup" aria-label={name} className="flex rounded-[10px] bg-karte p-1">
+    <div role="radiogroup" aria-label={name} className="relative flex rounded-[10px] bg-karte p-1" style={{ '--n': wahl.findIndex((w) => w.wert === wert), '--zahl': wahl.length } as CSSProperties}>
+      <span aria-hidden="true" className="wahlfeld" />
       {wahl.map((w) => (
         <button
           key={w.wert}
@@ -100,8 +99,8 @@ export function Segmente<T extends string>({ wert, onChange, wahl, name }: {
           role="radio"
           aria-checked={wert === w.wert}
           aria-label={w.label}
-          onClick={() => { vibriere('tick'); onChange(w.wert) }}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2 text-[16px] transition-colors ${wert === w.wert ? 'bg-text font-semibold text-tinte' : 'text-leise hover:text-text'}`}
+          onClick={() => onChange(w.wert)}
+          className={`relative flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2 text-[16px] transition-colors ${wert === w.wert ? 'font-semibold text-tinte' : 'text-leise hover:text-text'}`}
         >
           {w.text}
           <Tipphaptik />
@@ -126,7 +125,7 @@ export function Reiter<T extends string>({ wert, onChange, wahl, name }: {
           type="button"
           role="radio"
           aria-checked={wert === w.wert}
-          onClick={() => { vibriere('tick'); onChange(w.wert) }}
+          onClick={() => onChange(w.wert)}
           className={`-mb-px min-h-11 border-b-[3px] pt-[3px] font-titel text-[18px] font-medium transition-colors knapp:min-h-[38px] ${wert === w.wert ? 'border-weg text-text' : 'border-transparent text-leise hover:text-text'}`}
         >
           {w.text}
@@ -157,6 +156,11 @@ export function Blatt({ titel, offen, onZu, children }: { titel: string; offen: 
   function raus() {
     const d = ref.current
     if (!d || matchMedia('(prefers-reduced-motion: reduce)').matches) return onZu()
+    try {
+      d.animate([{ opacity: 0 }], { duration: 170, fill: 'forwards', pseudoElement: '::backdrop' })
+    } catch {
+      // Ältere Browser blenden den Hintergrund nicht aus. Das Blatt schließt trotzdem.
+    }
     d.animate([{ transform: 'translateY(100%)' }], { duration: 170, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.then(onZu, onZu)
   }
   function wische(e: PointerEvent) {
@@ -195,8 +199,9 @@ export function Blatt({ titel, offen, onZu, children }: { titel: string; offen: 
       >
         <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-matt/60 breit:hidden" />
         <h2 className="text-[22px] leading-7 font-semibold">{titel}</h2>
-        <button type="button" onClick={raus} aria-label="Schließen" className="-mr-2 flex size-11 items-center justify-center rounded-full text-leise hover:bg-karte">
+        <button type="button" onClick={raus} aria-label="Schließen" className="-mr-2 flex size-11 items-center justify-center rounded-full text-leise transition-colors hover:bg-karte active:bg-karte-hoch">
           <X className="size-6" aria-hidden="true" />
+          <Tipphaptik />
         </button>
       </div>
       {children}
@@ -215,7 +220,8 @@ export function Auswahl<T extends string>({ name, wert, onChange, wahl }: {
   return (
     <div role="radiogroup" aria-label={name}>
       {wahl.map((w) => (
-        <label key={w.wert} className="group flex cursor-pointer items-stretch transition-colors hover:bg-karte/60 active:bg-karte">
+        // Auf dem iPhone trifft der Finger den Schalter für die Vibration statt des Auswahlfelds. Dann wählt die Zeile selbst.
+        <label key={w.wert} onClick={(e) => { if ((e.target as Element).closest('.tipphaptik')) onChange(w.wert) }} className="group flex cursor-pointer items-stretch transition-colors hover:bg-karte/60 active:bg-karte">
           <input type="radio" name={gruppe} checked={wert === w.wert} onChange={() => onChange(w.wert)} className="peer sr-only" />
           <span className="flex min-h-[58px] w-full items-center outline-offset-[-3px] peer-focus-visible:outline-3 peer-focus-visible:outline-weg">
             <span className="flex w-[58px] shrink-0 items-center justify-center self-stretch">
@@ -229,6 +235,7 @@ export function Auswahl<T extends string>({ name, wert, onChange, wahl }: {
               {w.rechts && <span className="shrink-0 text-right text-[15px] leading-[19px] text-leise tabular-nums">{w.rechts}</span>}
             </span>
           </span>
+          <Tipphaptik />
         </label>
       ))}
     </div>

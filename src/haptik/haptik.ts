@@ -45,6 +45,14 @@ export function vibriere(klang: Klang, verzoegerungMs = 0): void {
   else navigator.vibrate(MUSTER[klang])
 }
 
+/** Lässt auf Android jeden Knopf, Link und Schalter beim Antippen kurz spüren. Klänge danach haben ihr eigenes Muster. */
+export function tippenSpuerbarMachen(): void {
+  document.addEventListener('click', (e) => {
+    const ziel = (e.target as Element).closest?.('a, button, input')
+    if (ziel && !ziel.matches(':disabled')) vibriere('tick')
+  }, { capture: true })
+}
+
 // ---------- iPhone ----------
 
 export interface Tastbrett {

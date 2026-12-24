@@ -5,6 +5,7 @@ import { Zugsymbol } from '../brett/Zugsymbol'
 import type { Bewertung } from '../coach/einstufung'
 import { ZUG_SYMBOLE } from '../coach/symbole'
 import { sanDeutsch, zugInWorten } from '../game/notation'
+import { Tipphaptik } from '../haptik/Tipphaptik'
 
 export interface LeistenZug {
   zug: Move
@@ -19,6 +20,7 @@ function Blaettern({ richtung, onClick, disabled }: { richtung: 'vor' | 'zurueck
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-label={richtung === 'vor' ? 'Einen Zug weiter' : 'Einen Zug zurückblättern'} className="flex w-12 shrink-0 items-center justify-center text-text hover:bg-karte active:bg-karte-hoch disabled:text-matt">
       <Icon aria-hidden="true" className="size-6" strokeWidth={2.2} />
+      {!disabled && <Tipphaptik />}
     </button>
   )
 }

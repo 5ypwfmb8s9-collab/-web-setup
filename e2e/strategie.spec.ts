@@ -52,8 +52,8 @@ test('Plan erkennen, Zug finden und sehen, wohin es geht', async ({ page }) => {
 
   await knopf(page, 'Zurück').click()
   await expect(page.getByRole('radio', { name: 'Strategie' })).toBeChecked()
-  await expect(page.getByRole('link', { name: /^Figuren entwickeln/ }).getByLabel(/^1 von \d+ geschafft$/)).toBeVisible()
-  await expect(page.getByRole('link', { name: /^König sichern/ }).getByLabel(/^0 von \d+ geschafft$/)).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Figuren entwickeln 1 von \d+ geschafft$/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'König sichern', exact: true })).toBeVisible()
 })
 
 test('Falscher Plan und falscher Zug werden erklärt, Tipps führen zur Lösung', async ({ page }) => {
