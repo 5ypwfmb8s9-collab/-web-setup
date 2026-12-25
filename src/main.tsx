@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { ursprungMerken } from './bausteine/bewegung'
 import { figurenVorladen } from './brett/figuren'
 import { netzStarten } from './engine/netzLader'
 import { tippenSpuerbarMachen } from './haptik/haptik'
@@ -35,6 +36,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 installierenVorbereiten()
 tonFreischalten()
 tippenSpuerbarMachen()
+ursprungMerken()
 navigationStarten()
 figurenVorladen()
 

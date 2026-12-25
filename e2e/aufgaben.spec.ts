@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { anDerReihe, aufgabeAufDemBrett, brett, expect, feld, fen, knopf, loese, oeffne, spieleFalsch, spieleUci, test, tippe, ueberbreite } from './hilfe'
+import { anDerReihe, aufgabeAufDemBrett, brett, expect, feld, fen, knopf, loese, oeffne, spieleFalsch, spieleUci, sucheOeffnen, test, tippe, ueberbreite } from './hilfe'
 
 const wertung = async (page: Page) => Number((await page.getByText(/^Deine Wertung: \d+$/).innerText()).replace(/\D/g, ''))
 
@@ -49,7 +49,7 @@ test('Taktik nach Eröffnung: suchen, lösen, und die gelernte Eröffnung steht 
   await expect(page.getByRole('heading', { name: 'Deine Eröffnungen' })).toBeVisible()
   await expect(page.locator('a[href*="/aufgaben/e/"]').first()).toContainText('Italienische Partie')
 
-  await page.getByRole('searchbox', { name: 'Eröffnung suchen' }).fill('wiener')
+  await (await sucheOeffnen(page)).fill('wiener')
   await page.getByRole('link', { name: /^Wiener Partie/ }).click()
   const erste = await aufgabeAufDemBrett(page)
   expect(erste.eroeffnung).toBe('Wiener Partie')

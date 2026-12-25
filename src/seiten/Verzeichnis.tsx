@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import { Check, Compass, Target } from 'lucide-react'
-import { Segmente, Suchfeld } from '../bausteine/Bedienung'
+import { Segmente } from '../bausteine/Bedienung'
 import { Randzug } from '../bausteine/LinienRaster'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
@@ -44,11 +44,10 @@ function Familien({ familien }: { familien: Familie[] }) {
     setWahl(gemerkt)
   }
   return (
-    <Unterseite titel="Alle Eröffnungen" ziel="/lernen/eroeffnungen">
-      <Suchfeld name="Eröffnung suchen" platzhalter="Name oder Züge, z. B. e4 c5" wert={text} onChange={(neu) => waehle({ text: neu })} />
+    <Unterseite titel="Alle Eröffnungen" ziel="/lernen/eroeffnungen" suche={{ name: 'Eröffnung suchen', platzhalter: 'Name oder Züge wie e4 c5', wert: text, onChange: (neu) => waehle({ text: neu }) }}>
       {text.trim() ? <Treffer text={text} /> : (
         <>
-          <div className="mt-4"><Segmente name="Erster Zug" wert={anfang} onChange={(neu) => waehle({ anfang: neu })} wahl={[{ wert: 'e4', text: '1. e4' }, { wert: 'd4', text: '1. d4' }, { wert: 'rest', text: 'Andere' }]} /></div>
+          <Segmente name="Erster Zug" wert={anfang} onChange={(neu) => waehle({ anfang: neu })} wahl={[{ wert: 'e4', text: '1. e4' }, { wert: 'd4', text: '1. d4' }, { wert: 'rest', text: 'Andere' }]} />
           <Liste className="mt-3">
             {familien.filter((f) => anfangVon(f) === anfang).map((f) => {
               const n = f.eintraege.filter((e) => gelernt.has(e.id)).length
@@ -72,6 +71,11 @@ function Familien({ familien }: { familien: Familie[] }) {
 
 export function Zugfeld({ e, gelernt }: { e: Eintrag; gelernt: boolean }) {
   return gelernt ? <Check className="size-7" strokeWidth={2.6} /> : <Randzug san={e.zuege[e.laenge - 1]} farbe={seiteVon(e)} />
+}
+
+/** Eine Variante mit dem Namen ihrer Eröffnung, für Listen quer durch das Verzeichnis. */
+export function EintragZeile({ e, gelernt }: { e: Eintrag; gelernt: boolean }) {
+  return <Zeile feld={<Zugfeld e={e} gelernt={gelernt} />} titel={e.variante || e.familie} text={`${e.variante ? `${e.familie}: ` : ''}${zugfolge(e.zuege.slice(0, e.laenge))}`} zu={adresseZu(e)} />
 }
 
 /** Eine Eröffnung mit allen Varianten. Varianten mit eigenen Untervarianten bekommen einen Abschnitt. */
@@ -137,7 +141,7 @@ export function Treffer({ text, kurse = [] }: { text: string; kurse?: ReactNode[
   const anzahl = treffer.length + kurse.length
   return (
     <div>
-      <p role="status" className="mt-4 mb-1 text-[15px] leading-5 text-leise">
+      <p role="status" className="mb-2.5 text-[15px] leading-5 text-leise">
         {!verzeichnis ? (gestoert ? 'Die Eröffnungen ließen sich nicht laden. Prüf deine Verbindung.' : 'Eröffnungen werden geladen …')
           : anzahl === 0 ? 'Nichts gefunden. Such nach einem Teil des Namens wie „drachen“ oder nach Zügen wie „e4 c5 Sf3“.'
             : treffer.length > TREFFER_MAX ? `${anzahl} Treffer, die ersten ${TREFFER_MAX} stehen hier.` : anzahl === 1 ? '1 Treffer' : `${anzahl} Treffer`}
@@ -147,9 +151,7 @@ export function Treffer({ text, kurse = [] }: { text: string; kurse?: ReactNode[
         <>
           {kurse.length > 0 && <Ueberschrift>Alle Eröffnungen</Ueberschrift>}
           <Liste>
-            {treffer.slice(0, TREFFER_MAX).map((e) => (
-              <Zeile key={e.id} feld={<Zugfeld e={e} gelernt={gelernt.has(e.id)} />} titel={e.variante || e.familie} text={`${e.variante ? `${e.familie}: ` : ''}${zugfolge(e.zuege.slice(0, e.laenge))}`} zu={adresseZu(e)} />
-            ))}
+            {treffer.slice(0, TREFFER_MAX).map((e) => <EintragZeile key={e.id} e={e} gelernt={gelernt.has(e.id)} />)}
           </Liste>
         </>
       )}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Chess, type Move } from 'chess.js'
 import { ArrowLeftRight, BookOpen, Check, CircleCheck, CircleX, Compass, Eye, Pencil, RotateCcw, Swords, Target, Undo2 } from 'lucide-react'
 import { Knopf } from '../bausteine/Bedienung'
+import { Herz } from '../bausteine/Herz'
 import { Randzug } from '../bausteine/LinienRaster'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { BrettSeite, Kopf, Unterseite, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
@@ -13,6 +14,7 @@ import { grundZu } from '../eroeffnung/gruende'
 import { ideeZu } from '../eroeffnung/ideen'
 import { KURSE, kennungDer, schritte, zuegeDer, type Kurs } from '../eroeffnung/kurse'
 import { adresseZu, kennungZu, merkeGelernt } from '../eroeffnung/lernstand'
+import { lieblingEintrag, lieblingKurs, setzeLiebling } from '../eroeffnung/lieblinge'
 import { eintragDer, idAus, kursZu, kurzVon, ladeVerzeichnis, lernSeite, risiko, seiteVon, useVerzeichnis, type Eintrag, type Verzeichnis } from '../eroeffnung/verzeichnis'
 import { sanDeutsch, spieleUci } from '../game/notation'
 import { gehe, useOrt } from '../navigation'
@@ -37,6 +39,8 @@ interface Andere {
 interface Uebung {
   /** Unter dieser Kennung zählt die Variante als gelernt. */
   kennung: string
+  /** Diese Kennung merkt sich das Herz: den ganzen Kurs oder den Eintrag, egal mit welcher Seite. */
+  liebling: string
   titel: string
   unter: string
   /** Diese Seite übst du. */
@@ -78,6 +82,7 @@ function KursUeben({ k, linie, gelernt }: { k: Kurs; linie: number; gelernt: str
     <Training
       u={{
         kennung: kennungDer(k, linie),
+        liebling: lieblingKurs(k),
         titel: k.name,
         unter: k.linien.length > 1 ? `Variante ${linie + 1} von ${k.linien.length}: ${l.titel}` : l.titel,
         farbe: k.farbe,
@@ -145,6 +150,7 @@ function LinieUeben({ e, v, farbe }: { e: Eintrag; v: Verzeichnis; farbe: 'w' | 
     <Training
       u={{
         kennung: kennungZu(e, farbe),
+        liebling: lieblingEintrag(e),
         titel: e.familie,
         unter: `${e.variante ? `${e.variante}, ` : ''}mit ${farbe === 'w' ? 'Weiß' : 'Schwarz'}`,
         farbe,
@@ -170,6 +176,7 @@ type Rueckmeldung = { zug: Move; aufBrett: boolean; theorie: string | null }
 function Training({ u }: { u: Uebung }) {
   const { zuege, gruende, farbe } = u
   const gelernt = useEinstellung('eroeffnungen')
+  const liebling = useEinstellung('lieblinge').includes(u.liebling)
   const [n, setN] = useState(0)
   /** Mit Pfeil und Erklärung, danach aus dem Kopf. Was schon gelernt ist, beginnt gleich ohne Pfeile. */
   const [zeigen, setZeigen] = useState(() => !gelernt.includes(u.kennung))
@@ -254,7 +261,7 @@ function Training({ u }: { u: Uebung }) {
   return (
     <>
       <BrettSeite
-        kopf={<Kopf titel={u.titel} unter={u.unter} ziel={u.oben} />}
+        kopf={<Kopf titel={u.titel} unter={u.unter} ziel={u.oben} neben={<Herz name="Lieblingseröffnung" an={liebling} onChange={(an) => setzeLiebling(u.liebling, an)} />} />}
         brett={(
           <Brett
             fen={fen}

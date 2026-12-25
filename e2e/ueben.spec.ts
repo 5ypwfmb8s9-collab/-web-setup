@@ -1,6 +1,6 @@
 // Eigene Fehler als Aufgaben, Eröffnungen von Anfang an und Weiterspielen aus einer früheren Stellung.
 import type { Page } from '@playwright/test'
-import { anDerReihe, brett, expect, knopf, oeffne, starte, test, tippe, wechsle, ziehe } from './hilfe'
+import { anDerReihe, brett, expect, knopf, oeffne, starte, sucheOeffnen, test, tippe, wechsle, ziehe } from './hilfe'
 
 const amZug = (page: Page, zug: number) => expect(brett(page)).toHaveAttribute('data-fen', new RegExp(` w .* ${zug}$`), { timeout: 20_000 })
 
@@ -122,11 +122,12 @@ test('Von der Grundstellung aus erkunden, üben und gegen Stockfish weiterspiele
 
 test('Eröffnungen nach Namen und nach Zügen suchen', async ({ page }) => {
   await oeffne(page, '/lernen/eroeffnungen')
-  const suche = page.getByRole('searchbox', { name: 'Eröffnung suchen' })
+  const suche = await sucheOeffnen(page)
   // Auf der Übersicht stehen die Kurse zuerst, auch wenn nur eine ihrer Varianten passt.
   await suche.fill('leningrad')
   await expect(page.getByRole('link', { name: /Holländische Verteidigung/ }).first()).toHaveAttribute('href', /^#\/lernen\/eroeffnung\/hollaendisch\/\d$/)
   await wechsle(page, '/lernen/verzeichnis')
+  await sucheOeffnen(page)
   await suche.fill('ruy lopez')
   await expect(page.getByRole('link', { name: /^Spanische Partie/ }).first()).toBeVisible()
   await suche.fill('gibt es nicht')
@@ -136,7 +137,7 @@ test('Eröffnungen nach Namen und nach Zügen suchen', async ({ page }) => {
   // Damiano ist riskant. Deshalb lernt man, wie Weiß das ausnutzt, und die App sagt es dazu.
   await expect(page.getByText('Damiano-Verteidigung, mit Weiß')).toBeVisible()
   await expect(page.getByText(/Stockfish sieht Schwarz hier etwa \d,\d Bauern im Nachteil/)).toBeVisible()
-  // Zurück steht die Suche noch da.
+  // Zurück ist die Suche noch offen, und der Text steht darin.
   await knopf(page, 'Zurück').click()
   await expect(suche).toHaveValue('1. e4 e5 2. Sf3 f6')
   await knopf(page, 'Suche leeren').click()

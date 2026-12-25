@@ -143,6 +143,29 @@ export async function ziehe(page: Page, von: string, nach: string, finger: boole
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
+/** Hält einen Knopf `ms` lang gedrückt, auf dem Handy mit dem Finger, sonst mit der Maus. */
+export async function halte(page: Page, ziel: Locator, finger: boolean, ms = 1000): Promise<void> {
+  // hover() wartet, bis der Knopf ruht, zum Beispiel nach dem Öffnen eines Menüs.
+  await ziel.hover()
+  if (!finger) {
+    await page.mouse.down()
+    await page.waitForTimeout(ms)
+    await page.mouse.up()
+    return
+  }
+  const k = (await ziel.boundingBox())!
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: k.x + k.width / 2, y: k.y + k.height / 2 }] })
+  await page.waitForTimeout(ms)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
+/** Klappt die Suche im Kopf der Seite auf und gibt ihr Feld zurück. */
+export async function sucheOeffnen(page: Page): Promise<Locator> {
+  await knopf(page, 'Eröffnung suchen').click()
+  return page.getByRole('searchbox', { name: 'Eröffnung suchen' })
+}
+
 /** Wartet, bis du am Zug bist und die neue Seite fertig hereingeglitten ist. */
 export async function anDerReihe(page: Page): Promise<void> {
   await expect(page.locator('html[data-wechsel]')).toHaveCount(0)

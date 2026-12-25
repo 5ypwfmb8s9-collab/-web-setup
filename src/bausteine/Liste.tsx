@@ -21,7 +21,7 @@ export function Randfeld({ children }: { children: ReactNode }) {
   return <span aria-hidden="true" className="randfeld flex w-[58px] shrink-0 items-center justify-center self-stretch">{children}</span>
 }
 
-interface ZeileProps {
+interface InhaltProps {
   icon?: LucideIcon
   /** Eigener Inhalt für das Randfeld, z. B. eine Figur oder eine Nummer. */
   feld?: ReactNode
@@ -31,14 +31,13 @@ interface ZeileProps {
   wert?: ReactNode
   /** Was beim Antippen geschieht, z. B. „Lösen“. Steht rechts statt des Pfeils. */
   aktion?: string
-  zu?: string
-  onClick?: () => void
   pfeil?: boolean
 }
 
-export function Zeile({ icon: Icon, feld, titel, text, wert, aktion, zu, onClick, pfeil }: ZeileProps) {
+/** Randfeld, Beschriftung und Wert einer Zeile, ohne den Knopf darum. */
+export function Zeileninhalt({ icon: Icon, feld, titel, text, wert, aktion, pfeil }: InhaltProps) {
   const rand = feld ?? (Icon && <Icon strokeWidth={1.9} className="size-6" />)
-  const inhalt = (
+  return (
     <>
       {rand !== undefined && <Randfeld>{rand}</Randfeld>}
       <span className={`flex min-w-0 flex-1 items-center gap-3 border-linie py-2.5 pr-4 group-not-first:border-t ${rand !== undefined ? 'ml-4' : 'pl-4 breit:pl-0'}`}>
@@ -48,10 +47,14 @@ export function Zeile({ icon: Icon, feld, titel, text, wert, aktion, zu, onClick
         </span>
         {wert !== undefined && <span className="shrink-0 text-[15.5px] text-leise tabular-nums">{wert}</span>}
         {aktion && <span className="shrink-0 text-[15.5px] font-medium text-weg">{aktion}</span>}
-        {(pfeil ?? Boolean((zu || onClick) && !aktion)) && <ChevronRight aria-hidden="true" className="-mr-1.5 size-5 shrink-0 text-matt" strokeWidth={2} />}
+        {pfeil && <ChevronRight aria-hidden="true" className="-mr-1.5 size-5 shrink-0 text-matt" strokeWidth={2} />}
       </span>
     </>
   )
+}
+
+export function Zeile({ zu, onClick, ...rest }: InhaltProps & { zu?: string; onClick?: () => void }) {
+  const inhalt = <Zeileninhalt {...rest} pfeil={rest.pfeil ?? Boolean((zu || onClick) && !rest.aktion)} />
   const klasse = 'group flex min-h-[58px] w-full items-stretch text-left'
   if (zu) {
     return (

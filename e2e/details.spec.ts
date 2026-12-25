@@ -1,6 +1,6 @@
 // Was sich wie eine App anfühlen soll: Kopf, Tagesziel, Aufstellung, Partieende.
 import type { Page } from '@playwright/test'
-import { anDerReihe, expect, figurAuf, knopf, oeffne, starte, test, tippe, wechsle } from './hilfe'
+import { anDerReihe, expect, figurAuf, halte, knopf, oeffne, starte, test, tippe, wechsle } from './hilfe'
 
 const taktik = (vorTagen: number, n = 1) => Array.from({ length: n }, (_, i) => ({ zeit: new Date(Date.now() - vorTagen * 86_400_000 - i * 1000).toISOString(), typ: 'taktik' as const, thema: 'fork', themen: ['fork'], richtig: true, raetselId: `x${i}` }))
 
@@ -40,23 +40,22 @@ test('Ein erreichtes Ziel stellt eine Figur auf, und eine Meldung sagt es', asyn
   await tippe(page, 'e2', 'e4')
   await anDerReihe(page)
   await knopf(page, 'Menü').click()
-  await knopf(page, 'Aufgeben').click()
-  await knopf(page, 'Noch einmal tippen: aufgeben').click()
+  await page.getByRole('button', { name: /^Aufgeben/ }).click()
+  await page.getByRole('button', { name: /^Aufgeben.*erneut tippen$/ }).click()
   await expect(page.getByText('Ziel erreicht: Erste Partie')).toBeVisible()
   await expect(page.getByText('Ziel erreicht: Erste Partie')).toHaveCount(0, { timeout: 10_000 })
   await wechsle(page, '/fortschritt')
   await expect(aufstellung.getByRole('button', { name: /^Bauer c2/ })).toHaveAccessibleName(/erreicht$/)
 })
 
-test('Am Ende der Partie legt sich der besiegte König hin, und die eigenen Züge sind gezählt', async ({ page }) => {
+test('Am Ende der Partie legt sich der besiegte König hin, und die eigenen Züge sind gezählt', async ({ page, isMobile }) => {
   await starte(page)
   await tippe(page, 'e2', 'e4')
   await anDerReihe(page)
   await expect(page.locator('.brett [data-symbol-feld="e4"]')).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('[data-gefallen]')).toHaveCount(0)
   await knopf(page, 'Menü').click()
-  await knopf(page, 'Aufgeben').click()
-  await knopf(page, 'Noch einmal tippen: aufgeben').click()
+  await halte(page, page.getByRole('button', { name: /^Aufgeben/ }), isMobile)
   await expect(figurAuf(page, 'e1')).toHaveAttribute('data-gefallen', '')
   await expect(page.locator('[data-gefallen]')).toHaveCount(1)
   const ergebnis = page.getByRole('region', { name: 'Ergebnis' })

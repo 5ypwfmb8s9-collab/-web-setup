@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { VOLL_BYTES } from '../src/engine/netz'
 import { GUT, SCHLUESSEL, stelleNach } from './claude'
-import { anDerReihe, aufgabeAufDemBrett, coach, expect, knopf, loese, oeffne, planOeffnen, starte, test as basis, tippe, wechsle } from './hilfe'
+import { anDerReihe, aufgabeAufDemBrett, coach, expect, halte, knopf, loese, oeffne, planOeffnen, starte, test as basis, tippe, wechsle } from './hilfe'
 import { BAU, pages, type Pages } from './pages'
 
 const test = basis.extend<{ server: Pages }>({
@@ -88,7 +88,10 @@ test('Große Fassung von Stockfish: laden, ohne Internet damit rechnen, wieder l
   await oeffne(page, '/mehr/stockfish')
   await bereitFuerOffline(page)
   await knopf(page, 'Große Fassung laden (95 MB)').click()
-  await expect(page.getByText('Liegt auf deinem Gerät.')).toBeVisible({ timeout: 30_000 })
+  // Der volle Balken endet mit einem Haken, erst danach steht dort das Löschen.
+  await expect(page.getByText('Der Coach rechnet ab jetzt damit.')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Liegt auf deinem Gerät.')).toBeVisible()
+  await expect(knopf(page, 'Große Fassung löschen')).toBeVisible()
   await expect(page.getByRole('radio', { name: /^Große Fassung/ })).toBeChecked()
   expect(server.anfragen.filter((a) => a === 'engine/stockfish-voll.wasm')).toHaveLength(1)
   await server.aus()
@@ -101,7 +104,7 @@ test('Große Fassung von Stockfish: laden, ohne Internet damit rechnen, wieder l
   await rechnetNurMit(page, 'stockfish-gross.js')
 
   await wechsle(page, '/mehr/stockfish')
-  await knopf(page, 'Große Fassung löschen').click()
+  await halte(page, knopf(page, 'Große Fassung löschen'), true)
   await expect(knopf(page, 'Große Fassung laden (95 MB)')).toBeVisible()
   expect((await speicher(page)).filter((n) => n.startsWith('zentrum-netz'))).toEqual([])
   await wechsle(page, '/partie')

@@ -1,17 +1,18 @@
 import { useState, type ReactNode } from 'react'
 import { BookOpen, Check, Repeat } from 'lucide-react'
 import { DEFAULT_POSITION } from 'chess.js'
-import { Segmente, Suchfeld } from '../bausteine/Bedienung'
+import { Segmente } from '../bausteine/Bedienung'
 import { Liste, Ueberschrift, Zeile } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
 import { Verweis } from '../bausteine/Verweis'
 import { MiniBrett } from '../brett/MiniBrett'
 import { GRUPPEN, KURSE, kennungDer, schritte, type Kurs } from '../eroeffnung/kurse'
 import { ausVerzeichnis, naechsteWiederholung } from '../eroeffnung/lernstand'
+import { lieblingeAus } from '../eroeffnung/lieblinge'
 import { einfach, suchtext, useVerzeichnis } from '../eroeffnung/verzeichnis'
 import { sanDeutsch } from '../game/notation'
 import { useEinstellung } from '../speicher/einstellungen'
-import { Treffer } from './Verzeichnis'
+import { EintragZeile, Treffer } from './Verzeichnis'
 
 /** Bleibt bis zum Schließen der App erhalten, damit man nach einer Eröffnung dort weitersucht. */
 let gemerkt: { farbe: 'w' | 'b'; text: string } = { farbe: 'w', text: '' }
@@ -19,6 +20,7 @@ let gemerkt: { farbe: 'w' | 'b'; text: string } = { farbe: 'w', text: '' }
 export function Eroeffnungen() {
   const gelernt = useEinstellung('eroeffnungen')
   const { verzeichnis } = useVerzeichnis()
+  const lieblinge = lieblingeAus(useEinstellung('lieblinge'), verzeichnis)
   const [{ farbe, text }, setWahl] = useState(gemerkt)
   const waehle = (neu: Partial<typeof gemerkt>) => {
     gemerkt = { ...gemerkt, ...neu }
@@ -27,11 +29,10 @@ export function Eroeffnungen() {
   const wiederholung = naechsteWiederholung(gelernt, verzeichnis)
   const gruppen = (Object.keys(GRUPPEN) as (keyof typeof GRUPPEN)[]).filter((g) => KURSE.some((k) => k.gruppe === g && k.farbe === farbe))
   return (
-    <Unterseite titel="Eröffnungen" ziel="/lernen">
-      <Suchfeld name="Eröffnung suchen" platzhalter="Name oder Züge, z. B. e4 c5" wert={text} onChange={(neu) => waehle({ text: neu })} />
+    <Unterseite titel="Eröffnungen" ziel="/lernen" suche={{ name: 'Eröffnung suchen', platzhalter: 'Name oder Züge wie e4 c5', wert: text, onChange: (neu) => waehle({ text: neu }) }}>
       {text.trim() ? <Treffer text={text} kurse={kursTreffer(text, gelernt)} /> : (
         <>
-          <Verweis zu="/lernen/erkunden" className="-mx-4 mt-4 flex items-stretch bg-karte transition-colors hover:bg-karte-hoch active:bg-karte-hoch breit:mx-0">
+          <Verweis zu="/lernen/erkunden" className="-mx-4 flex items-stretch bg-karte transition-colors hover:bg-karte-hoch active:bg-karte-hoch breit:mx-0">
             <MiniBrett fen={DEFAULT_POSITION} className="w-[42%] max-w-[230px] shrink-0" />
             <span className="flex min-w-0 flex-1 flex-col p-4">
               <span className="font-titel text-[21px] leading-[25px] font-semibold">Selbst ausprobieren</span>
@@ -49,6 +50,16 @@ export function Eroeffnungen() {
               zu="/lernen/verzeichnis"
             />
           </Liste>
+
+          {lieblinge.length > 0 && (
+            <section aria-label="Deine Lieblinge">
+              <Ueberschrift>Deine Lieblinge</Ueberschrift>
+              <Liste>
+                {lieblinge.map((l) => ('kurs' in l ? <KursZeile key={l.kurs.id} k={l.kurs} gelernt={gelernt} />
+                  : <EintragZeile key={l.eintrag.id} e={l.eintrag} gelernt={ausVerzeichnis(gelernt).has(l.eintrag.id)} />))}
+              </Liste>
+            </section>
+          )}
 
           <Ueberschrift>Zug für Zug erklärt</Ueberschrift>
           <Segmente name="Seite" wert={farbe} onChange={(neu) => waehle({ farbe: neu })} wahl={[{ wert: 'w', text: 'Mit Weiß' }, { wert: 'b', text: 'Mit Schwarz' }]} />

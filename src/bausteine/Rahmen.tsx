@@ -5,6 +5,7 @@ import { faellige } from '../fehler/gedaechtnis'
 import { Tipphaptik } from '../haptik/Tipphaptik'
 import { gehe, rolleZumAnfang, tabVon, useOrt, zurueck, type Tab } from '../navigation'
 import { useEinstellung } from '../speicher/einstellungen'
+import { Suche, type Suchangaben } from './Suche'
 import { Verweis } from './Verweis'
 
 const TABS: { tab: Tab; pfad: string; text: string; icon: LucideIcon }[] = [
@@ -123,14 +124,15 @@ export function Kopf({ bild, titel, unter, ziel, neben, onZurueck }: { bild?: Re
 }
 
 /** Unterseite, die normal rollt (Einstellungen, Verlauf). Der Titel steht in der Mitte, die Linie kommt erst beim Rollen. */
-export function Unterseite({ titel, ziel, children }: { titel: string; ziel: string; children: ReactNode }) {
+export function Unterseite({ titel, ziel, suche, children }: { titel: string; ziel: string; suche?: Suchangaben; children: ReactNode }) {
   const gerollt = useSyncExternalStore(beobachteRollen, () => window.scrollY > 4)
   return (
     <div className="min-h-dvh">
       <div className={`sticky top-0 z-20 border-b bg-grund/90 pt-[var(--oben)] backdrop-blur-lg transition-colors duration-150 ${gerollt ? 'border-linie' : 'border-transparent'}`}>
-        <header className="mx-auto flex h-12 max-w-[672px] items-center px-1.5">
+        <header className="relative mx-auto flex h-12 max-w-[672px] items-center px-1.5">
           <ZurueckKnopf onClick={() => zurueck(ziel)} />
-          <h1 className="min-w-0 flex-1 truncate pr-11 text-center text-[19px] leading-[23px] font-semibold">{titel}</h1>
+          <h1 className={`min-w-0 flex-1 truncate text-center text-[19px] leading-[23px] font-semibold ${suche ? '' : 'pr-11'}`}>{titel}</h1>
+          {suche && <Suche {...suche} />}
         </header>
       </div>
       <main className="mx-auto w-full max-w-[660px] px-4 pt-2 pb-[calc(var(--unten)+88px)] breit:pb-14">{children}</main>

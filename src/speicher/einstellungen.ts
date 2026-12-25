@@ -33,6 +33,8 @@ export interface Einstellungen {
   eigeneFehler: Eigenfehler[]
   /** Eröffnungen, die ohne Hilfe nachgespielt wurden, als „kennung:linie“. */
   eroeffnungen: string[]
+  /** Eröffnungen mit Herz, die neueste zuerst, siehe src/eroeffnung/lieblinge.ts. */
+  lieblinge: string[]
   /** Sterne je geschafftem Level, siehe src/level. */
   level: Record<number, number>
   /** Angefangene Level nach Nummer. */
@@ -65,6 +67,7 @@ export const STANDARD: Einstellungen = {
   laufendePartie: null,
   eigeneFehler: [],
   eroeffnungen: [],
+  lieblinge: [],
   level: {},
   levelLauf: {},
 }

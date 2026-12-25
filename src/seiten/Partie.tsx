@@ -4,6 +4,7 @@ import { Ellipsis, Grid2x2, Lightbulb, Pencil, Undo2 } from 'lucide-react'
 import { Knopf, Reiter } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { BrettSeite, Knopfleiste, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
+import { Uebergabe } from '../bausteine/Uebergabe'
 import { Brett, type Pfeil } from '../brett/Brett'
 import { figurBild } from '../brett/figuren'
 import { useStift } from '../brett/stift'
@@ -33,6 +34,7 @@ import { LernFrage } from '../partie/LernFrage'
 import { PartieMenue } from '../partie/PartieMenue'
 import { planZu } from '../partie/plan'
 import { PlanTafel } from '../partie/PlanTafel'
+import { PlanUmriss } from '../partie/PlanUmriss'
 import { warumUnerlaubt } from '../partie/regeln'
 import { partie, useEngineStatus, usePartie } from '../partie/laufend'
 import { stellungAus, type PartieEnde, type PartieZustand } from '../partie/steuerung'
@@ -120,10 +122,12 @@ function Partie({ z }: { z: PartieZustand }) {
   const [erklaert, setErklaert] = useState<{ stellung: string; ideen: Ideen; tiefe: number } | null>(null)
   const hier = erklaert?.stellung === stellung ? erklaert : null
   const ideen = v && fest?.stellung === stellung ? fest.ideen : (hier?.ideen ?? frisch)
+  /** Dieselben Ideen, sobald es wirklich welche gibt. */
+  const plan = ideen && ideen.ideen.length > 0 ? ideen : null
   const gewaehlt = Math.max(0, ideen?.ideen.findIndex((i) => i.folge[0].uci === ideeUci) ?? 0)
   // Der Plan gehört zu genau den Zügen, die daneben stehen.
   const bisher = useMemo(() => z.zuege.slice(0, gezeigt), [z.zuege, gezeigt])
-  const kurs = useMemo(() => (ideen && ideen.ideen.length > 0 ? planZu(stellung, bisher, { varianten: ideen.ideen.map((i) => i.zeile) }) : null), [ideen, stellung, bisher])
+  const kurs = useMemo(() => (plan ? planZu(stellung, bisher, { varianten: plan.ideen.map((i) => i.zeile) }) : null), [plan, stellung, bisher])
   const drohung = live ? z.drohung : partie.drohungNach(gezeigt)
   const absicht = useMemo(() => {
     const fenGegner = drohung && stellungFuerDrohung(new Chess(stellung))
@@ -378,34 +382,35 @@ function Partie({ z }: { z: PartieZustand }) {
                   onFertig={() => { setFrageFertig(anzahl); setFrageOffen(null) }}
                 />
               ) : reiter === 'naechste' && !z.ende ? (
-                ideen && ideen.ideen.length > 0 ? (
-                  <PlanTafel
-                    fen={stellung}
-                    kurs={kurs}
-                    ideen={ideen}
-                    gewaehlt={gewaehlt}
-                    onIdee={(i) => { vorschau.schliesse(); setIdeeUci(ideen.ideen[i].folge[0].uci) }}
-                    schritt={v?.schritt ?? 0}
-                    onSchritt={schritteDerIdee}
-                    ich={ich}
-                    vorzug={z.zuege[gezeigt - 1]}
-                    laeuft={vorschau.laeuft}
-                    absicht={absicht}
-                    absichtAn={absichtAn}
-                    onAbsicht={() => { vorschau.schliesse(); setAbsichtBei(absichtAn ? null : stellung) }}
-                    eroeffnung={eroeffnung}
-                    niveau={niveau}
-                    ki={kiPlan}
-                    onAbspielen={() => {
-                      if (!v) setFest({ stellung, ideen })
-                      vorschau.abspielen(ideen.ideen[gewaehlt].folge)
-                    }}
-                  />
+                !plan && (!live || z.stoerung) ? (
+                  <p className="text-[16px] leading-[22px] text-leise">{live ? 'Dein Plan kommt, sobald Stockfish wieder antwortet.' : 'In dieser Stellung war Stockfish am Zug.'}</p>
                 ) : (
-                  <p className="flex items-center gap-2.5 text-[16px] leading-[22px] text-leise">
-                    {live ? (amZug ? 'Stockfish sucht die besten Züge für dich' : 'Gleich siehst du hier deine besten Ideen. Stockfish ist noch am Zug') : 'In dieser Stellung war Stockfish am Zug.'}
-                    {live && <Denkpunkte />}
-                  </p>
+                  <Uebergabe da={plan !== null} umriss={<PlanUmriss />} ansage={amZug ? 'Stockfish sucht die besten Züge für dich.' : 'Stockfish ist noch am Zug.'}>
+                    {plan && (
+                      <PlanTafel
+                        fen={stellung}
+                        kurs={kurs}
+                        ideen={plan}
+                        gewaehlt={gewaehlt}
+                        onIdee={(i) => { vorschau.schliesse(); setIdeeUci(plan.ideen[i].folge[0].uci) }}
+                        schritt={v?.schritt ?? 0}
+                        onSchritt={schritteDerIdee}
+                        ich={ich}
+                        vorzug={z.zuege[gezeigt - 1]}
+                        laeuft={vorschau.laeuft}
+                        absicht={absicht}
+                        absichtAn={absichtAn}
+                        onAbsicht={() => { vorschau.schliesse(); setAbsichtBei(absichtAn ? null : stellung) }}
+                        eroeffnung={eroeffnung}
+                        niveau={niveau}
+                        ki={kiPlan}
+                        onAbspielen={() => {
+                          if (!v) setFest({ stellung, ideen: plan })
+                          vorschau.abspielen(plan.ideen[gewaehlt].folge)
+                        }}
+                      />
+                    )}
+                  </Uebergabe>
                 )
               ) : besprochen !== null ? (
                 <>

@@ -2,7 +2,7 @@
 // Was sendet die App, und wie geht sie mit guten, falschen und ausbleibenden Antworten um?
 import type { Page } from '@playwright/test'
 import { GUT, SCHLUESSEL, stelleNach } from './claude'
-import { aufgabeAufDemBrett, anDerReihe, coach, expect, knopf, loese, oeffne, schalte, starte, test, tippe, wechsle } from './hilfe'
+import { aufgabeAufDemBrett, anDerReihe, coach, expect, halte, knopf, loese, oeffne, schalte, starte, test, tippe, wechsle } from './hilfe'
 
 const eingerichtet = (automatisch = true) => ({ einstellungen: { ki: { schluessel: SCHLUESSEL, automatisch } } })
 const stand = (page: Page) => coach(page).locator('[data-ki]')
@@ -21,7 +21,7 @@ test('Ohne Schlüssel: volle Erklärung vom eigenen Coach und keine Anfrage an C
   expect(claude.anfragen).toHaveLength(0)
 })
 
-test('Schlüssel eingeben: Tippfehler bleiben auf dem Gerät, falsche werden abgelehnt, richtige gespeichert', async ({ page, erlaubteMeldungen }) => {
+test('Schlüssel eingeben: Tippfehler bleiben auf dem Gerät, falsche werden abgelehnt, richtige gespeichert', async ({ page, isMobile, erlaubteMeldungen }) => {
   erlaubteMeldungen.push(/status of 401/)
   const claude = await stelleNach(page, '401')
   await oeffne(page, '/mehr/ki')
@@ -46,7 +46,10 @@ test('Schlüssel eingeben: Tippfehler bleiben auf dem Gerät, falsche werden abg
 
   await page.reload()
   await expect(page.getByText('Eingerichtet')).toBeVisible()
+  // Ein Tippen allein entfernt nichts.
   await knopf(page, 'Entfernen').click()
+  await expect(page.getByText('Halten oder erneut tippen')).toBeVisible()
+  await halte(page, knopf(page, 'Entfernen'), isMobile)
   await expect(eingabe).toBeVisible()
 })
 

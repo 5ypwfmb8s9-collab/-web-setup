@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { CircleCheck, Eye, EyeOff } from 'lucide-react'
 import { Auswahl, Knopf, Schalter } from '../bausteine/Bedienung'
+import { Halteknopf } from '../bausteine/Halten'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { Liste, Ueberschrift } from '../bausteine/Liste'
 import { Unterseite } from '../bausteine/Rahmen'
@@ -69,13 +70,14 @@ function betrag(dollar: number): string {
 
 function Gespeichert() {
   const { schluessel } = useEinstellung('ki')
+  const [gefragt, setGefragt] = useState(false)
   return (
     <div className="mt-4 flex items-center gap-3 rounded-[10px] bg-karte py-2 pr-2 pl-4">
       <CircleCheck aria-hidden="true" className="size-6 shrink-0 text-gut" />
       <p className="flex-1 text-[15.5px] leading-[20px]">Eingerichtet
-        <span className="block text-[13.5px] leading-[18px] text-leise">Schlüssel endet auf {schluessel.slice(-4)}</span>
+        <span role="status" className="block text-[13.5px] leading-[18px] text-leise">{gefragt ? 'Halten oder erneut tippen' : `Schlüssel endet auf ${schluessel.slice(-4)}`}</span>
       </p>
-      <Knopf art="gefahr" onClick={() => aendere('ki', { schluessel: '' })}>Entfernen</Knopf>
+      <Halteknopf onFrage={setGefragt} onFertig={() => aendere('ki', { schluessel: '' })}>Entfernen</Halteknopf>
     </div>
   )
 }

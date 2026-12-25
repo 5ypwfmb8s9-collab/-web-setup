@@ -31,13 +31,14 @@ Lernen steht vor Spielen.
 - **51 Eröffnungskurse mit 134 Varianten** ab der Grundstellung, jeder Zug mit Begründung, erst mit Pfeilen und dann
   aus dem Kopf. Danach spielst du von dort gegen Stockfish weiter.
 - **863 Eröffnungen zum Nachschlagen und Üben:** nach Namen oder Zügen suchen, Ideen für beide Seiten lesen und Zug
-  für Zug erkunden, was in echten Partien gespielt wird und was davon schwach ist.
+  für Zug erkunden, was in echten Partien gespielt wird und was davon schwach ist. Was du mit dem Herz merkst, steht oben.
 - **Elo nach jeder Partie:** geschätzt aus deinen Zügen, geeicht an 19.122 Spielerpartien von Lichess. Züge, die der Coach
   vorher gezeigt hat, zählen nicht. Eine einzelne Partie kann um 400 Punkte danebenliegen, der Schnitt aus zehn um etwa 200.
 - **Partie-Analyse:** Kurve, Genauigkeit und die drei wichtigsten Fehler als Übung.
 - **Fortschritt:** Tagesserie, Wertung, Stärken und Schwächen, Vorschlag für die nächste Übung.
-- **Bewegungsunschärfe:** Figuren ziehen beim Gleiten und Ziehen einen weichen Schweif hinter sich her, je schneller,
-  desto länger. Wer am Gerät „Bewegung reduzieren“ einstellt, sieht ihn nicht.
+- **Bewegung, die antwortet:** Figuren ziehen einen weichen Schweif hinter sich her und neigen sich beim Ziehen, je
+  schneller, desto mehr. Menüs wachsen aus ihrem Knopf, und was sich nicht zurückholen lässt, hält man gedrückt. Im
+  Leerlauf bewegt sich nichts. Mit „Bewegung reduzieren“ am Gerät bleibt alles ruhig.
 - **Tagesziel und Aufstellung:** Mit sechs Übungen am Tag läuft ein Bauer bis zur Dame. 16 größere Ziele stellen nach
   und nach deine weißen Figuren auf.
 

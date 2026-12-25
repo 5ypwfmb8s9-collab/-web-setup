@@ -1,12 +1,13 @@
-import { useEffect, useId, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { Check, Search, X } from 'lucide-react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { Check, X } from 'lucide-react'
 import { useHaptik } from '../haptik/haptik'
 import { Tipphaptik } from '../haptik/Tipphaptik'
+import { gleiteStrich, MAGNET, ruhig, ursprungIn } from './bewegung'
 
 export function Knopf({ children, onClick, art = 'normal', disabled, className, type = 'button', ...rest }: {
   children: ReactNode
   onClick?: () => void
-  art?: 'haupt' | 'normal' | 'leise' | 'gefahr'
+  art?: 'haupt' | 'normal' | 'leise'
   disabled?: boolean
   className?: string
   type?: 'button' | 'submit'
@@ -18,11 +19,11 @@ export function Knopf({ children, onClick, art = 'normal', disabled, className, 
     haupt: 'taste bg-text text-tinte font-semibold [--kante:#b5ae9d] hover:bg-white',
     normal: 'taste bg-karte-hoch text-text font-medium [--kante:#222b50] hover:brightness-112',
     leise: 'text-weg font-medium hover:bg-karte active:bg-karte-hoch',
-    gefahr: 'taste bg-karte-hoch text-schlecht font-medium [--kante:#222b50] hover:brightness-112',
   }[art]
   return (
     <button
       {...rest}
+      {...(art === 'haupt' && MAGNET)}
       type={type}
       onClick={onClick}
       disabled={disabled}
@@ -38,6 +39,8 @@ export function Knopf({ children, onClick, art = 'normal', disabled, className, 
 export function Schalter({ an, onChange, titel, text }: { an: boolean; onChange: (an: boolean) => void; titel: string; text?: string }) {
   const id = useId()
   const haptik = useHaptik()
+  /** Gerade umgelegt. Nur dann bewegt sich der Knopf, nicht schon beim Öffnen der Seite. */
+  const [bewegt, setBewegt] = useState(false)
   return (
     <label htmlFor={id} className="group flex cursor-pointer items-center">
       <span className="ml-4 flex min-h-[58px] flex-1 items-center gap-4 border-linie py-2.5 pr-4 group-not-first:border-t breit:ml-0">
@@ -45,40 +48,10 @@ export function Schalter({ an, onChange, titel, text }: { an: boolean; onChange:
           <span className="block text-[17px] leading-[22px] font-medium">{titel}</span>
           {text && <span className="block text-[14.5px] leading-[19px] text-leise">{text}</span>}
         </span>
-        <input id={id} type="checkbox" role="switch" switch={haptik === 'schalter' ? '' : undefined} checked={an} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
-        <span aria-hidden="true" className="relative h-[30px] w-[54px] shrink-0 rounded-[8px] bg-karte-hoch transition-colors peer-checked:bg-weg peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-weg after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-[6px] after:bg-leise after:transition-[transform,background-color] peer-checked:after:translate-x-6 peer-checked:after:bg-tinte" />
+        <input id={id} type="checkbox" role="switch" switch={haptik === 'schalter' ? '' : undefined} checked={an} onChange={(e) => { setBewegt(true); onChange(e.target.checked) }} className="peer sr-only" />
+        <span aria-hidden="true" data-bewegt={bewegt ? '' : undefined} onAnimationEnd={() => setBewegt(false)} className="schaltfeld peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-weg" />
       </span>
     </label>
-  )
-}
-
-/** Suchfeld über einer Liste. */
-export function Suchfeld({ wert, onChange, name, platzhalter }: { wert: string; onChange: (w: string) => void; name: string; platzhalter: string }) {
-  const ref = useRef<HTMLInputElement>(null)
-  return (
-    <div role="search" className="relative">
-      <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-leise" strokeWidth={2.1} />
-      <input
-        ref={ref}
-        type="search"
-        enterKeyHint="search"
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        aria-label={name}
-        placeholder={platzhalter}
-        value={wert}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') ref.current?.blur() }}
-        className="h-12 w-full rounded-[10px] bg-karte pr-12 pl-11 text-[17px] placeholder:text-leise [&::-webkit-search-cancel-button]:hidden"
-      />
-      {wert && (
-        <button type="button" aria-label="Suche leeren" onClick={() => { onChange(''); ref.current?.focus() }} className="absolute top-0.5 right-0.5 flex size-11 items-center justify-center rounded-full text-leise hover:text-text">
-          <X aria-hidden="true" className="size-5" />
-        </button>
-      )}
-    </div>
   )
 }
 
@@ -110,25 +83,37 @@ export function Segmente<T extends string>({ wert, onChange, wahl, name }: {
   )
 }
 
-/** Reiter über wechselndem Inhalt. Der violette Strich zeigt, wo du bist. */
+/** Reiter über wechselndem Inhalt. Der violette Strich zeigt, wo du bist, und gleitet zum nächsten. */
 export function Reiter<T extends string>({ wert, onChange, wahl, name }: {
   wert: T
   onChange: (w: T) => void
   wahl: { wert: T; text: string }[]
   name: string
 }) {
+  const leiste = useRef<HTMLDivElement>(null)
+  const zuvor = useRef(wert)
+  useLayoutEffect(() => {
+    const knopf = (w: T) => leiste.current?.querySelector<HTMLElement>(`[data-reiter="${w}"]`)
+    const alt = knopf(zuvor.current)
+    const neu = knopf(wert)
+    const strich = neu?.querySelector<HTMLElement>('.reiterstrich')
+    if (zuvor.current !== wert && alt && neu && strich) gleiteStrich(strich, alt, neu)
+    zuvor.current = wert
+  }, [wert])
   return (
-    <div role="radiogroup" aria-label={name} className="flex gap-6 border-b border-linie">
+    <div ref={leiste} role="radiogroup" aria-label={name} className="flex gap-6 border-b border-linie">
       {wahl.map((w) => (
         <button
           key={w.wert}
           type="button"
           role="radio"
           aria-checked={wert === w.wert}
+          data-reiter={w.wert}
           onClick={() => onChange(w.wert)}
-          className={`-mb-px min-h-11 border-b-[3px] pt-[3px] font-titel text-[18px] font-medium transition-colors knapp:min-h-[38px] ${wert === w.wert ? 'border-weg text-text' : 'border-transparent text-leise hover:text-text'}`}
+          className={`relative -mb-px min-h-11 font-titel text-[18px] font-medium transition-colors knapp:min-h-[38px] ${wert === w.wert ? 'text-text' : 'text-leise hover:text-text'}`}
         >
           {w.text}
+          {wert === w.wert && <span aria-hidden="true" className="reiterstrich absolute inset-x-0 bottom-0 h-[3px] origin-left bg-weg" />}
           <Tipphaptik />
         </button>
       ))}
@@ -140,28 +125,43 @@ export function Reiter<T extends string>({ wert, onChange, wahl, name }: {
 const WISCH_WEG = 90
 const WISCH_TEMPO = 0.5
 
-/** Blatt, das von unten hereinfährt. Schließt mit Escape, Tippen daneben, dem Kreuz oder, auf dem Handy, durch Wischen nach unten. */
+/**
+ * Blatt am unteren Rand. Es wächst aus dem Knopf, der es geöffnet hat, und geht dorthin zurück. Schließt mit Escape,
+ * Tippen daneben, dem Kreuz oder, auf dem Handy, durch Wischen nach unten.
+ */
 export function Blatt({ titel, offen, onZu, children }: { titel: string; offen: boolean; onZu: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current
-    if (!d) return
-    if (offen && !d.open) d.showModal()
-    if (!offen && d.open) d.close()
+    if (!d || !offen || d.open) return
+    d.showModal()
+    // Gemessen wird das ruhende Blatt, ohne die Bewegung, mit der es gleich hereinkommt.
+    d.style.animation = 'none'
+    const ursprung = ursprungIn(d.getBoundingClientRect())
+    d.style.animation = ''
+    if (!ursprung) return
+    d.style.transformOrigin = ursprung
+    d.dataset.ausKnopf = ''
   }, [offen])
   const wisch = useRef<{ y: number; zeit: number } | null>(null)
+  /** Der Druck begann neben dem Blatt. Wer im Blatt drückt und erst daneben loslässt, will es nicht schließen. */
+  const daneben = useRef(false)
   if (!offen) return null
 
-  /** Fährt hinaus und schließt dann. */
-  function raus() {
+  /** Geht hinaus und schließt dann: zurück in seinen Knopf, nach dem Wischen und ohne Knopf nach unten. */
+  function raus(gewischt = false) {
     const d = ref.current
-    if (!d || matchMedia('(prefers-reduced-motion: reduce)').matches) return onZu()
+    if (!d) return onZu()
+    // close() gibt den Fokus an den Knopf zurück und löst onZu aus.
+    const zu = () => d.close()
+    if (ruhig()) return zu()
     try {
       d.animate([{ opacity: 0 }], { duration: 170, fill: 'forwards', pseudoElement: '::backdrop' })
     } catch {
       // Ältere Browser blenden den Hintergrund nicht aus. Das Blatt schließt trotzdem.
     }
-    d.animate([{ transform: 'translateY(100%)' }], { duration: 170, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.then(onZu, onZu)
+    const ende = !gewischt && 'ausKnopf' in d.dataset ? { opacity: 0, transform: 'scale(0.4)' } : { transform: 'translateY(100%)' }
+    d.animate([ende], { duration: 170, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.then(zu, zu)
   }
   function wische(e: PointerEvent) {
     const d = ref.current
@@ -173,7 +173,7 @@ export function Blatt({ titel, offen, onZu, children }: { titel: string; offen: 
     }
     const tempo = strecke / Math.max(1, e.timeStamp - wisch.current.zeit)
     wisch.current = null
-    if (e.type === 'pointerup' && (strecke > WISCH_WEG || (strecke > 24 && tempo > WISCH_TEMPO))) return raus()
+    if (e.type === 'pointerup' && (strecke > WISCH_WEG || (strecke > 24 && tempo > WISCH_TEMPO))) return raus(true)
     d.style.transform = ''
     if (strecke > 0) d.animate([{ transform: `translateY(${strecke}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease-out' })
   }
@@ -182,8 +182,13 @@ export function Blatt({ titel, offen, onZu, children }: { titel: string; offen: 
     <dialog
       ref={ref}
       aria-label={titel}
+      onCancel={(e) => { e.preventDefault(); raus() }}
       onClose={onZu}
-      onClick={(e) => { if (e.target === ref.current) raus() }}
+      onPointerDown={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        daneben.current = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
+      }}
+      onClick={(e) => { if (e.target === e.currentTarget && daneben.current) raus() }}
       className="blatt fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[86dvh] w-full max-w-[560px] overflow-y-auto overscroll-contain rounded-t-[14px] bg-grund px-4 pt-3 pb-[calc(var(--unten)+18px)] text-text shadow-[0_-1px_0_var(--color-linie)] backdrop:bg-tief/75 breit:top-1/2 breit:bottom-auto breit:-translate-y-1/2 breit:rounded-[14px] breit:shadow-[0_0_0_1px_var(--color-linie)]"
     >
       <div
@@ -199,7 +204,7 @@ export function Blatt({ titel, offen, onZu, children }: { titel: string; offen: 
       >
         <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-matt/60 breit:hidden" />
         <h2 className="text-[22px] leading-7 font-semibold">{titel}</h2>
-        <button type="button" onClick={raus} aria-label="Schließen" className="-mr-2 flex size-11 items-center justify-center rounded-full text-leise transition-colors hover:bg-karte active:bg-karte-hoch">
+        <button type="button" onClick={() => raus()} aria-label="Schließen" className="-mr-2 flex size-11 items-center justify-center rounded-full text-leise transition-colors hover:bg-karte active:bg-karte-hoch">
           <X className="size-6" aria-hidden="true" />
           <Tipphaptik />
         </button>

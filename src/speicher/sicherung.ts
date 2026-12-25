@@ -18,7 +18,7 @@ import { vereine } from './vereinen'
 const KENNUNG = 'zentrum-sicherung'
 const FASSUNG = 1
 /** Aus diesen Einstellungen besteht der Fortschritt. Eine laufende Partie gehört nicht in eine Sicherung. */
-const NAMEN = ['lektionen', 'eroeffnungen', 'eigeneFehler', 'sturm', 'taktikWertung', 'level'] as const satisfies readonly (keyof Einstellungen)[]
+const NAMEN = ['lektionen', 'eroeffnungen', 'lieblinge', 'eigeneFehler', 'sturm', 'taktikWertung', 'level'] as const satisfies readonly (keyof Einstellungen)[]
 
 export interface Umfang {
   uebungen: number
@@ -135,6 +135,7 @@ export async function spieleEin(text: string): Promise<Umfang | 'fremd' | 'gesto
   const nimm = <N extends (typeof NAMEN)[number]>(name: N, wert: Einstellungen[N]) => setzeEinstellung(name, vereine(name, einstellung(name), wert))
   nimm('lektionen', texte(e.lektionen))
   nimm('eroeffnungen', texte(e.eroeffnungen))
+  nimm('lieblinge', texte(e.lieblinge))
   nimm('eigeneFehler', liste(e.eigeneFehler).map(alsFehler).filter((f) => f !== null))
   if (istObjekt(e.level)) {
     nimm('level', Object.fromEntries(Object.entries(e.level).filter(([nr, s]) => /^[1-9]\d{0,2}$/.test(nr) && Number(nr) <= ANZAHL && (s === 1 || s === 2 || s === 3))) as Record<number, number>)

@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Copy, Flag, Maximize, Minimize, Plus, RotateCcw, Share, Undo2 } from 'lucide-react'
 import { Blatt, Schalter } from '../bausteine/Bedienung'
+import { Haltezeile } from '../bausteine/Halten'
 import { Liste, Zeile } from '../bausteine/Liste'
 import { stufeZu } from '../engine/stufen'
 import { erstellePgn } from '../game/pgn'
@@ -21,25 +22,19 @@ export function PartieMenue({ z, offen, onZu }: { z: PartieZustand; offen: boole
   const ton = useEinstellung('ton')
   const haptik = useEinstellung('haptik')
   const vollbild = useSyncExternalStore(beobachteVollbild, () => document.fullscreenElement !== null)
-  /** Was die Partie beendet, braucht ein zweites Tippen. */
-  const [sicher, setSicher] = useState<'neustart' | 'aufgeben' | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
   const gespielt = z.zuege.length > 0 && !z.ende
   const stufe = stufeZu(z.stufe)
   const teilen = kannTeilen() ? 'Partie teilen' : 'Partie als Datei speichern'
 
   function schliesse() {
-    setSicher(null)
     setMeldung(null)
     onZu()
   }
-  function frage(was: 'neustart' | 'aufgeben', tue: () => void) {
-    if (gespielt && sicher !== was) {
-      setSicher(was)
-      return
-    }
+  function neustart() {
     schliesse()
-    tue()
+    partie.neustart()
+    spiele('start')
   }
   const pgn = () => erstellePgn(z.zuege, { stufe: stufe.name, datum: new Date(z.beginn), farbe: z.farbe, aufgegeben: z.ende?.text.includes('aufgegeben') ?? false })
 
@@ -52,9 +47,11 @@ export function PartieMenue({ z, offen, onZu }: { z: PartieZustand; offen: boole
       </Liste>
       <Liste className="mt-3">
         {z.ende && partie.kannZurueck && <Zeile icon={Undo2} titel="Letzten Zug zurücknehmen" pfeil={false} onClick={() => { schliesse(); partie.zurueck() }} />}
-        <Zeile icon={RotateCcw} titel={sicher === 'neustart' ? 'Noch einmal tippen: Partie verwerfen' : 'Neustart'} text={z.start.length > 0 ? 'Mit derselben Eröffnung' : 'Mit gleicher Stärke und Farbe'} pfeil={false} onClick={() => frage('neustart', () => { partie.neustart(); spiele('start') })} />
+        {/* Eine angefangene Partie wäre danach weg. */}
+        {gespielt ? <Haltezeile icon={RotateCcw} titel="Neustart" text="Halten verwirft die Partie" onFertig={neustart} />
+          : <Zeile icon={RotateCcw} titel="Neustart" text={z.start.length > 0 ? 'Mit derselben Eröffnung' : 'Mit gleicher Stärke und Farbe'} pfeil={false} onClick={neustart} />}
         <Zeile icon={Plus} titel="Neue Partie" text="Stärke und Farbe wählen" onClick={() => { schliesse(); gehe('/partie/neu') }} />
-        {!z.ende && <Zeile icon={Flag} titel={sicher === 'aufgeben' ? 'Noch einmal tippen: aufgeben' : 'Aufgeben'} pfeil={false} onClick={() => frage('aufgeben', () => partie.aufgeben())} />}
+        {!z.ende && <Haltezeile icon={Flag} titel="Aufgeben" onFertig={() => { schliesse(); partie.aufgeben() }} />}
       </Liste>
       {z.zuege.length > 0 && (
         <Liste className="mt-3">

@@ -44,7 +44,7 @@ test('Reißt die Verbindung zur Datenbank im Hintergrund ab, geht trotzdem nicht
 test('Fortschritt lässt sich als Datei speichern und woanders einspielen', async ({ page, browser, baseURL }) => {
   await page.addInitScript(() => { Object.defineProperty(navigator, 'canShare', { value: undefined }) })
   await oeffne(page, '/mehr', {
-    einstellungen: { lektionen: ['1:0', '2:0'] as never },
+    einstellungen: { lektionen: ['1:0', '2:0'] as never, lieblinge: ['k:italienisch'] },
     aktivitaeten: [{ zeit: new Date().toISOString(), typ: 'taktik', thema: 'fork', richtig: true, raetselId: 'x1' }],
   })
   await page.getByRole('link', { name: /^Fortschritt mitnehmen/ }).click()
@@ -63,6 +63,8 @@ test('Fortschritt lässt sich als Datei speichern und woanders einspielen', asyn
   await expect(dort.getByRole('status')).toHaveText('Eingespielt. Neu dazugekommen: 1 Übung, 2 Lektionsaufgaben.')
   await dort.goto('./#/')
   await expect(dort.getByRole('link', { name: 'Tagesziel: Noch 5 Übungen bis zur Dame' })).toBeVisible()
+  await dort.goto('./#/lernen/eroeffnungen')
+  await expect(dort.getByRole('region', { name: 'Deine Lieblinge' }).getByRole('link', { name: /^Italienische Partie/ })).toBeVisible()
   await anderes.close()
 })
 
