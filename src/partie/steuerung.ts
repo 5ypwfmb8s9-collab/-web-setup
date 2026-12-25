@@ -7,9 +7,11 @@ import { stufeZu, type Spielstaerke } from '../engine/stufen'
 import type { Analysezeile } from '../engine/uci'
 import { stellungFuerDrohung } from '../coach/bester'
 import { beurteile, sobaldFest, type Zugurteil } from '../coach/einstufung'
+import { FOLGE_LAENGE } from '../coach/folge'
 import { gewinnVon } from '../engine/gewinn'
 import { spieleUci, uciVon } from '../game/notation'
 import { spielende, zugAusfuehren, type Umwandlung } from '../game/rules'
+import { taugtAlsIdee } from './ideen'
 import { Vorschlagswahl, istBrauchbar, type Rechengrenzen } from './vorschlag'
 
 export type Farbe = 'w' | 'b'
@@ -108,6 +110,12 @@ const NACHHER_MS = 900
 /** Kurze Suche nach der Absicht des Gegners, bevor die eigentliche Analyse beginnt. */
 const DROH_MS = 300
 const DROH_TIEFE = 14
+/**
+ * In etwa jeder fünften Stellung nennt Stockfish von einer Idee weniger Züge, als die App zeigt. Eine Suche vom Ende
+ * dieser Züge aus ergänzt den Rest. Nachgemessen an 53 zu kurzen Folgen reicht diese Tiefe immer, meist in 11 ms.
+ */
+const FOLGE_MS = 150
+export const FOLGE_TIEFE = 12
 /** Der Gegner antwortet nie schneller, damit der eigene Zug in Ruhe ankommt. */
 const GEGNER_PAUSE_MS = 550
 /** So lange steht das Zeichen am eigenen Zug, bevor der Gegner antwortet. */
@@ -136,8 +144,11 @@ export class PartieSteuerung {
   private z: PartieZustand | null = null
   private hoerer = new Set<() => void>()
   private analysen = new Map<string, Ergebnis>()
+  /** Der endgültige Plan zu jeder Stellung. Wer zu ihr zurückkommt, findet ihn unverändert wieder. */
+  private plaene = new Map<string, Ergebnis>()
   private drohungen = new Map<string, Analysezeile>()
-  private drohSuche: Suche | null = null
+  /** Kurze Suchen am Rande: was der Gegner vorhat und wie eine Idee weitergeht. */
+  private nebenher = new Set<Suche>()
   private urteilSuche: Suche | null = null
   /** Was unter „Dein Plan“ stand, als der Spieler zuletzt gezogen hat. */
   private letzterPlan: Ergebnis | null = null
@@ -179,6 +190,7 @@ export class PartieSteuerung {
   lade(p: PartieSicherung, rechnen = true): void {
     this.verwerfeSuchen()
     this.analysen.clear()
+    this.plaene.clear()
     this.drohungen.clear()
     const spiel = new Chess()
     const zuege: Move[] = []
@@ -235,7 +247,7 @@ export class PartieSteuerung {
     if (!this.z) return
     // Die Suche der alten Stellung wird nicht verworfen: Ihr Ergebnis braucht der Coach für das Urteil.
     void this.beendeVorherSuche()
-    this.verwerfeDrohsuche()
+    this.verwerfeNebenher()
     if (zug.color === this.z.farbe) {
       // Zieht der Spieler schon weiter, beurteilt die Suche der alten Stellung den Zug des Gegners gleich mit.
       this.verwerfeUrteilsuche()
@@ -292,7 +304,7 @@ export class PartieSteuerung {
     this.lauf++
     // Die letzte Suche wird kurz zu Ende gebracht, sonst bekäme der letzte Zug kein Urteil.
     void this.beendeVorherSuche()
-    this.verwerfeDrohsuche()
+    this.verwerfeNebenher()
     this.schliesse({ ergebnis: 'niederlage', text: 'Du hast aufgegeben.' })
   }
 
@@ -442,7 +454,7 @@ export class PartieSteuerung {
     const bekannt = this.analysen.get(schluessel)
     if (bekannt) {
       if (amZug) {
-        this.setze({ analyse: bekannt, rechnet: false })
+        void this.zeigeFertig(lauf, this.plaene.get(schluessel) ?? bekannt)
         void this.sucheDrohung(lauf, schluessel)
       }
       return
@@ -481,12 +493,41 @@ export class PartieSteuerung {
       this.setze({ stoerung: true, rechnet: false })
       return
     }
-    if (lauf === this.lauf && wahl) this.setze({ analyse: wahl.gezeigt, rechnet: false })
+    if (lauf === this.lauf && wahl?.gezeigt) void this.zeigeFertig(lauf, wahl.gezeigt)
     this.urteileNach(zuege.length)
     // Das Urteil über den Zug davor kann auf diese Analyse gewartet haben.
     this.urteileNach(zuege.length + 1)
     // Wer auf die letzte Bewertung wartet, erfährt auch dann vom Ende der Suchen, wenn keine mehr kam.
     if (this.offen.length === 0) this.setze({})
+  }
+
+  /** Zeigt den endgültigen Vorschlag und ergänzt zu kurze Folgen. Was schon zu sehen ist, bleibt, es kommen nur Züge dazu. */
+  private async zeigeFertig(lauf: number, stand: Ergebnis): Promise<void> {
+    const zuege = this.uci
+    const zeige = (plan: Ergebnis, rechnet: boolean) => {
+      this.plaene.set(zuege.join(' '), plan)
+      this.setze({ analyse: plan, rechnet })
+    }
+    const kurz = stand.varianten.filter((v) => taugtAlsIdee(v, stand.varianten[0]) && this.istKurz(v.pv))
+    zeige(stand, kurz.length > 0)
+    if (kurz.length === 0) return
+    const weiter = await Promise.all(kurz.map((v) => (
+      this.rechneNebenher({ zuege: [...zuege, ...v.pv], optionen: { MultiPV: 1 }, tiefe: FOLGE_TIEFE, bedenkzeitMs: FOLGE_MS })
+    )))
+    if (lauf !== this.lauf) return
+    const varianten = stand.varianten.map((v) => {
+      const rest = weiter[kurz.indexOf(v)]?.varianten[0]?.pv
+      return rest ? { ...v, pv: [...v.pv, ...rest] } : v
+    })
+    zeige(weiter.some(Boolean) ? { ...stand, varianten } : stand, false)
+  }
+
+  /** Ist die Partie nach diesen Zügen zu Ende, fehlt nichts. */
+  private istKurz(pv: string[]): boolean {
+    if (pv.length >= FOLGE_LAENGE) return false
+    const spiel = this.spiel
+    for (const uci of pv) spieleUci(spiel, uci)
+    return !spielende(spiel).ende
   }
 
   /** Hat der Gegner geantwortet wie im letzten Plan, steht dort schon der nächste eigene Zug. */
@@ -501,19 +542,24 @@ export class PartieSteuerung {
     if (bekannt) return this.setze({ drohung: bekannt })
     const fen = stellungFuerDrohung(this.spiel)
     if (!fen) return
-    const suche = this.d.analyse({ fen, optionen: { MultiPV: 1 }, tiefe: DROH_TIEFE, bedenkzeitMs: DROH_MS })
-    this.drohSuche = suche
-    const ergebnis = await suche.ergebnis
-    if (this.drohSuche === suche) this.drohSuche = null
+    const ergebnis = await this.rechneNebenher({ fen, optionen: { MultiPV: 1 }, tiefe: DROH_TIEFE, bedenkzeitMs: DROH_MS })
     const zeile = ergebnis?.varianten[0]
     if (!zeile) return
     this.drohungen.set(schluessel, zeile)
     if (lauf === this.lauf) this.setze({ drohung: zeile })
   }
 
-  private verwerfeDrohsuche(): void {
-    this.drohSuche?.verwerfen()
-    this.drohSuche = null
+  private async rechneNebenher(auftrag: SuchAuftrag): Promise<Ergebnis | null> {
+    const suche = this.d.analyse(auftrag)
+    this.nebenher.add(suche)
+    const ergebnis = await suche.ergebnis
+    this.nebenher.delete(suche)
+    return ergebnis
+  }
+
+  private verwerfeNebenher(): void {
+    for (const suche of this.nebenher) suche.verwerfen()
+    this.nebenher.clear()
   }
 
   private verwerfeUrteilsuche(): void {
@@ -567,7 +613,7 @@ export class PartieSteuerung {
   private verwerfeSuchen(): void {
     for (const o of this.offen) o.suche.verwerfen()
     this.offen = []
-    this.verwerfeDrohsuche()
+    this.verwerfeNebenher()
     this.verwerfeUrteilsuche()
   }
 

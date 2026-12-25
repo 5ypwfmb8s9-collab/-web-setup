@@ -3,14 +3,16 @@ import { Chess, type Square } from 'chess.js'
 import type { Ergebnis, SuchAuftrag } from '../engine/EngineClient'
 import { uciVon } from '../game/notation'
 import { ideenAus } from './ideen'
-import { PartieSteuerung, eigeneWertungen, stammVon, type Dienste, type PartieSicherung, type PartieZustand } from './steuerung'
+import { FOLGE_TIEFE, PartieSteuerung, eigeneWertungen, stammVon, type Dienste, type PartieSicherung, type PartieZustand } from './steuerung'
 
 /** Engine-Ersatz: Der Test entscheidet, wann welche Antwort kommt. Mit eigener Uhr entscheidet er auch, wie viel Zeit vergeht. */
-function aufbau(antworten: string[] = [], { mitUhr = false } = {}) {
+function aufbau(antworten: string[] = [], { mitUhr = false, mitFolge = false } = {}) {
   type Offen = { zuege: string[]; fen?: string; varianten?: number; tiefe?: number; ms?: number; stand?: SuchAuftrag['beiStand']; fertig: (e: Ergebnis | null) => void; gestoppt: boolean; verworfen: boolean }
   const suchen: Offen[] = []
   /** Suchen nach der Absicht des Gegners. Sie rechnen an einer Stellung statt an einer Zugfolge. */
   const drohsuchen: Offen[] = []
+  /** Suchen, die eine zu kurze Folge ergänzen. Ohne `mitFolge` bleibt sie so kurz, wie der Test sie nennt. */
+  const folgesuchen: Offen[] = []
   const gesichert: (PartieSicherung | null)[] = []
   const beendet: PartieZustand[] = []
   const beurteilt: string[] = []
@@ -22,7 +24,9 @@ function aufbau(antworten: string[] = [], { mitUhr = false } = {}) {
       let fertig!: (e: Ergebnis | null) => void
       const ergebnis = new Promise<Ergebnis | null>((r) => (fertig = r))
       const s = { zuege: a.zuege ?? [], fen: a.fen, varianten: a.optionen?.MultiPV, tiefe: a.tiefe, ms: a.bedenkzeitMs, stand: a.beiStand, fertig, gestoppt: false, verworfen: false }
-      ;(a.fen ? drohsuchen : suchen).push(s)
+      const istFolge = a.tiefe === FOLGE_TIEFE
+      ;(istFolge ? folgesuchen : a.fen ? drohsuchen : suchen).push(s)
+      if (istFolge && !mitFolge) fertig(null)
       return { ergebnis, stoppen: () => { s.gestoppt = true }, verwerfen: () => { s.verworfen = true; fertig(null) } }
     },
     gegnerZug: () => {
@@ -58,7 +62,7 @@ function aufbau(antworten: string[] = [], { mitUhr = false } = {}) {
   }
   /** Die kurze Suche nur für das Urteil über den letzten Zug dieser Zugfolge. */
   const urteilssuche = (...zuege: string[]) => suchen.findLast((s) => s.varianten === 1 && s.zuege.join() === zuege.join())
-  return { p, suchen, drohsuchen, gesichert, beendet, beurteilt, antworte, vergehe, urteilssuche, aufrufe: () => gegnerAufrufe }
+  return { p, suchen, drohsuchen, folgesuchen, gesichert, beendet, beurteilt, antworte, vergehe, urteilssuche, aufrufe: () => gegnerAufrufe }
 }
 const ruhe = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
 
@@ -192,6 +196,81 @@ describe('Partie gegen Stockfish', () => {
       a.suchen[1].fertig(stand(16, 'd2d4', 35, 'e2e4', 30))
       await ruhe()
       expect(a.p.zustand()).toMatchObject({ rechnet: false, analyse: vorschlag })
+    })
+
+    describe('mit einer zu kurzen Folge', () => {
+      const zeile = (zug: string, cp: number, ...weiter: string[]) => ({ tiefe: 16, cp, pv: [zug, ...weiter] })
+      const beste = ['e2e4', 'e7e5', 'g1f3', 'b8c6']
+      const rest = ['f1b5', 'a7a6', 'b5a4', 'g8f6', 'e1g1', 'f8e7']
+      const zweite = zeile('d2d4', 25, 'd7d5', 'c2c4', 'e7e6', 'b1c3', 'g8f6', 'c4d5', 'e6d5', 'c1g5', 'f8e7')
+      const schwach = zeile('g2g4', -120, 'd7d5')
+      const plan = () => a.p.zustand()!.analyse!.varianten.map((v) => v.pv)
+      beforeEach(async () => {
+        a = aufbau([], { mitFolge: true })
+        a.p.neu({ farbe: 'w', stufe: 3, lernmodus: false })
+        a.suchen[0].fertig({ bestzug: 'e2e4', tiefe: 16, varianten: [zeile('e2e4', 30, ...beste.slice(1)), zweite, schwach] })
+        await ruhe()
+      })
+
+      it('und ergänzt sie, ohne etwas zu ändern, das schon zu sehen ist', async () => {
+        // Endgültig ist der Vorschlag erst mit der ganzen Folge, darauf warten Tipp und Erklärung.
+        expect(a.p.zustand()!.rechnet).toBe(true)
+        expect(plan()).toEqual([beste, zweite.pv, schwach.pv])
+        // Lange Folgen brauchen nichts, und schwache Züge sind keine Idee.
+        expect(a.folgesuchen.map((s) => s.zuege)).toEqual([beste])
+        a.folgesuchen[0].fertig({ bestzug: 'f1b5', tiefe: 12, varianten: [{ tiefe: 12, cp: 28, pv: rest }] })
+        await ruhe()
+        expect(a.p.zustand()!.rechnet).toBe(false)
+        expect(plan()).toEqual([[...beste, ...rest], zweite.pv, schwach.pv])
+      })
+
+      it('und zeigt sie so, wie sie ist, wenn die Ergänzung ausfällt', async () => {
+        a.folgesuchen[0].fertig(null)
+        await ruhe()
+        expect(a.p.zustand()!.rechnet).toBe(false)
+        expect(plan()[0]).toEqual(beste)
+      })
+
+      it('und rechnet nicht daran weiter, sobald man zieht', async () => {
+        a.p.ziehe('e2', 'e4')
+        expect(a.folgesuchen[0].verworfen).toBe(true)
+        await ruhe()
+        expect(a.p.zustand()!.analyse).toBeNull()
+      })
+
+      it('und holt die Ergänzung nach, wenn man die Partie verlässt und zurückkommt', async () => {
+        a.p.pausiere()
+        expect(a.folgesuchen[0].verworfen).toBe(true)
+        a.p.setzeFort()
+        expect(a.suchen).toHaveLength(1)
+        a.folgesuchen[1].fertig({ bestzug: 'f1b5', tiefe: 12, varianten: [{ tiefe: 12, cp: 28, pv: rest }] })
+        await ruhe()
+        expect(a.p.zustand()!.rechnet).toBe(false)
+        expect(plan()[0]).toEqual([...beste, ...rest])
+      })
+
+      it('und behält die ganze Folge, wenn man später zurückkommt oder den Zug zurücknimmt', async () => {
+        a.folgesuchen[0].fertig({ bestzug: 'f1b5', tiefe: 12, varianten: [{ tiefe: 12, cp: 28, pv: rest }] })
+        await ruhe()
+        const vorschlag = a.p.zustand()!.analyse
+        a.p.pausiere()
+        a.p.setzeFort()
+        expect(a.p.zustand()).toMatchObject({ rechnet: false, analyse: vorschlag })
+        a.p.ziehe('a2', 'a3')
+        a.p.zurueck()
+        expect(a.p.zustand()!.zuege).toHaveLength(0)
+        expect(a.p.zustand()!.analyse).toBe(vorschlag)
+        expect(a.folgesuchen).toHaveLength(1)
+      })
+
+      it('und ergänzt nichts, wenn die Partie danach zu Ende ist', async () => {
+        a = aufbau([], { mitFolge: true })
+        a.p.neu({ farbe: 'b', stufe: 3, lernmodus: false, uci: ['f2f3', 'e7e5', 'g2g4'] })
+        a.suchen[0].fertig({ bestzug: 'd8h4', tiefe: 16, varianten: [{ tiefe: 16, matt: 1, pv: ['d8h4'] }] })
+        await ruhe()
+        expect(a.folgesuchen).toHaveLength(0)
+        expect(a.p.zustand()!.rechnet).toBe(false)
+      })
     })
 
     it('nicht mehr zu einer Stellung, die man schon verlassen hat', async () => {

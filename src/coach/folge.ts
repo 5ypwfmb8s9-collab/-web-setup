@@ -17,10 +17,13 @@ export interface Folgezug {
   nachher: string
 }
 
+/** So viele Halbzüge zeigt die App von einer Variante. */
+export const FOLGE_LAENGE = 10
+
 const bekannt = new Map<string, Folgezug[]>()
 
 /** Die nächsten Halbzüge einer Variante als Zugliste. Mehrere Teile des Coachs fragen dieselben Varianten ab. */
-export function folgezuege(fen: string, pv: string[], maximal = 10): Folgezug[] {
+export function folgezuege(fen: string, pv: string[], maximal = FOLGE_LAENGE): Folgezug[] {
   const schluessel = `${fen}|${pv.slice(0, maximal).join(' ')}`
   const schon = bekannt.get(schluessel)
   if (schon) return schon
