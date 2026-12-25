@@ -348,7 +348,8 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     const x = e.clientX - g.rect.left - q / 2
     // Unter dem Finger sieht man nichts. Deshalb schwebt die Figur größer darüber.
     const y = e.clientY - g.rect.top - q / 2 - (g.finger ? q * 0.85 : 0)
-    g.el.style.transform = `translate(${x}px, ${y}px) scale(${groesse})`
+    // Wie schräg sie liegt, bestimmt ihr Tempo, siehe ziehSchweif().
+    g.el.style.transform = `translate(${x}px, ${y}px) rotate(var(--neigung, 0deg)) scale(${groesse})`
     g.schweif?.bewege(x, y)
     const ziel = feldAn(e, g.rect)
     if (ziel !== g.ueber) {
