@@ -193,11 +193,28 @@ test('Bis der Plan da ist, steht sein Umriss an derselben Stelle', async ({ page
 
 test('Mit „Bewegung reduzieren“ bleibt es ruhig, und alles geht trotzdem', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  // Schreibt vom Start an alles mit, was sich bewegt. Farben dürfen weich wechseln, nur wandern, wachsen oder endlos pulsieren soll nichts.
+  await page.addInitScript(() => {
+    const gesehen = new Set<Animation>()
+    const bewegt: string[] = []
+    const erlaubt = /color|opacity|fill|stroke|filter|offset|easing|composite/i
+    const sieh = () => {
+      for (const a of document.getAnimations().filter((x) => !gesehen.has(x))) {
+        gesehen.add(a)
+        const werte = (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k)).filter((k) => !erlaubt.test(k))
+        const endlos = a.effect!.getComputedTiming().iterations === Infinity
+        if (werte.length > 0 || endlos) bewegt.push(a instanceof CSSTransition ? a.transitionProperty : a instanceof CSSAnimation ? a.animationName : 'Skript')
+      }
+      return bewegt
+    }
+    for (const art of ['animationstart', 'transitionrun']) document.addEventListener(art, sieh, true)
+    Object.assign(window, { sieh })
+  })
+  const bewegt = () => page.evaluate(() => (window as unknown as { sieh: () => string[] }).sieh())
   await starte(page)
-  // Farben dürfen weich wechseln, nur wandern oder wachsen soll nichts.
-  const bewegt = () => page.evaluate(() => document.getAnimations()
-    .map((a) => (a instanceof CSSTransition ? a.transitionProperty : a instanceof CSSAnimation ? a.animationName : 'Skript'))
-    .filter((name) => !/color|opacity|fill|stroke|filter/.test(name)))
+  await tippe(page, 'e2', 'e4')
+  await expect(page.locator('.denkpunkt').first()).toBeVisible()
+  await anDerReihe(page)
   await knopf(page, 'Menü').click()
   expect(await bewegt()).toEqual([])
   await schalte(page, 'Lernmodus')

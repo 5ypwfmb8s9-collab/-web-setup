@@ -792,7 +792,7 @@ html[data-wechsel="gleich"]::view-transition-old(root) {
 
 /* Gutschrift oder Abzug auf der Uhr: kurz sichtbar, dann weg. */
 @keyframes gutschrift {
-  0% { opacity: 0; transform: translateY(6px); }
+  0% { opacity: 0; transform: translateY(var(--steigt, 6px)); }
   15%, 70% { opacity: 1; transform: none; }
   100% { opacity: 0; }
 }
@@ -810,6 +810,12 @@ html[data-wechsel="gleich"]::view-transition-old(root) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Nur Farben und Deckkraft wechseln noch weich. Die Füllung beim Halten bleibt: Sie zeigt, wie lange es noch dauert. */
+  *, ::before, ::after {
+    transition-property: color, background-color, border-color, fill, stroke, opacity, filter, clip-path !important;
+  }
+  .denkpunkt { animation: none !important; }
+  .zeitgutschrift { --steigt: 0px; }
   .figur, .figur[data-gefallen], .taste, .tabfeld, .wahlfeld { transition: none; }
   .schaltfeld::after, .suchfeld, .suchfeld > * { transition: none !important; }
   /* Ohne Bewegung meldet er nie, dass er verblasst ist. */
