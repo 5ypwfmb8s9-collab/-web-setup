@@ -24,6 +24,8 @@ Lernen steht vor Spielen.
   schon mehr kann, überspringt damit die Level davor.
 - **24.489 Taktikaufgaben** nach Themen, Mattbildern, Endspielen und nach 104 Eröffnungen, passend zu deiner Wertung,
   dazu Aufgabe des Tages und Aufgaben-Sturm.
+- **Matt gemischt:** über 30.000 Matts in einem einzigen Thema, alle Mattbilder und Matt in 1 bis 5 durcheinander. Nach
+  dem Lösen steht da, welche Figuren zusammen matt gesetzt haben und was jede davon tut, mit Pfeilen auf dem Brett.
 - **1.715 eigene Aufgaben**, in echten Partien gefunden und von Stockfish nachgerechnet. Ihre Schwierigkeit ist
   geschätzt, deshalb ändern sie deine Wertung nicht.
 - **Strategie:** ruhige Stellungen aus echten Partien. Plan erkennen, passenden Zug finden, Fortsetzung ansehen.
@@ -127,6 +129,7 @@ https://github.com/lichess-org/chess-openings. Wie sie aufgerufen werden, steht 
 | Skript | Ergebnis |
 | --- | --- |
 | `scripts/aufgaben.mjs` | Taktikaufgaben aus der Aufgaben-Datenbank (`src/taktik/aufgaben.json`) |
+| `scripts/matts.mjs` | weitere Matts für „Matt gemischt“, bunt nach Länge, Mattbild und beteiligten Figuren (`src/taktik/matts.json`) |
 | `scripts/eigene_aufgaben.mjs` | sucht eigene Aufgaben in echten Partien, Stockfish prüft jede Lösung (`src/taktik/eigene.json`) |
 | `scripts/motive.mjs` | erkennt das Motiv einer Aufgabe und schätzt ihre Schwierigkeit, gemessen an den Aufgaben von Lichess |
 | `scripts/level.mjs` | wählt für jedes Level die passenden Taktikaufgaben aus (`src/level/level.json`) |

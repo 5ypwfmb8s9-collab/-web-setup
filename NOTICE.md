@@ -5,8 +5,9 @@
   Lizenz: GPL-3.0, Text in [LICENSE](LICENSE) und in der fertigen App unter `engine/Copying.txt`.
   Quellen: https://stockfishchess.org und https://github.com/nmrugg/stockfish.js
 - **Lichess-Puzzle-Datenbank** (`lichess_db_puzzle.csv.zst`, https://database.lichess.org/#puzzles):
-  Lizenz CC0 (gemeinfrei). Die Taktikaufgaben in `src/taktik/aufgaben.json` stammen daraus.
-  Die Auswahl trifft `scripts/aufgaben.mjs`. Die vollständige Datenbank liegt nicht im Repository.
+  Lizenz CC0 (gemeinfrei). Die Taktikaufgaben in `src/taktik/aufgaben.json` und `src/taktik/matts.json` stammen daraus.
+  Die Auswahl treffen `scripts/aufgaben.mjs` und `scripts/matts.mjs`. Namen von Mattbildern, die in der Schlussstellung
+  nicht zu sehen sind, lassen sie weg. Die vollständige Datenbank liegt nicht im Repository.
 - **Lichess-Partien** (`lichess_db_standard_rated_2016-03.pgn.zst`, https://database.lichess.org/):
   Lizenz CC0 (gemeinfrei). Die Stellungen im Strategie-Training (`src/strategie/stellungen.json`) stammen aus
   Partien vom März 2016. `scripts/stellungen.mjs` wählt sie aus, die Varianten hat Stockfish 19 berechnet.
