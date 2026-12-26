@@ -99,7 +99,8 @@ test('Geschlossene Level bleiben zu, die Prüfung öffnet alles davor', async ({
   await expect(page).toHaveURL(/#\/level$/)
   await page.getByRole('button', { name: 'Level 5, noch geschlossen' }).click()
   await expect(page.getByRole('dialog')).toContainText('Dieses Level öffnet sich, sobald du Level 4 geschafft hast.')
-  await knopf(page, 'Zu Level 1').click()
+  // Je nach Scrollstand schwebt hinter dem Blatt noch ein Knopf mit demselben Namen.
+  await page.getByRole('dialog').getByRole('button', { name: 'Zu Level 1', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Level 1' })).toBeVisible()
   await knopf(page, 'Schließen').click()
   await page.getByRole('button', { name: 'Level 10, Prüfung, offen' }).click()
