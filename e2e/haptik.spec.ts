@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { anDerReihe, coach, expect, feld, fen, figurAuf, hoereMit, knopf, oeffne, schalte, starte, test, ziehe } from './hilfe'
+import { anDerReihe, coach, expect, feld, fen, figurAuf, hoereMit, knopf, oeffne, schalte, starte, test, tippe, ziehe } from './hilfe'
 
 declare global {
   interface Window { vibriert: (number | number[])[]; geklopft: number }
@@ -124,4 +124,19 @@ test('iPhone: Das Brett bleibt mit dem Schalter darüber voll bedienbar', async 
   await knopf(page, 'Menü').tap()
   await schalte(page, 'Vibration')
   await expect(page.locator('.tastbrett')).toHaveCount(0)
+})
+
+test('iPhone: Töne mischen sich unter Videos und Musik, nur „Auch bei stummem iPhone“ braucht die Ausgabe allein', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'audioSession', { value: { type: 'auto' } }))
+  const art = () => page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type)
+  await starte(page)
+  await tippe(page, 'e2', 'e4')
+  expect(await art()).toBe('ambient')
+
+  await oeffne(page, '/mehr')
+  await expect(page.getByText('Hält dafür Videos und Musik aus anderen Apps an')).toBeVisible()
+  await schalte(page, /^Auch bei stummem iPhone/)
+  expect(await art()).toBe('playback')
+  await schalte(page, /^Auch bei stummem iPhone/)
+  expect(await art()).toBe('ambient')
 })

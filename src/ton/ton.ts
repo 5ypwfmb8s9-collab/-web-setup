@@ -24,6 +24,10 @@ export function kannTrotzStumm(): boolean {
   return tonSitzung() !== null
 }
 
+/**
+ * „ambient“ mischt die Töne unter alles, was sonst läuft: Musik und Videos, auch Bild in Bild. „playback“ klingt auch bei
+ * stummem iPhone, aber dafür hält iOS alle anderen Apps an. Beides zugleich erlaubt Safari nicht.
+ */
 export function setzeTonSitzung(): void {
   const s = tonSitzung()
   if (!s) return

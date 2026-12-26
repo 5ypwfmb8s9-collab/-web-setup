@@ -80,6 +80,7 @@ export function Mehr() {
               if (trotzStumm) spiele('zug')
             }}
             titel="Auch bei stummem iPhone"
+            text="Hält dafür Videos und Musik aus anderen Apps an"
           />
         )}
         {ton.an && <Zeile titel="Klang der Figuren" wert={KLANGARTEN[ton.klang]} onClick={() => setBlatt('figuren')} />}
