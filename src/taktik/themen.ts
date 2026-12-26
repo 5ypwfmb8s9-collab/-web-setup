@@ -1,18 +1,20 @@
 // Themen der Aufgaben mit deutschen Namen und Erklärungen.
 
 export type Thema =
-  | 'mix' | 'eigen' | 'opening' | 'middlegame' | 'endgame'
+  | 'mix' | 'matt' | 'eigen' | 'opening' | 'middlegame' | 'endgame'
   | 'fork' | 'pin' | 'skewer' | 'discoveredAttack' | 'discoveredCheck' | 'doubleCheck' | 'hangingPiece' | 'trappedPiece'
   | 'deflection' | 'attraction' | 'capturingDefender' | 'sacrifice' | 'quietMove' | 'intermezzo' | 'defensiveMove'
   | 'xRayAttack' | 'interference' | 'clearance' | 'zugzwang'
   | 'attackingF2F7' | 'kingsideAttack' | 'exposedKing'
-  | 'mateIn1' | 'mateIn2' | 'mateIn3' | 'mateIn4'
+  | 'mateIn1' | 'mateIn2' | 'mateIn3' | 'mateIn4' | 'mateIn5'
   | 'backRankMate' | 'smotheredMate' | 'operaMate' | 'pillsburysMate' | 'anastasiaMate' | 'arabianMate' | 'epauletteMate' | 'bodenMate'
+  | 'hookMate' | 'cornerMate' | 'triangleMate' | 'swallowstailMate' | 'dovetailMate' | 'morphysMate' | 'blindSwineMate' | 'killBoxMate' | 'doubleBishopMate' | 'vukovicMate' | 'balestraMate'
   | 'promotion' | 'advancedPawn' | 'enPassant'
   | 'pawnEndgame' | 'rookEndgame' | 'queenEndgame' | 'bishopEndgame' | 'knightEndgame'
 
 export const THEMEN: Record<Thema, { name: string; text: string }> = {
   mix: { name: 'Gemischte Aufgaben', text: 'Welches Motiv kommt, erkennst du selbst' },
+  matt: { name: 'Matt gemischt', text: 'Alle Mattbilder und Matt in 1 bis 5' },
   eigen: { name: 'Von Stockfish entdeckt', text: 'Diese Aufgaben hat Stockfish in echten Partien gefunden.' },
   opening: { name: 'Eröffnung', text: 'Taktik in den ersten Zügen, wenn noch nicht alle Figuren entwickelt sind.' },
   middlegame: { name: 'Mittelspiel', text: 'Alle Figuren sind im Spiel. Hier fallen die meisten Entscheidungen.' },
@@ -43,14 +45,26 @@ export const THEMEN: Record<Thema, { name: string; text: string }> = {
   mateIn2: { name: 'Matt in 2', text: 'Setz in zwei Zügen matt, egal was der Gegner antwortet.' },
   mateIn3: { name: 'Matt in 3', text: 'Rechne drei eigene Züge weit bis zum Matt.' },
   mateIn4: { name: 'Matt in 4', text: 'Vier eigene Züge bis zum Matt. Das ist etwas für Geübte.' },
-  backRankMate: { name: 'Grundreihenmatt', text: 'Der König ist hinter seinen eigenen Bauern eingesperrt.' },
+  mateIn5: { name: 'Matt in 5 oder mehr', text: 'Mindestens fünf eigene Züge bis zum Matt. Hier zählt genaues Rechnen.' },
+  backRankMate: { name: 'Grundreihenmatt', text: 'Turm oder Dame setzen auf der Grundreihe matt. Vor dem König stehen eigene Figuren im Weg.' },
   smotheredMate: { name: 'Ersticktes Matt', text: 'Ein Springer setzt matt, weil die eigenen Figuren den König einmauern.' },
-  operaMate: { name: 'Opernmatt', text: 'Ein Turm setzt auf der Grundreihe matt, und ein Läufer deckt ihn.' },
+  operaMate: { name: 'Opernmatt', text: 'Ein Turm setzt direkt neben dem König matt, und ein Läufer deckt ihn.' },
   pillsburysMate: { name: 'Pillsbury-Matt', text: 'Ein Turm setzt matt, und ein Läufer nimmt dem König die Fluchtfelder.' },
-  anastasiaMate: { name: 'Anastasia-Matt', text: 'Springer und Turm fangen den König am Brettrand. Eine eigene Figur versperrt ihm den Weg.' },
+  anastasiaMate: { name: 'Anastasia-Matt', text: 'Turm oder Dame setzen am Brettrand matt. Ein Springer nimmt dem König Felder, und eine eigene Figur steht ihm im Weg.' },
   arabianMate: { name: 'Arabisches Matt', text: 'Turm und Springer setzen den König in der Ecke matt.' },
   epauletteMate: { name: 'Epaulettenmatt', text: 'Links und rechts vom König stehen eigene Figuren. Er kann nicht zur Seite.' },
   bodenMate: { name: 'Boden-Matt', text: 'Zwei Läufer setzen auf gekreuzten Diagonalen matt.' },
+  hookMate: { name: 'Hakenmatt', text: 'Ein Turm setzt matt. Ein Springer deckt ihn, und ein Bauer deckt den Springer.' },
+  cornerMate: { name: 'Eckmatt', text: 'Ein Springer setzt den König in der Ecke matt. Turm oder Dame sperren ihn dort ein.' },
+  triangleMate: { name: 'Dreiecksmatt', text: 'Dame und Turm stehen direkt neben dem König und bilden mit ihm ein Dreieck.' },
+  swallowstailMate: { name: 'Schwalbenschwanz-Matt', text: 'Die gedeckte Dame steht direkt neben dem König. Schräg hinter ihm versperren eigene Figuren den Weg.' },
+  dovetailMate: { name: 'Cozio-Matt', text: 'Die gedeckte Dame steht schräg neben dem König. Auf den zwei Feldern, die sie nicht angreift, stehen eigene Figuren.' },
+  morphysMate: { name: 'Morphy-Matt', text: 'Ein Läufer setzt matt, und ein Turm nimmt dem König die Fluchtfelder.' },
+  blindSwineMate: { name: 'Blinde-Schweine-Matt', text: 'Zwei Türme auf der vorletzten Reihe setzen matt.' },
+  killBoxMate: { name: 'Kastenmatt', text: 'Ein Turm setzt direkt neben dem König matt. Die Dame deckt ihn und nimmt dem König die Fluchtfelder.' },
+  doubleBishopMate: { name: 'Läuferpaar-Matt', text: 'Zwei Läufer setzen auf benachbarten Diagonalen matt.' },
+  vukovicMate: { name: 'Vuković-Matt', text: 'Ein gedeckter Turm setzt am Brettrand matt, und ein Springer nimmt dem König die Fluchtfelder.' },
+  balestraMate: { name: 'Balestra-Matt', text: 'Ein Läufer setzt matt, und die Dame nimmt dem König die Fluchtfelder.' },
   promotion: { name: 'Umwandlung', text: 'Bring einen Bauern auf die letzte Reihe oder drohe damit.' },
   advancedPawn: { name: 'Vorgerückter Bauer', text: 'Ein Bauer kurz vor dem Ziel entscheidet die Partie.' },
   enPassant: { name: 'En passant', text: 'Der Bauer schlägt im Vorbeigehen. Diese Regel übersieht man leicht.' },
@@ -88,10 +102,11 @@ export const LERNFOLGE: Thema[] = [
 
 /** Was am meisten über die Idee verrät, steht vorn: „Ersticktes Matt“ sagt mehr als „Matt in 1“, und „Gabel“ mehr als „Opfer“. */
 const RANG: Thema[] = [
-  'smotheredMate', 'anastasiaMate', 'arabianMate', 'bodenMate', 'epauletteMate', 'operaMate', 'pillsburysMate', 'backRankMate',
+  'smotheredMate', 'anastasiaMate', 'arabianMate', 'bodenMate', 'doubleBishopMate', 'balestraMate', 'hookMate', 'vukovicMate', 'cornerMate', 'morphysMate', 'blindSwineMate',
+  'killBoxMate', 'triangleMate', 'swallowstailMate', 'dovetailMate', 'epauletteMate', 'operaMate', 'pillsburysMate', 'backRankMate',
   'zugzwang', 'enPassant', 'interference', 'intermezzo', 'trappedPiece', 'skewer', 'doubleCheck', 'fork', 'pin', 'discoveredCheck', 'discoveredAttack', 'xRayAttack',
   'capturingDefender', 'deflection', 'hangingPiece', 'attraction', 'clearance', 'quietMove', 'promotion', 'defensiveMove', 'attackingF2F7',
-  'mateIn1', 'mateIn2', 'mateIn3', 'mateIn4', 'advancedPawn', 'sacrifice', 'exposedKing', 'kingsideAttack',
+  'mateIn1', 'mateIn2', 'mateIn3', 'mateIn4', 'mateIn5', 'advancedPawn', 'sacrifice', 'exposedKing', 'kingsideAttack',
 ]
 /** Endspielarten und Phasen sagen nur, wo man ist. Sie zählen erst, wenn sonst nichts dasteht. */
 const PHASEN: Thema[] = ['pawnEndgame', 'rookEndgame', 'queenEndgame', 'bishopEndgame', 'knightEndgame', 'opening', 'endgame', 'middlegame']
@@ -100,6 +115,11 @@ const PHASEN: Thema[] = ['pawnEndgame', 'rookEndgame', 'queenEndgame', 'bishopEn
 export function motive(themen: Thema[]): Thema[] {
   const echte = RANG.filter((t) => themen.includes(t))
   return echte.length > 0 ? echte : PHASEN.filter((t) => themen.includes(t))
+}
+
+/** „Matt gemischt“, „Matt in 2“, „Grundreihenmatt“ und die anderen. */
+export function istMattThema(t: string): boolean {
+  return t === 'matt' || t.startsWith('mateIn') || t.endsWith('Mate')
 }
 
 export function istThema(t: string): t is Thema {

@@ -13,7 +13,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { istThema } from '../src/taktik/themen.ts'
 import { deutscherName } from './eroeffnungsnamen.mjs'
+import { schluss } from './schluss.mjs'
 
 const [eroeffnungen] = process.argv.slice(2)
 if (!eroeffnungen) throw new Error('Aufruf: zstd -dc lichess_db_puzzle.csv.zst | node scripts/aufgaben.mjs /pfad/zu/chess-openings')
@@ -51,11 +53,12 @@ for await (const zeile of createInterface({ input: process.stdin })) {
   gelesen++
   const [wertung, beliebt, gespielt] = [Number(w), Number(b), Number(g)]
   if (wertung < VON || wertung >= BIS || beliebt < 85 || gespielt < 300 || Number(abweichung) > 100) continue
-  const themen = alle.split(' ').filter((t) => JE_THEMA.has(t))
-  if (themen.length === 0) continue
+  // Seltene Mattbilder wie das Hakenmatt stehen dabei, entscheiden aber nicht über die Auswahl.
+  const themen = alle.split(' ').filter(istThema)
+  if (!themen.some((t) => JE_THEMA.has(t))) continue
   const r = { id, fen, zuege, wertung, beliebt, gespielt, themen, eroeffnung: familie.get(oeffnung?.split(' ')[0]) }
   if (beliebt >= 88 && gespielt >= 1500 && Number(abweichung) <= 90) {
-    for (const t of themen) nimm(t, r, JE_THEMA.get(t))
+    for (const t of themen) if (JE_THEMA.has(t)) nimm(t, r, JE_THEMA.get(t))
     if (beliebt >= 94 && gespielt >= 10_000 && wertung >= 1000 && wertung < 1800) {
       // Feste, aber gut gemischte Reihenfolge über einen Hash der Kennung
       tag.push([createHash('sha1').update(id).digest('hex'), r])
@@ -68,6 +71,7 @@ for await (const zeile of createInterface({ input: process.stdin })) {
 const auswahl = new Map([...beste.values()].flat().map((r) => [r.id, r]))
 for (const [, r] of tag.sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, TAGESAUFGABEN)) auswahl.set(r.id, { ...r, tag: true })
 const aufgaben = [...auswahl.values()].sort((a, b) => a.wertung - b.wertung || (a.id < b.id ? -1 : 1))
+for (const r of aufgaben) if (r.themen.some((t) => t.endsWith('Mate'))) r.themen = schluss(r.fen, r.zuege, r.themen).themen
 const saetze = aufgaben.map((r) => JSON.stringify([r.id, r.fen, r.zuege, r.wertung, r.gespielt, r.themen.join(' '), r.tag ? 1 : 0, ...(r.eroeffnung ? [namen.indexOf(r.eroeffnung)] : [])]))
 writeFileSync(ZIEL, `{"eroeffnungen":${JSON.stringify(namen)},"aufgaben":[\n${saetze.join(',\n')}\n]}\n`)
 

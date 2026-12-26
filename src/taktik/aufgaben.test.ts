@@ -19,7 +19,9 @@ describe('Aufgabendaten (Lichess, CC0)', () => {
       const matt = r.themen.find((t) => /^mateIn/.test(t))
       if (matt) {
         expect(spiel.isCheckmate(), r.id).toBe(true)
-        expect(r.zuege.length, r.id).toBe(Number(matt.slice(6)) * 2)
+        // „Matt in 5“ steht in der Datenbank auch bei noch längeren.
+        if (matt === 'mateIn5') expect(r.zuege.length, r.id).toBeGreaterThanOrEqual(10)
+        else expect(r.zuege.length, r.id).toBe(Number(matt.slice(6)) * 2)
       }
     }
   }, 120_000)

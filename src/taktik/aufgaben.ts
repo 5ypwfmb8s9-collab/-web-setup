@@ -2,7 +2,7 @@
 // damit die App schnell startet. Der erste Zug jeder Aufgabe gehört dem Gegner.
 import { Chess } from 'chess.js'
 import { spieleUci } from '../game/notation'
-import type { Thema } from './themen'
+import { istMattThema, type Thema } from './themen'
 
 export interface Raetsel {
   id: string
@@ -19,6 +19,8 @@ export interface Raetsel {
   eroeffnung?: string
   /** Von scripts/eigene_aufgaben.mjs gefunden. Die Wertung ist nur geschätzt. */
   eigen?: true
+  /** Von scripts/matts.mjs ausgewählt. Kommt nur in den Matt-Themen vor. */
+  zusatz?: true
 }
 
 export interface Aufgabendaten {
@@ -26,11 +28,11 @@ export interface Aufgabendaten {
   aufgaben: (string | number)[][]
 }
 
-export function ausDaten({ eroeffnungen, aufgaben }: Aufgabendaten, eigen = false): Raetsel[] {
+export function ausDaten({ eroeffnungen, aufgaben }: Aufgabendaten, art?: 'eigen' | 'zusatz'): Raetsel[] {
   return (aufgaben as [string, string, string, number, number, string, number, number?][]).map(([id, fen, zuege, wertung, gespielt, themen, tag, nr]) => {
     const r: Raetsel = { id, fen, zuege: zuege.split(' '), wertung, gespielt, themen: themen.split(' ') as Thema[], tag: tag === 1 }
     if (nr !== undefined) r.eroeffnung = eroeffnungen[nr]
-    if (eigen) r.eigen = true
+    if (art) r[art] = true
     return r
   })
 }
@@ -38,10 +40,19 @@ export function ausDaten({ eroeffnungen, aufgaben }: Aufgabendaten, eigen = fals
 let geladen: Promise<Raetsel[]> | null = null
 
 export function ladeAufgaben(): Promise<Raetsel[]> {
-  geladen ??= Promise.all([import('./aufgaben.json'), import('./eigene.json')]).then(([lichess, eigene]) => [...ausDaten(lichess.default), ...ausDaten(eigene.default, true)])
+  geladen ??= Promise.all([import('./aufgaben.json'), import('./eigene.json')]).then(([lichess, eigene]) => [...ausDaten(lichess.default), ...ausDaten(eigene.default, 'eigen')])
   // Nach einem Netzfehler darf der nächste Versuch neu laden.
   geladen.catch(() => (geladen = null))
   return geladen
+}
+
+let mitMatts: Promise<Raetsel[]> | null = null
+
+/** Alle Aufgaben und dazu die vielen Matts, die nur in den Matt-Themen vorkommen. */
+export function ladeMitMatts(): Promise<Raetsel[]> {
+  mitMatts ??= Promise.all([ladeAufgaben(), import('./matts.json')]).then(([alle, matts]) => [...alle, ...ausDaten(matts.default, 'zusatz')])
+  mitMatts.catch(() => (mitMatts = null))
+  return mitMatts
 }
 
 /** Eigene Aufgaben heißen „z“ und dann die Partie auf Lichess mit der Nummer des Halbzugs davor. */
@@ -99,7 +110,15 @@ export function imFach(r: Raetsel, fach: Fach): boolean {
   if (typeof fach !== 'string') return r.eroeffnung === fach.eroeffnung
   // Die eigenen Aufgaben haben nur eine geschätzte Wertung und bleiben deshalb unter sich.
   if (fach === 'eigen' || r.eigen) return fach === 'eigen' && r.eigen === true
+  // Im Mix und bei den Motiven käme sonst fast nur noch Matt.
+  if (r.zusatz && !istMattThema(fach)) return false
+  if (fach === 'matt') return endetMatt(r)
   return fach === 'mix' || r.themen.includes(fach)
+}
+
+/** Jedes Matt aus der Datenbank ist mit seiner Länge gekennzeichnet. */
+export function endetMatt(r: Raetsel): boolean {
+  return r.themen.some((t) => t.startsWith('mateIn'))
 }
 
 /**
