@@ -26,16 +26,19 @@ import { warumUnerlaubt } from '../partie/regeln'
 import { geseheneAufgaben, useAktivitaeten } from '../speicher/aktivitaeten'
 import { einstellung, useEinstellung } from '../speicher/einstellungen'
 import { useNiveau } from '../speicher/niveau'
-import { aufgabeDesTages, lichessAdresse, loeserFarbe, naechsteAufgabe, type Fach, type Raetsel } from '../taktik/aufgaben'
+import { aufgabeDesTages, endetMatt, lichessAdresse, loeserFarbe, naechsteAufgabe, type Fach, type Raetsel } from '../taktik/aufgaben'
 import { ANFANG, neuesErgebnis, restZuege, stellung, weiter, werIstDran, type Ereignis, type Ergebnis, type Phase } from '../taktik/loesen'
+import { mattAus, mattPfeile } from '../taktik/matt'
+import { nurEchteMattbilder } from '../taktik/mattbild'
 import { useAufgaben } from '../taktik/nutzung'
 import { THEMA_ICON } from '../taktik/symbole'
-import { THEMEN, THEMEN_GRUPPEN, istThema, motive, type Thema } from '../taktik/themen'
+import { THEMEN, THEMEN_GRUPPEN, istMattThema, istThema, motive, type Thema } from '../taktik/themen'
 import { SIGNAL, ursachen, type Ursache } from '../taktik/ursache'
 import { werteAufgabe } from '../taktik/werten'
 import { bereiteVor, erklaereFehler, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
 import { HeuteReihe } from './HeuteReihe'
+import { MattFiguren } from './MattFiguren'
 
 /** Wartezeiten, damit jeder Zug zu sehen ist. */
 const TAKT: Partial<Record<Phase, { ms: number; ereignis: Ereignis }>> = {
@@ -79,7 +82,8 @@ const fachVon = (q: Quelle): Fach => (q.art === 'thema' ? q.thema : q.art === 'e
 /** Findet zur Adresse die Aufgabe. */
 export function AufgabeSeite() {
   const { teile: [, art, a, b] } = useOrt()
-  const { alle, fehler, erneut } = useAufgaben()
+  // Was man schon einmal versucht hat, kann auch eines der zusätzlichen Matts sein.
+  const { alle, fehler, erneut } = useAufgaben(art === 't' ? a !== undefined && istMattThema(a) : art !== 'e' && art !== 'tag')
   const aktivitaeten = useAktivitaeten()
   const [heute] = useState(() => new Date())
   /** „Nochmal“ beginnt dieselbe Aufgabe von vorn. */
@@ -129,7 +133,9 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
   const v = vorschau.aktiv
   const fertig = stand.phase === 'fertig'
   const level = quelle.art === 'level' ? quelle : null
-  const matt = (quelle.art === 'thema' || quelle.art === 'level') && quelle.thema?.startsWith('mateIn')
+  const thema = quelle.art === 'thema' || quelle.art === 'level' ? quelle.thema : null
+  /** Wer ein Matt sucht, muss wissen, wie schnell es gehen soll: Ein langsameres zählt nicht. */
+  const mattGesucht = thema !== null && istMattThema(thema) && endetMatt(r)
   const ohneSterne = level?.sterne === 0
   const tippKostet = level !== null && !level.tippFrei
 
@@ -176,7 +182,7 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
   const tippListe = useMemo(() => {
     if (stand.phase !== 'du') return []
     const pv = r.zuege.slice(stand.zuege.length)
-    const matt = r.themen.some((t) => t.startsWith('mateIn')) ? restZuege(r, stand) : undefined
+    const matt = endetMatt(r) ? restZuege(r, stand) : undefined
     return tipps(fenJetzt, { bestzug: pv[0], tiefe: 0, varianten: [{ tiefe: 0, pv, ...(matt ? { matt } : { cp: 300 }) }] }, stand.zuege.at(-1))
   }, [r, stand, fenJetzt])
   const tipp = stand.tippJetzt > 0 ? tippListe[stand.tippJetzt - 1] : undefined
@@ -198,12 +204,15 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
   const stift = useStift(fen)
   const letzter = v ? (folgezug?.zug ?? stand.zuege[0]) : (stand.falsch ?? stand.zuege.at(-1) ?? null)
   const letzterRichtiger = stand.zuege.at(-1)
+  const matt = useMemo(() => (fertig && letzterRichtiger ? mattAus(letzterRichtiger.after) : null), [fertig, letzterRichtiger])
+  /** Jedes Matt zählt. Wer ein anderes findet als das der Datenbank, hat vielleicht auch ein anderes Mattbild auf dem Brett. */
+  const motiv = motive(matt ? nurEchteMattbilder(r.themen, matt) : r.themen)
   /** Zu diesem Zug der Lösung steht die Erklärung da: der in der Vorschau, sonst der letzte. */
   const gezeigterZug = (v ? Math.max(1, v.schritt) : loesung.length) - 1
   const satz = loesung[gezeigterZug] && zugMitGrund(loesung[gezeigterZug].zug, ki.text?.zuege[gezeigterZug] ?? erklaereFolgezug(loesung, gezeigterZug, stand.zuege[0]))
   const symbole = v ? [] : stand.falsch ? [{ feld: stand.falsch.to, art: 'falsch' as const }]
     : letzterRichtiger?.color === farbe && !stand.aufgedeckt ? [{ feld: letzterRichtiger.to, art: 'richtig' as const }] : []
-  const pfeile: Pfeil[] = tipp?.pfeil ? [tipp.pfeil] : []
+  const pfeile: Pfeil[] = tipp?.pfeil ? [tipp.pfeil] : matt && (!v || v.schritt === loesung.length) ? mattPfeile(matt).map((p) => ({ ...p, farbe: 'matt' })) : []
   const markierungen = new Map(
     gezeigterGrund ? gezeigterGrund.felder.map((f) => [f as string, { farbe: TIPP_FARBE, art: 'grund' }])
       : tipp?.feld ? [[tipp.feld, { farbe: TIPP_FARBE, art: 'tipp' }]] : [],
@@ -257,6 +266,7 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
             {fertig ? (
               <Geschafft
                 r={r}
+                motiv={motiv}
                 aufgedeckt={stand.aufgedeckt}
                 fehler={stand.fehler}
                 gewertet={gewertet}
@@ -279,6 +289,7 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
                     </p>
                   </>
                 )}
+                {matt && <MattFiguren matt={matt} bild={motiv[0].endsWith('Mate') ? THEMEN[motiv[0]].name : undefined} />}
               </Geschafft>
             ) : (
               <div className="flex min-h-full flex-col">
@@ -287,9 +298,9 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
                   fehler={stand.letzterFehler !== null}
                   weiter={stand.zuege.length > 1}
                   farbe={farbe}
-                  auftrag={matt ? mattText(restZuege(r, stand)) : null}
+                  auftrag={mattGesucht ? mattText(restZuege(r, stand)) : null}
                 />
-                {quelle.art === 'thema' && quelle.thema !== 'mix' && !matt && stand.zuege.length <= 1 && stand.tippJetzt === 0 && !stand.letzterFehler && <p className="mt-3 text-[16px] leading-[22px]">{THEMEN[quelle.thema].text}</p>}
+                {quelle.art === 'thema' && quelle.thema !== 'mix' && quelle.thema !== 'matt' && !quelle.thema.startsWith('mateIn') && stand.zuege.length <= 1 && stand.tippJetzt === 0 && !stand.letzterFehler && <p className="mt-3 text-[16px] leading-[22px]">{THEMEN[quelle.thema].text}</p>}
                 {stand.letzterFehler && (
                   <div className="mt-2.5 flex flex-col gap-1 text-[16px] leading-[22px]" aria-live="polite">
                     {gruende?.nach === stand.letzterFehler.after
@@ -372,8 +383,10 @@ function Lage({ phase, fehler, weiter: teilweise, farbe, auftrag }: { phase: Pha
   )
 }
 
-function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrund, children }: {
+function Geschafft({ r, motiv, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrund, children }: {
   r: Raetsel
+  /** Das wichtigste zuerst. */
+  motiv: Thema[]
   aufgedeckt: boolean
   fehler: number
   gewertet: { ergebnis: Ergebnis; aenderung: number | null } | null
@@ -384,7 +397,6 @@ function Geschafft({ r, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrun
   onGrund: (u: Ursache | null) => void
   children: ReactNode
 }) {
-  const motiv = motive(r.themen)
   const sauber = !aufgedeckt && fehler === 0
   const aenderung = gewertet?.aenderung ?? null
   return (
@@ -434,7 +446,7 @@ function ThemenBlatt({ offen, onZu, aktuell }: { offen: boolean; onZu: () => voi
   const feld = (t: Thema) => <Rasterfeld key={t} icon={THEMA_ICON[t]} titel={THEMEN[t].name} gewaehlt={t === aktuell} onClick={() => waehle(t)} />
   return (
     <Blatt titel="Thema wählen" offen={offen} onZu={onZu}>
-      <Raster>{feld('mix')}{feld('eigen')}</Raster>
+      <Raster>{feld('mix')}{feld('matt')}{feld('eigen')}</Raster>
       {THEMEN_GRUPPEN.map((g) => (
         <section key={g.titel}>
           <Ueberschrift>{g.titel}</Ueberschrift>

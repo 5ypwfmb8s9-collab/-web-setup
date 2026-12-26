@@ -16,7 +16,7 @@ import { BrettKachel, KACHELN } from './BrettKachel'
 const SEITE = 36
 
 export function AufgabenVerlauf() {
-  const { alle } = useAufgaben()
+  const { alle } = useAufgaben(true)
   const aktivitaeten = useAktivitaeten()
   const heute = useHeute()
   const [anzahl, setAnzahl] = useState(SEITE)

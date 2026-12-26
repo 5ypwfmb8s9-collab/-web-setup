@@ -2,7 +2,7 @@ import { LEKTIONEN } from '../src/lektionen/daten'
 import { anDerReihe, brett, expect, feld, knopf, oeffne, schalte, test, tippe, ueberbreite, wechsle } from './hilfe'
 
 const SEITEN = [
-  '/', '/partie/neu', '/partie', '/aufgaben', '/aufgaben/t/mix', '/aufgaben/tag', '/aufgaben/sturm', '/aufgaben/uebersicht', '/aufgaben/verlauf', '/aufgaben/strategie', '/aufgaben/plan/mix',
+  '/', '/partie/neu', '/partie', '/aufgaben', '/aufgaben/t/mix', '/aufgaben/t/matt', '/aufgaben/tag', '/aufgaben/sturm', '/aufgaben/uebersicht', '/aufgaben/verlauf', '/aufgaben/strategie', '/aufgaben/plan/mix',
   '/aufgaben/eroeffnungen', '/aufgaben/e/sizilianische-verteidigung',
   '/lernen', '/lernen/1', '/lernen/20', '/fortschritt', '/fortschritt/partien', '/analyse/seiten-test',
   '/lernen/eroeffnungen', '/lernen/eroeffnung/italienisch', '/lernen/verzeichnis', '/lernen/verzeichnis/sizilianische-verteidigung', '/lernen/linie/e4_c5', '/lernen/erkunden', '/lernen/erkunden/e4_e5_Nf3_Nc6_Bc4_Nf6_Ng5',

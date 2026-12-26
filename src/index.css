@@ -249,6 +249,10 @@
   height: 100%;
   pointer-events: none;
 }
+/* Erst steht die Figur, dann zeigt das Brett, was sie zum Matt beiträgt. */
+.pfeile [data-farbe="matt"] {
+  animation: grund-rein 240ms 260ms ease-out backwards;
+}
 .figur {
   position: absolute;
   left: 0;

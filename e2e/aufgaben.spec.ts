@@ -43,6 +43,43 @@ test('Thema wechseln stellt sofort eine neue Aufgabe aufs Brett', async ({ page 
   expect((await aufgabeAufDemBrett(page)).themen).toContain('mateIn2')
 })
 
+test('Matt gemischt: alle Mattbilder durcheinander, danach steht da, welche Figuren matt gesetzt haben', async ({ page }) => {
+  await oeffne(page, '/aufgaben')
+  await page.getByRole('link', { name: /^Matt gemischt/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Matt gemischt')
+  const gesehen = new Set<string>()
+  for (let i = 0; i < 3; i++) {
+    const r = await aufgabeAufDemBrett(page)
+    const laenge = r.zuege.length / 2
+    expect(r.themen.some((t) => t.startsWith('mateIn')), r.id).toBe(true)
+    await expect(page.getByText(laenge === 1 ? 'Setz mit diesem Zug matt.' : `Setz in ${laenge} Zügen matt.`)).toBeVisible()
+    await loese(page, r)
+    await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()
+    const figuren = page.getByRole('region', { name: /[Mm]att (nur )?mit / })
+    await expect(figuren.getByRole('listitem').first()).toHaveText(/^Deine? (Dame|Turm|Läufer|Springer|Bauer)( auf [a-h][1-8])? gibt Schach/)
+    // Zu jeder Figur gehört ein Bild.
+    expect(await figuren.locator('img').count()).toBe(await figuren.getByRole('listitem').count())
+    gesehen.add(r.id)
+    await knopf(page, 'Nächste Aufgabe').click()
+    await expect(page).not.toHaveURL(new RegExp(r.id))
+  }
+  expect(gesehen.size).toBe(3)
+})
+
+test('Matt gemischt: Pfeile zeigen, welche Figur welche Felder nimmt', async ({ page }) => {
+  // Kastenmatt: Der Turm gibt Schach, die Dame deckt ihn und nimmt dem König die Felder.
+  await oeffne(page, '/aufgaben/t/matt/iyaG2')
+  await loese(page, await aufgabeAufDemBrett(page))
+  const figuren = page.getByRole('region', { name: 'Kastenmatt mit Dame und Turm' })
+  await expect(figuren.getByRole('listitem')).toHaveCount(2)
+  await expect(figuren).toContainText('Dein Turm gibt Schach.')
+  await expect(figuren).toContainText(/Deine Dame deckt den Turm und nimmt dem König /)
+  await expect(page.locator('.pfeile [data-farbe="matt"]').first()).toBeVisible()
+  // Die zusätzlichen Matts stehen auch im Verlauf.
+  await oeffneVerlauf(page)
+  await expect(page.getByRole('link', { name: /, Gelöst,/ })).toHaveCount(1)
+})
+
 test('Taktik nach Eröffnung: suchen, lösen, und die gelernte Eröffnung steht oben', async ({ page }) => {
   await oeffne(page, '/aufgaben', { einstellungen: { eroeffnungen: ['italienisch:0'] as never } })
   await page.getByRole('link', { name: /^Taktik nach Eröffnung/ }).click()
@@ -179,7 +216,7 @@ test('Aufgabe des Tages', async ({ page }) => {
 test('Auch auf kleinen Handys ist nach der Lösung alles zu erreichen', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Gilt nur für das Handy')
   await page.setViewportSize({ width: 360, height: 640 })
-  await oeffne(page, '/aufgaben/t/mateIn1')
+  await oeffne(page, '/aufgaben/t/matt')
   await loese(page, await aufgabeAufDemBrett(page))
   await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeInViewport({ ratio: 1 })
   await expect(knopf(page, 'Nächste Aufgabe')).toBeInViewport({ ratio: 1 })

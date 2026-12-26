@@ -209,7 +209,7 @@ let vorrat: Map<string, Raetsel> | null = null
 export function aufgaben(): Map<string, Raetsel> {
   if (vorrat) return vorrat
   const lies = (datei: string) => JSON.parse(readFileSync(new URL(`../src/taktik/${datei}`, import.meta.url), 'utf8')) as Aufgabendaten
-  vorrat = new Map([...ausDaten(lies('aufgaben.json')), ...ausDaten(lies('eigene.json'), true)].map((r) => [aufgabenStellung(r).fen, r]))
+  vorrat = new Map([...ausDaten(lies('aufgaben.json')), ...ausDaten(lies('eigene.json'), 'eigen'), ...ausDaten(lies('matts.json'), 'zusatz')].map((r) => [aufgabenStellung(r).fen, r]))
   return vorrat
 }
 
