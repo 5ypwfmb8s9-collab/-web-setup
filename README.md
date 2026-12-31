@@ -26,8 +26,9 @@ Lernen steht vor Spielen.
   dazu Aufgabe des Tages und Aufgaben-Sturm.
 - **Matt gemischt:** über 30.000 Matts in einem einzigen Thema, alle Mattbilder und Matt in 1 bis 5 durcheinander. Nach
   dem Lösen steht da, welche Figuren zusammen matt gesetzt haben und was jede davon tut, mit Pfeilen auf dem Brett.
-- **Matt vorbereiten:** 408 eigene Aufgaben aus dem Mittelspiel, in denen erst ein ruhiger Zug Matt droht. Drei Zahlen
+- **Matt vorbereiten:** 727 eigene Aufgaben aus dem Mittelspiel, in denen erst ein ruhiger Zug Matt droht. Drei Zahlen
   zeigen, woran man solche Angriffe erkennt: Zielfelder, Fluchtfelder und Angreifer. Antippen zeigt sie auf dem Brett.
+  Ein Fehlversuch sagt, was ihm zum Matt fehlt, zum Beispiel „Dh6 droht Dxg7 matt, aber der Bauer schlägt auf h6.“
 - **1.715 weitere eigene Aufgaben**, in echten Partien gefunden und von Stockfish nachgerechnet. Ihre Schwierigkeit ist
   geschätzt, deshalb ändern sie deine Wertung nicht.
 - **Strategie:** ruhige Stellungen aus echten Partien. Plan erkennen, passenden Zug finden, Fortsetzung ansehen.

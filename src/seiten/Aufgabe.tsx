@@ -157,7 +157,7 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
       spieleZug(neu.falsch)
       spiele('falsch', 130)
       const nach = neu.falsch.after
-      void erklaereFehler(stellung(r, stand), neu.falsch, niveau).then((texte) => setGruende({ nach, texte }))
+      void erklaereFehler(stellung(r, stand), neu.falsch, niveau, mattGesucht ? restZuege(r, stand) : undefined).then((texte) => setGruende({ nach, texte }))
     } else if (neu.zuege.length > stand.zuege.length) {
       spieleZug(neu.zuege[neu.zuege.length - 1], farbe)
       if (neu.phase === 'fertig' && !neu.aufgedeckt) spiele('geschafft', 170)

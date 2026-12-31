@@ -118,6 +118,15 @@ test('Matt vorbereiten: Drei Zahlen zeigen vor dem Zug und nach der Lösung, was
   await expect(page.getByText('Lektion 21 von 21')).toBeVisible()
 })
 
+test('Matt vorbereiten: Ein Fehlversuch sagt, was ihm zum Matt fehlt', async ({ page }) => {
+  await oeffne(page, '/aufgaben/t/angriff/zu23d5UQ443')
+  await anDerReihe(page)
+  const start = await fen(page)
+  await spieleUci(page, 'd2h6')
+  await expect(page.getByText('Dh6 droht Dxg7 matt, aber der Bauer schlägt auf h6.', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(brett(page)).toHaveAttribute('data-fen', start)
+})
+
 test('Matt vorbereiten: Der Tipp nennt die Drohung, und der ruhige Zug zeigt sie auf dem Brett', async ({ page }) => {
   // Eine Aufgabe, die gleich mit dem ruhigen Zug beginnt.
   const r = [...aufgaben().values()].find((x) => x.angriff && x.zuege.length === 4 && istRuhig(loesungszuege(x)[1]))!
