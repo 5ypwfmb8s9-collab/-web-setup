@@ -17,6 +17,10 @@ export interface Aufgabe {
   /** Was nach dem Zug gelten muss: Matt, Schach oder Patt (bei Fehlzügen). */
   erwartet?: 'matt' | 'schach'
   falsch?: { zug: string; text: string; erwartet?: 'patt' }[]
+  /** Unter dieser Nummer ist die Aufgabe gespeichert, wenn sie später dazukam und nicht hinten steht. */
+  nr?: number
+  /** Kam erst später dazu. Wer die Lektion vorher ganz gelöst hatte, behält sein erreichtes Ziel. */
+  nachtrag?: true
 }
 
 /** Das Brett zum Text einer Lektion. */
@@ -30,14 +34,34 @@ export interface Bild {
   pfeile?: Pfeil[]
 }
 
+/** Eine echte Partie, Schritt für Schritt: So kamen die Figuren in ihre gute Stellung. */
+export interface Weg {
+  /** Kennung der Partie auf Lichess. */
+  partie: string
+  titel: string
+  /** Die Stellung vor dem ersten Schritt und was dort zu sehen ist. */
+  fen: string
+  text: string
+  schritte: { titel: string; zuege: string[]; text: string; felder?: Square[]; pfeile?: Pfeil[] }[]
+  /** Vor dem letzten Zug helfen die fünf Fragen. `antwort` ist laut Stockfish der stärkste Zug des Gegners danach. */
+  gewinn: number
+  antwort: string
+}
+
 export interface Lektion {
   id: number
   kapitel: Kapitel
   titel: string
   text: string[]
   bild: Bild
+  weg?: Weg
   aufgaben: Aufgabe[]
+  /** Hier geht es nach der letzten Aufgabe weiter. */
+  danach?: { text: string; ziel: string }
 }
+
+/** Unter diesem Namen ist eine gelöste Aufgabe gespeichert. Er bleibt gleich, wenn später eine neue dazwischenkommt. */
+export const kennungVon = (l: Lektion, i: number) => `${l.id}:${l.aufgaben[i].nr ?? i}`
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
@@ -537,15 +561,31 @@ export const LEKTIONEN: Lektion[] = [
     kapitel: 'Strategie',
     titel: 'Matt vorbereiten',
     text: [
-      'Such ein Zielfeld: ein Feld am König, das nur er selbst deckt. Dort brauchst du zwei Figuren. Eine setzt matt, die andere deckt sie.',
-      'Fehlt noch eine, hol sie mit einem ruhigen Zug heran. Dann droht Matt, und dein Gegner hat nur einen Zug Zeit.',
+      'Such ein Zielfeld: ein Feld am König, das nur er selbst deckt. Kannst du dort mattsetzen, ist es dein Mattfeld.',
+      'Hier brauchst du dafür zwei Figuren: Eine setzt matt, die andere deckt sie. Bei anderen Matts nimmt der Helfer dem König nur die Fluchtfelder.',
+      'Fehlt noch eine Figur, hol sie mit einem ruhigen Zug heran. Dann droht Matt, und dein Gegner hat nur einen Zug Zeit.',
       'Zähl auch die Fluchtfelder: Je weniger der König hat, desto besser stehen deine Chancen.',
     ],
     bild: {
       fen: 'r3r1k1/2p2p1p/p1n1pBp1/1p1qP3/3P4/5P2/P2Q1P1P/R4RK1 w - - 0 22',
-      text: 'Das Feld g7 deckt nur der König, und der Läufer zielt schon darauf. Zieht die Dame nach h6, droht sie dort matt.',
+      text: 'Das Feld g7 deckt nur der König, und der Läufer zielt schon darauf. Die Dame zieht nach h6. Von dort droht sie auf g7 matt.',
       pfeile: [{ von: 'f6', nach: 'g7', farbe: 'gruen' }, { von: 'd2', nach: 'h6', farbe: 'weg' }],
       felder: ['g7'],
+    },
+    weg: {
+      partie: '11xBEPWH',
+      titel: 'So entsteht ein Angriff',
+      fen: 'r1bqk2r/pppp1ppp/2n5/2b1P3/2P3n1/4PN2/PP3PPP/RNBQKB1R w KQkq - 1 6',
+      text: 'Dame und Läufer stehen noch auf ihren Startfeldern. In dieser echten Partie kommen sie zusammen.',
+      schritte: [
+        { titel: 'Bauer nach b3', zuege: ['b2b3'], text: 'Der Bauer macht dem Läufer Platz.', pfeile: [{ von: 'c1', nach: 'b2', farbe: 'weg' }] },
+        { titel: 'Läufer nach b2', zuege: ['g4e5', 'c1b2'], text: 'Der Läufer zielt auf g7. Noch steht ein Springer im Weg.', felder: ['e5'], pfeile: [{ von: 'b2', nach: 'g7', farbe: 'weg' }] },
+        { titel: 'Dame schlägt auf f3', zuege: ['e5f3', 'd1f3'], text: 'Der Springer ist abgetauscht. Jetzt hat der Läufer freie Bahn.', pfeile: [{ von: 'b2', nach: 'g7', farbe: 'weg' }] },
+        { titel: 'Schwarz rochiert', zuege: ['e8g8'], text: 'Jetzt steht der König neben g7. Nur er deckt dieses Feld.', felder: ['g7'] },
+        { titel: 'Dame nach g3', zuege: ['f3g3'], text: 'Die Dame kommt dazu. Jetzt droht Matt auf g7.', felder: ['g7'], pfeile: [{ von: 'g3', nach: 'g7', farbe: 'matt' }, { von: 'b2', nach: 'g7', farbe: 'weg' }] },
+      ],
+      gewinn: 55.6,
+      antwort: 'c5b4',
     },
     aufgaben: [
       {
@@ -565,6 +605,17 @@ export const LEKTIONEN: Lektion[] = [
         erwartet: 'matt',
       },
       {
+        nr: 4,
+        nachtrag: true,
+        anweisung: 'Finde das Mattfeld und den Helfer selbst. Droh Matt.',
+        fen: 'r4rk1/p2qnp1p/3p2p1/1PpP4/2P1B3/4B3/P4PPP/Q4RK1 w - - 1 18',
+        loesungen: ['e3h6'],
+        erklaerung: 'Das Mattfeld ist g7. Der Läufer auf h6 deckt es, und die Dame droht dort matt.',
+        hinweis: 'Deine Dame zielt schon auf ein Feld am König. Welche Figur kann es decken?',
+        falsch: [{ zug: 'a1g7', text: 'Das Feld stimmt. Aber noch deckt niemand deine Dame, und der König schlägt sie.' }],
+      },
+      {
+        nr: 2,
         anweisung: 'Diesmal ist g7 das Zielfeld. Welcher Turm hilft der Dame?',
         fen: '5r1k/5p1p/1qr1pp2/p7/1b1P2Q1/2NR3P/PP3PP1/1KR5 w - - 2 24',
         loesungen: ['d3g3'],
@@ -573,6 +624,7 @@ export const LEKTIONEN: Lektion[] = [
         falsch: [{ zug: 'g4g7', text: 'Auf g7 deckt noch niemand deine Dame. Der König schlägt sie einfach.' }],
       },
       {
+        nr: 3,
         anweisung: 'Jetzt ohne Hilfe: Finde das Zielfeld und droh dort Matt.',
         fen: 'r2qr1k1/2p2p2/1p1p1nnQ/p2Pp2b/P1P1P2N/2PB4/5PP1/2KR3R w - - 5 19',
         loesungen: ['h4f5'],
@@ -581,6 +633,7 @@ export const LEKTIONEN: Lektion[] = [
         falsch: [{ zug: 'h6g7', text: 'Das Feld stimmt. Aber noch deckt niemand deine Dame, und der König schlägt sie.' }],
       },
     ],
+    danach: { text: 'Matt aufbauen üben', ziel: '/aufgaben/aufbau' },
   },
 ]
 

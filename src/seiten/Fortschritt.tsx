@@ -11,7 +11,7 @@ import { figurBild } from '../brett/figuren'
 import { faellige } from '../fehler/gedaechtnis'
 import { tagName } from '../fortschritt/datum'
 import { naechsteUebung, naechsterSchritt, tagVon, tagesSerie, themenStand, uebungenProTag, type Schritt } from '../fortschritt/statistik'
-import { LEKTIONEN } from '../lektionen/daten'
+import { LEKTIONEN, kennungVon } from '../lektionen/daten'
 import { useAktivitaeten } from '../speicher/aktivitaeten'
 import { useEinstellung } from '../speicher/einstellungen'
 import { useElo, usePartien } from '../partie/gespeichert'
@@ -33,7 +33,7 @@ export function Fortschritt() {
   const tage = uebungenProTag(aktivitaeten, heute)
   const stand = useMemo(() => themenStand(aktivitaeten), [aktivitaeten])
   const eigene = faellige(useEinstellung('eigeneFehler'), heute).length
-  const lektion = LEKTIONEN.find((l) => !l.aufgaben.every((_, i) => geloest.includes(`${l.id}:${i}`)))
+  const lektion = LEKTIONEN.find((l) => !l.aufgaben.every((_, i) => geloest.includes(kennungVon(l, i))))
   const schritt = naechsterSchritt(eigene, naechsteUebung(stand, LERNFOLGE), lektion?.id ?? null)
 
   return (

@@ -12,7 +12,7 @@ import { Verweis } from '../bausteine/Verweis'
 import { figurBild } from '../brett/figuren'
 import { faellige } from '../fehler/gedaechtnis'
 import { naechsteUebung, tagesSerie, themenStand, uebungenProTag } from '../fortschritt/statistik'
-import { LEKTIONEN } from '../lektionen/daten'
+import { LEKTIONEN, kennungVon } from '../lektionen/daten'
 import { usePartie } from '../partie/laufend'
 import { useAktivitaeten, useGesehen } from '../speicher/aktivitaeten'
 import { useEinstellung } from '../speicher/einstellungen'
@@ -49,7 +49,7 @@ export function Start() {
   const uebung = useMemo(() => naechsteUebung(themenStand(aktivitaeten), LERNFOLGE), [aktivitaeten])
   const thema = uebung.thema as Thema
   const plan = useMemo(() => naechsterPlan(aktivitaeten), [aktivitaeten])
-  const lektion = LEKTIONEN.find((l) => l.aufgaben.some((_, i) => !geloest.includes(`${l.id}:${i}`)))
+  const lektion = LEKTIONEN.find((l) => l.aufgaben.some((_, i) => !geloest.includes(kennungVon(l, i))))
   const eigene = faellige(useEinstellung('eigeneFehler'), heute).length
   const offen = laufend && !laufend.ende ? laufend : null
   const levelStand = useEinstellung('level')

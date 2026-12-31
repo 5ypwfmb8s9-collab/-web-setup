@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LEKTIONEN } from '../lektionen/daten'
+import { LEKTIONEN, kennungVon } from '../lektionen/daten'
 import { aufstellung, naechstesZiel, type Leistung } from './aufstellung'
 import { bauernReihe, besteSerie, type Aktivitaet } from './statistik'
 
@@ -42,6 +42,14 @@ describe('Aufstellung', () => {
     expect(ziel({ lektionen: alle.slice(1) }, 'a2').erreicht).toBe(false)
     expect(ziel({ lektionen: alle }, 'a2').erreicht).toBe(true)
     expect(ziel({ lektionen: LEKTIONEN.flatMap((l) => l.aufgaben.map((_, i) => `${l.id}:${i}`)) }, 'e1').erreicht).toBe(true)
+  })
+  it('nimmt eine gelöste Lektion nicht zurück, wenn später eine Aufgabe dazukommt', () => {
+    const mitNachtrag = LEKTIONEN.filter((l) => l.aufgaben.some((a) => a.nachtrag))
+    expect(mitNachtrag.length).toBeGreaterThan(0)
+    const ohne = LEKTIONEN.flatMap((l) => l.aufgaben.map((a, i) => (a.nachtrag ? '' : kennungVon(l, i))).filter(Boolean))
+    expect(ziel({ lektionen: ohne }, 'e1').erreicht).toBe(true)
+    // Alle anderen Aufgaben zählen weiter: Fehlt eine davon, fehlt das Ziel.
+    expect(ziel({ lektionen: ohne.slice(1) }, 'e1').erreicht).toBe(false)
   })
   it('die Dame kommt erst mit einem Sieg gegen Stufe 5 oder höher', () => {
     const partien = (stufe: string, ergebnis: 'sieg' | 'niederlage') => ({ partien: [{ stufe, ergebnis }] })

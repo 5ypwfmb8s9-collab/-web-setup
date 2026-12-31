@@ -5,7 +5,7 @@ import { TabSeite } from '../bausteine/Rahmen'
 import { Verweis } from '../bausteine/Verweis'
 import { MiniBrett } from '../brett/MiniBrett'
 import { ausKursen } from '../eroeffnung/lernstand'
-import { KAPITEL, LEKTIONEN, type Lektion } from '../lektionen/daten'
+import { KAPITEL, LEKTIONEN, type Lektion, kennungVon } from '../lektionen/daten'
 import { gehe } from '../navigation'
 import { useEinstellung } from '../speicher/einstellungen'
 
@@ -13,7 +13,7 @@ const zuegig = (fen: string) => (fen.split(' ')[1] === 'b' ? 'b' : 'w')
 
 /** Wie viele Aufgaben einer Lektion sind gelöst? */
 function geschafft(l: Lektion, geloest: string[]): number {
-  return l.aufgaben.filter((_, i) => geloest.includes(`${l.id}:${i}`)).length
+  return l.aufgaben.filter((_, i) => geloest.includes(kennungVon(l, i))).length
 }
 
 export function Lernen() {

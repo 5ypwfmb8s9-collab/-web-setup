@@ -2,7 +2,7 @@
 // Bauern stehen für erste Schritte, Figuren für größere Ziele. Reine Funktionen, ohne Speicherzugriff.
 import type { PieceSymbol } from 'chess.js'
 import { STUFEN } from '../engine/stufen'
-import { LEKTIONEN } from '../lektionen/daten'
+import { LEKTIONEN, kennungVon } from '../lektionen/daten'
 import type { GespeichertePartie } from '../speicher/partien'
 import { besteSerie, type Aktivitaet } from './statistik'
 
@@ -60,7 +60,7 @@ export function aufstellung(l: Leistung): ZielStand[] {
   const allein = l.aktivitaeten.filter((a) => a.richtig && !a.hilfe && !a.wiederholt)
   const siege = l.partien.filter((p) => p.ergebnis === 'sieg')
   const stand: Record<Zaehler, number> = {
-    lektionen: LEKTIONEN.filter((x) => x.aufgaben.every((_, i) => geloest.has(`${x.id}:${i}`))).length,
+    lektionen: LEKTIONEN.filter((x) => x.aufgaben.every((a, i) => a.nachtrag || geloest.has(kennungVon(x, i)))).length,
     taktik: allein.filter((a) => a.typ === 'taktik').length,
     strategie: allein.filter((a) => a.typ === 'strategie').length,
     eroeffnungen: l.eroeffnungen.length,

@@ -1,7 +1,10 @@
 import { Chess, type Color, type Square } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { blickAufKoenig, drohung, istRuhig } from '../taktik/angriff'
-import { KAPITEL, LEKTIONEN } from './daten'
+import { loesungen, spieleNach } from '../aufbau/aufgabe'
+import { abwehrzuege } from '../aufbau/bild'
+import { FRAGEN, denkfolge } from '../aufbau/denkfolge'
+import { KAPITEL, LEKTIONEN, kennungVon } from './daten'
 
 function zugPruefen(fen: string, uci: string) {
   const spiel = new Chess(fen)
@@ -105,7 +108,7 @@ describe('Lektionen: Das Bild auf dem Brett stimmt', () => {
 
   it('Matt vorbereiten: Der ruhige Zug droht genau das Matt, von dem der Text spricht', () => {
     const { bild: b, aufgaben } = LEKTIONEN[20]
-    const ruhig = [{ fen: b.fen, uci: 'd2h6', ziel: 'g7' }, ...[[0, 'h7'], [2, 'g7'], [3, 'g7']].map(([i, ziel]) => ({ fen: aufgaben[i as number].fen, uci: aufgaben[i as number].loesungen[0], ziel }))]
+    const ruhig = [{ fen: b.fen, uci: 'd2h6', ziel: 'g7' }, ...[[0, 'h7'], [2, 'g7'], [3, 'g7'], [4, 'g7']].map(([i, ziel]) => ({ fen: aufgaben[i as number].fen, uci: aufgaben[i as number].loesungen[0], ziel }))]
     for (const { fen, uci, ziel } of ruhig) {
       const { zug } = zugPruefen(fen, uci)
       expect(blickAufKoenig(fen, 'w')[0].felder, fen).toContain(ziel)
@@ -117,6 +120,43 @@ describe('Lektionen: Das Bild auf dem Brett stimmt', () => {
     }
     // Der voreilige Zug der Dame kostet sie wirklich.
     for (const a of aufgaben) for (const f of a.falsch ?? []) expect(zugPruefen(a.fen, f.zug).spiel.moves({ verbose: true }).map((z) => z.captured)).toEqual(['q'])
+  })
+
+  it('Matt vorbereiten: Die Partie davor zeigt genau das, was in den Sätzen steht', () => {
+    const w = LEKTIONEN[20].weg!
+    expect(['d1', 'c1', 'f1'].map((f) => new Chess(w.fen).get(f as Square)?.type)).toEqual(['q', 'b', 'b'])
+    const zuege = spieleNach(w.fen, w.schritte.flatMap((s) => s.zuege))
+    const [bauer, , laeufer, , dame, rochade, drohtMatt] = zuege
+    // Erst der Bauer öffnet dem Läufer das Feld b2.
+    expect(new Chess(w.fen).moves({ square: 'c1' })).not.toContain('Bb2')
+    expect(new Chess(bauer.after).get('b2')).toBeUndefined()
+    // Der Springer auf e5 steht im Weg. Ist er abgetauscht, trifft der Läufer g7.
+    expect(new Chess(laeufer.after).get('e5')).toEqual({ type: 'n', color: 'b' })
+    expect(new Chess(laeufer.after).attackers('g7', 'w')).toEqual([])
+    expect(new Chess(dame.after).attackers('g7', 'w')).toEqual(['b2'])
+    expect([dame.captured, rochade.isKingsideCastle()]).toEqual(['n', true])
+    // Nach der Rochade deckt nur der König g7.
+    expect(new Chess(rochade.after).attackers('g7', 'b')).toEqual(['g8'])
+    expect(drohung(drohtMatt.after)).toMatchObject({ in: 1, zug: { to: 'g7', piece: 'q' } })
+    expect(w.schritte.at(-1)!.zuege).toEqual(['f3g3'])
+
+    // Die fünf Fragen passen zu dieser Stellung, und der Gegner kann das Matt noch verhindern.
+    const l = loesungen(drohtMatt.before, [{ uci: 'f3g3', gewinn: w.gewinn, folge: [w.antwort] }])[0]
+    expect(l.plan).toMatchObject({ mattfeld: 'g7', paar: 'dl' })
+    expect(abwehrzuege(drohtMatt.after, l.plan).map((a) => a.zug.from + a.zug.to)).toContain(w.antwort)
+    const antworten = denkfolge(drohtMatt.before, l, [], w.antwort).map((a) => a.text)
+    expect(antworten).toHaveLength(FRAGEN.length)
+    expect(antworten[1]).toContain('g7')
+    expect(antworten[2]).toContain('Läufer auf b2')
+    expect(antworten[3]).toContain('g3')
+  })
+
+  it('Matt vorbereiten: Eine neue Aufgabe in der Mitte verschiebt den gespeicherten Fortschritt nicht', () => {
+    const l = LEKTIONEN[20]
+    expect(l.aufgaben.map((_, i) => kennungVon(l, i))).toEqual(['21:0', '21:1', '21:4', '21:2', '21:3'])
+    for (const x of LEKTIONEN) expect(new Set(x.aufgaben.map((_, i) => kennungVon(x, i))).size, String(x.id)).toBe(x.aufgaben.length)
+    // Vor der Lösung verrät sie weder Feld noch Figur.
+    expect(`${l.aufgaben[2].anweisung} ${l.aufgaben[2].hinweis}`).not.toMatch(/g7|h6|Läufer/)
   })
 
   it('Gabel, gedeckte und ungedeckte Figuren, Freibauer und Außenposten stimmen', () => {

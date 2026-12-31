@@ -29,6 +29,10 @@ Lernen steht vor Spielen.
 - **Matt vorbereiten:** 727 eigene Aufgaben aus dem Mittelspiel, in denen erst ein ruhiger Zug Matt droht. Drei Zahlen
   zeigen, woran man solche Angriffe erkennt: Zielfelder, Fluchtfelder und Angreifer. Antippen zeigt sie auf dem Brett.
   Ein Fehlversuch sagt, was ihm zum Matt fehlt, zum Beispiel „Dh6 droht Dxg7 matt, aber der Bauer schlägt auf h6.“
+- **Matt aufbauen:** 607 Stellungen aus echten Partien, in denen die Figuren für ein Matt erst noch zusammenkommen
+  müssen. Fünf Übungen kommen gemischt: Welche Figur fehlt? Wohin gehört sie? Was kommt zuerst? Droht jetzt Matt? Lohnt
+  sich der Aufbau? Nach jedem Zug steht da, was deine Figur vorher nicht konnte. Je mehr gelingt, desto weniger wird
+  verraten. Aufbauten über mehrere Züge sind mit Turm und Springer selten, davon gibt es bisher nur sieben.
 - **1.715 weitere eigene Aufgaben**, in echten Partien gefunden und von Stockfish nachgerechnet. Ihre Schwierigkeit ist
   geschätzt, deshalb ändern sie deine Wertung nicht.
 - **Strategie:** ruhige Stellungen aus echten Partien. Plan erkennen, passenden Zug finden, Fortsetzung ansehen.
@@ -39,7 +43,8 @@ Lernen steht vor Spielen.
   für Zug erkunden, was in echten Partien gespielt wird und was davon schwach ist. Was du mit dem Herz merkst, steht oben.
 - **Elo nach jeder Partie:** geschätzt aus deinen Zügen, geeicht an 19.122 Spielerpartien von Lichess. Züge, die der Coach
   vorher gezeigt hat, zählen nicht. Eine einzelne Partie kann um 400 Punkte danebenliegen, der Schnitt aus zehn um etwa 200.
-- **Partie-Analyse:** Kurve, Genauigkeit und die drei wichtigsten Fehler als Übung.
+- **Partie-Analyse:** Kurve, Genauigkeit und die drei wichtigsten Fehler als Übung. Dazu die Stellungen, in denen du
+  einen Königsangriff hättest aufbauen können oder zu früh angegriffen hast. Sie kommen später in „Matt aufbauen“ vor.
 - **Fortschritt:** Tagesserie, Wertung, Stärken und Schwächen, Vorschlag für die nächste Übung.
 - **Bewegung, die antwortet:** Figuren ziehen einen weichen Schweif hinter sich her und neigen sich beim Ziehen, je
   schneller, desto mehr. Menüs wachsen aus ihrem Knopf, und was sich nicht zurückholen lässt, hält man gedrückt. Im
@@ -105,6 +110,7 @@ npm run test:e2e   # Browsertests mit Playwright: Desktop, Handy und fertiger Bu
 | `src/ki` | Erklärungen von Claude und ihre Prüfung an der Stellung |
 | `src/engine` | Stockfish im Web Worker, Netze, Spielstärken |
 | `src/taktik`, `src/strategie` | Aufgaben, Wertung, Auswahl |
+| `src/aufbau` | „Matt aufbauen“: Mattdrohungen und Abwehr, Wirkung eines Zuges, Übungen, Suche in eigenen Partien |
 | `src/fehler` | Gedächtnis für eigene Fehler |
 | `src/level` | Level-Pfad: Welten, Weg, Freischalten, Aufgaben der Level |
 | `src/eroeffnung` | Eröffnungsbuch, Kurse, Verzeichnis und die Ideen dazu |
@@ -135,6 +141,7 @@ https://github.com/lichess-org/chess-openings. Wie sie aufgerufen werden, steht 
 | `scripts/matts.mjs` | weitere Matts für „Matt gemischt“, bunt nach Länge, Mattbild und beteiligten Figuren (`src/taktik/matts.json`) |
 | `scripts/eigene_aufgaben.mjs` | sucht eigene Aufgaben in echten Partien, Stockfish prüft jede Lösung (`src/taktik/eigene.json`) |
 | `scripts/angriffe.mjs` | sucht in echten Partien Matts, die ein ruhiger Zug vorbereitet, und misst, woran man sie erkennt (`src/taktik/angriffe.json`) |
+| `scripts/aufbau.mjs` | geht in echten Partien bis zu fünf Züge vor die Mattdrohung zurück, Stockfish prüft dort jeden Zug (`src/aufbau/aufgaben.json`) |
 | `scripts/motive.mjs` | erkennt das Motiv einer Aufgabe und schätzt ihre Schwierigkeit, gemessen an den Aufgaben von Lichess |
 | `scripts/level.mjs` | wählt für jedes Level die passenden Taktikaufgaben aus (`src/level/level.json`) |
 | `scripts/verzeichnis.mjs` | alle Eröffnungen und die üblichen Züge, gezählt in echten Partien, mit Stockfish geprüft |

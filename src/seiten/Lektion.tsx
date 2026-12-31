@@ -7,13 +7,13 @@ import { Brett } from '../brett/Brett'
 import { useStift } from '../brett/stift'
 import { Stiftleiste } from '../brett/Stiftleiste'
 import { spieleUci } from '../game/notation'
-import { zielfelder } from '../game/rules'
-import { LEKTIONEN, type Lektion } from '../lektionen/daten'
+import { LEKTIONEN, kennungVon, type Lektion } from '../lektionen/daten'
 import { gehe, useOrt } from '../navigation'
 import { warumUnerlaubt } from '../partie/regeln'
 import { merkeAktivitaet } from '../speicher/aktivitaeten'
 import { einstellung, setzeEinstellung, useEinstellung } from '../speicher/einstellungen'
 import { spiele, spieleZug } from '../ton/ton'
+import { LektionLesen } from './LektionLesen'
 
 const FALSCH_MS = 1000
 
@@ -32,7 +32,7 @@ function Ablauf({ l }: { l: Lektion }) {
   const [nr, setNr] = useState<number | null>(null)
   const naechste = LEKTIONEN[LEKTIONEN.indexOf(l) + 1]
   // Beim Wiederkommen geht es mit der ersten offenen Aufgabe weiter.
-  const erste = Math.max(0, l.aufgaben.findIndex((_, i) => !geloest.includes(`${l.id}:${i}`)))
+  const erste = Math.max(0, l.aufgaben.findIndex((_, i) => !geloest.includes(kennungVon(l, i))))
   const kopf = (
     <Kopf
       titel={l.titel}
@@ -40,27 +40,7 @@ function Ablauf({ l }: { l: Lektion }) {
       ziel="/lernen"
     />
   )
-  if (nr === null) {
-    const { fen, figur, felder = [], pfeile } = l.bild
-    const markiert = figur ? [...felder, ...zielfelder(new Chess(fen), figur)] : felder
-    return (
-      <BrettSeite
-        kopf={kopf}
-        brett={<Brett fen={fen} pfeile={pfeile} markierungen={new Map(markiert.map((f) => [f, { farbe: 'var(--brett-tipp)', art: 'tipp' }]))} />}
-        seite={(
-          <section aria-label="Lektion" className="rollen min-h-0 flex-1 px-4 pt-4 pb-4 text-[16px] leading-[23px]">
-            <p><b className="font-semibold text-weg">Auf dem Brett: </b>{l.bild.text}</p>
-            {l.text.map((t) => <p key={t} className="mt-2.5">{t}</p>)}
-          </section>
-        )}
-        leiste={(
-          <div className="shrink-0 border-t border-linie bg-grund px-3 pt-2.5 pb-[max(10px,calc(var(--unten)*0.9))]">
-            <Knopf art="haupt" className="w-full" onClick={() => setNr(erste)}>{erste > 0 ? 'Weiter üben' : 'Jetzt üben'}</Knopf>
-          </div>
-        )}
-      />
-    )
-  }
+  if (nr === null) return <LektionLesen l={l} kopf={kopf} geuebt={erste > 0} onUeben={() => setNr(erste)} />
   return (
     <Uebung
       key={nr}
@@ -69,8 +49,9 @@ function Ablauf({ l }: { l: Lektion }) {
       kopf={kopf}
       onLesen={() => setNr(null)}
       weiter={nr + 1 < l.aufgaben.length ? { text: 'Nächste Aufgabe', tue: () => setNr(nr + 1) }
-        : naechste ? { text: 'Nächste Lektion', tue: () => gehe(`/lernen/${naechste.id}`, { ersetzen: true, art: 'gleich' }) }
-          : { text: 'Zur Übersicht', tue: () => gehe('/lernen', { ersetzen: true, art: 'zurueck' }) }}
+        : l.danach ? { text: l.danach.text, tue: () => gehe(l.danach!.ziel, { ersetzen: true }) }
+          : naechste ? { text: 'Nächste Lektion', tue: () => gehe(`/lernen/${naechste.id}`, { ersetzen: true, art: 'gleich' }) }
+            : { text: 'Zur Übersicht', tue: () => gehe('/lernen', { ersetzen: true, art: 'zurueck' }) }}
     />
   )
 }
@@ -104,11 +85,11 @@ function Uebung({ l, nr, kopf, onLesen, weiter }: { l: Lektion; nr: number; kopf
     }
     setFalsch(null)
     setZug(m)
-    const kennung = `${l.id}:${nr}`
+    const kennung = kennungVon(l, nr)
     const bisher = einstellung('lektionen')
     const jetzt = bisher.includes(kennung) ? bisher : [...bisher, kennung]
     if (jetzt !== bisher) setzeEinstellung('lektionen', jetzt)
-    const alles = l.aufgaben.every((_, i) => jetzt.includes(`${l.id}:${i}`))
+    const alles = l.aufgaben.every((_, i) => jetzt.includes(kennungVon(l, i)))
     spiele(alles ? 'geschafft' : 'richtig', 150)
     merkeAktivitaet({ typ: 'lektion', thema: l.kapitel, richtig: fehler === 0 && !loesung })
     return true
