@@ -18,7 +18,7 @@ Lernen steht vor Spielen.
   zweiten Mal ziehen gibt einen Pfeil) oder mit dem Stift, mit der Maus wie bei chess.com.
 - **Lernmodus:** stellt vor jedem Zug eine Frage und gibt Tipps in drei Stufen.
 - **Felder-Ansicht:** schwache Felder, Außenposten, offene Diagonalen, gute und schlechte Läufer, Zentrum.
-- **20 Lektionen** mit einem Beispiel auf dem Brett und Aufgaben zum Mitspielen.
+- **21 Lektionen** mit einem Beispiel auf dem Brett und Aufgaben zum Mitspielen.
 - **100 Level** auf einem Weg aus Brettfeldern durch zehn Welten, vom Matt in einem Zug bis zu stillen Zügen. Jedes
   Level hat drei Sterne, ein Fehler oder ein Tipp kostet einen. Die Prüfung am Ende jeder Welt ist immer offen: Wer
   schon mehr kann, überspringt damit die Level davor.
@@ -26,7 +26,9 @@ Lernen steht vor Spielen.
   dazu Aufgabe des Tages und Aufgaben-Sturm.
 - **Matt gemischt:** über 30.000 Matts in einem einzigen Thema, alle Mattbilder und Matt in 1 bis 5 durcheinander. Nach
   dem Lösen steht da, welche Figuren zusammen matt gesetzt haben und was jede davon tut, mit Pfeilen auf dem Brett.
-- **1.715 eigene Aufgaben**, in echten Partien gefunden und von Stockfish nachgerechnet. Ihre Schwierigkeit ist
+- **Matt vorbereiten:** 408 eigene Aufgaben aus dem Mittelspiel, in denen erst ein ruhiger Zug Matt droht. Drei Zahlen
+  zeigen, woran man solche Angriffe erkennt: Zielfelder, Fluchtfelder und Angreifer. Antippen zeigt sie auf dem Brett.
+- **1.715 weitere eigene Aufgaben**, in echten Partien gefunden und von Stockfish nachgerechnet. Ihre Schwierigkeit ist
   geschätzt, deshalb ändern sie deine Wertung nicht.
 - **Strategie:** ruhige Stellungen aus echten Partien. Plan erkennen, passenden Zug finden, Fortsetzung ansehen.
 - **Meine Fehler:** Fehler gegen Stockfish werden gemerkt, nach Art gezählt und in wachsenden Abständen wieder vorgelegt.
@@ -131,6 +133,7 @@ https://github.com/lichess-org/chess-openings. Wie sie aufgerufen werden, steht 
 | `scripts/aufgaben.mjs` | Taktikaufgaben aus der Aufgaben-Datenbank (`src/taktik/aufgaben.json`) |
 | `scripts/matts.mjs` | weitere Matts für „Matt gemischt“, bunt nach Länge, Mattbild und beteiligten Figuren (`src/taktik/matts.json`) |
 | `scripts/eigene_aufgaben.mjs` | sucht eigene Aufgaben in echten Partien, Stockfish prüft jede Lösung (`src/taktik/eigene.json`) |
+| `scripts/angriffe.mjs` | sucht in echten Partien Matts, die ein ruhiger Zug vorbereitet, und misst, woran man sie erkennt (`src/taktik/angriffe.json`) |
 | `scripts/motive.mjs` | erkennt das Motiv einer Aufgabe und schätzt ihre Schwierigkeit, gemessen an den Aufgaben von Lichess |
 | `scripts/level.mjs` | wählt für jedes Level die passenden Taktikaufgaben aus (`src/level/level.json`) |
 | `scripts/verzeichnis.mjs` | alle Eröffnungen und die üblichen Züge, gezählt in echten Partien, mit Stockfish geprüft |

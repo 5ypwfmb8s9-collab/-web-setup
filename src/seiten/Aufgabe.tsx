@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
-import { BookOpen, Check, ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, Lightbulb, Pencil, RotateCcw, SkipForward } from 'lucide-react'
+import { BookOpen, Check, ChevronDown, CircleCheck, CircleX, ExternalLink, Eye, GraduationCap, Lightbulb, Pencil, RotateCcw, SkipForward } from 'lucide-react'
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
 import { LinienRaster } from '../bausteine/LinienRaster'
@@ -15,7 +15,7 @@ import { niveauAusWertung } from '../coach/niveau'
 import { tipps } from '../coach/tipp'
 import { kurzVon } from '../eroeffnung/verzeichnis'
 import { offeneFehler } from '../fortschritt/statistik'
-import { uciVon, zugMitGrund } from '../game/notation'
+import { sanDeutsch, uciVon, zugMitGrund } from '../game/notation'
 import { aufgabenAuftrag, type AufgabenText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
 import { useKiText, type KiStand } from '../ki/useKiText'
@@ -26,11 +26,12 @@ import { warumUnerlaubt } from '../partie/regeln'
 import { geseheneAufgaben, useAktivitaeten } from '../speicher/aktivitaeten'
 import { einstellung, useEinstellung } from '../speicher/einstellungen'
 import { useNiveau } from '../speicher/niveau'
-import { aufgabeDesTages, endetMatt, lichessAdresse, loeserFarbe, naechsteAufgabe, type Fach, type Raetsel } from '../taktik/aufgaben'
+import { blickAufKoenig, drohung, drohungText, istRuhig, type Blickpunkt } from '../taktik/angriff'
+import { aufgabeDesTages, endetMatt, lichessAdresse, loeserFarbe, loesungszuege, naechsteAufgabe, type Fach, type Raetsel } from '../taktik/aufgaben'
 import { ANFANG, neuesErgebnis, restZuege, stellung, weiter, werIstDran, type Ereignis, type Ergebnis, type Phase } from '../taktik/loesen'
 import { mattAus, mattPfeile } from '../taktik/matt'
 import { nurEchteMattbilder } from '../taktik/mattbild'
-import { useAufgaben } from '../taktik/nutzung'
+import { useAufgaben, type Vorrat } from '../taktik/nutzung'
 import { THEMA_ICON } from '../taktik/symbole'
 import { THEMEN, THEMEN_GRUPPEN, istMattThema, istThema, motive, type Thema } from '../taktik/themen'
 import { SIGNAL, ursachen, type Ursache } from '../taktik/ursache'
@@ -38,6 +39,7 @@ import { werteAufgabe } from '../taktik/werten'
 import { bereiteVor, erklaereFehler, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
 import { HeuteReihe } from './HeuteReihe'
+import { KoenigsBlick } from './KoenigsBlick'
 import { MattFiguren } from './MattFiguren'
 
 /** Wartezeiten, damit jeder Zug zu sehen ist. */
@@ -47,9 +49,14 @@ const TAKT: Partial<Record<Phase, { ms: number; ereignis: Ereignis }>> = {
   zeigen: { ms: 850, ereignis: { art: 'naechster' } },
   falsch: { ms: 900, ereignis: { art: 'zuruecknehmen' } },
 }
+/** So lange steht das Matt auf dem Brett, das ein ruhiger Zug droht. */
+const DROHUNG_MS = 1500
 const TIPP_FARBE = 'var(--brett-tipp)'
 /** Übersprungene Aufgaben kommen erst nach einem Neustart der App wieder dran. */
 const uebersprungen = new Set<string>()
+
+/** Was das Brett auf Wunsch markiert: ein Grund, warum es ging, oder eine der drei Zahlen zum Angriff. */
+type Zeigbar = Ursache & { art?: string; pfeile?: Pfeil[] }
 
 /** Eine Aufgabe auf dem Level-Pfad. Dort gelten drei Sterne für alle Aufgaben zusammen. */
 interface LevelQuelle {
@@ -79,11 +86,13 @@ function naechsteAdresse(alle: Raetsel[], fach: Fach, ausser?: string): string |
 /** Nach der Aufgabe des Tages geht es bunt gemischt weiter. */
 const fachVon = (q: Quelle): Fach => (q.art === 'thema' ? q.thema : q.art === 'eroeffnung' ? { eroeffnung: q.name } : 'mix')
 
+/** Was man schon einmal versucht hat, kann aus jedem Vorrat stammen. */
+const vorratFuer = (art?: string, thema = ''): Vorrat => (art === 't' ? (thema === 'angriff' ? 'angriff' : istMattThema(thema) ? 'alles' : 'grund') : art === 'e' || art === 'tag' ? 'grund' : 'alles')
+
 /** Findet zur Adresse die Aufgabe. */
 export function AufgabeSeite() {
   const { teile: [, art, a, b] } = useOrt()
-  // Was man schon einmal versucht hat, kann auch eines der zusätzlichen Matts sein.
-  const { alle, fehler, erneut } = useAufgaben(art === 't' ? a !== undefined && istMattThema(a) : art !== 'e' && art !== 'tag')
+  const { alle, fehler, erneut } = useAufgaben(vorratFuer(art, a))
   const aktivitaeten = useAktivitaeten()
   const [heute] = useState(() => new Date())
   /** „Nochmal“ beginnt dieselbe Aufgabe von vorn. */
@@ -128,6 +137,8 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
   const [gewertet, setGewertet] = useState<{ ergebnis: Ergebnis; aenderung: number | null } | null>(null)
   const [gruende, setGruende] = useState<{ nach: string; texte: string[] } | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
+  /** Das ist gerade auf dem Brett markiert, nach der Lösung in der Ausgangsstellung. */
+  const [grund, setGrund] = useState<Zeigbar | null>(null)
   const [themenOffen, setThemenOffen] = useState(false)
   const vorschau = useVorschau(stand.phase)
   const v = vorschau.aktiv
@@ -135,7 +146,7 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
   const level = quelle.art === 'level' ? quelle : null
   const thema = quelle.art === 'thema' || quelle.art === 'level' ? quelle.thema : null
   /** Wer ein Matt sucht, muss wissen, wie schnell es gehen soll: Ein langsameres zählt nicht. */
-  const mattGesucht = thema !== null && istMattThema(thema) && endetMatt(r)
+  const mattGesucht = r.angriff || (thema !== null && istMattThema(thema) && endetMatt(r))
   const ohneSterne = level?.sterne === 0
   const tippKostet = level !== null && !level.tippFrei
 
@@ -159,18 +170,25 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
       if (neu.phase === 'fertig' && stand.phase !== 'fertig' && !neu.aufgedeckt) level.onGeloest()
     }
     setMeldung(null)
+    setGrund(null)
     setStand(neu)
     return neu.falsch === null
   }
+
+  // Bei „Matt vorbereiten“ zeigt die Seite, was für einen Angriff spricht und welches Matt ein ruhiger Zug droht.
+  const plan = useMemo(() => (r.angriff ? loesungszuege(r) : null), [r])
+  const meinLetzter = plan ? stand.zuege.findLast((z) => z.color === farbe) : undefined
+  const droht = useMemo(() => (plan && meinLetzter && istRuhig(meinLetzter) ? drohung(meinLetzter.after, plan.at(-1)) : null), [plan, meinLetzter])
+  const drohtJetzt = droht !== null && stand.zuege.at(-1) === meinLetzter && stand.phase !== 'fertig'
 
   const takten = useEffectEvent((e: Ereignis) => tue(e))
   useEffect(() => {
     // Ist im Level der letzte Stern weg, läuft die Lösung ab.
     const takt = stand.phase === 'falsch' && ohneSterne ? { ms: 1400, ereignis: { art: 'loesung' } as const } : TAKT[stand.phase]
     if (!takt) return
-    const t = setTimeout(() => takten(takt.ereignis), takt.ms)
+    const t = setTimeout(() => takten(takt.ereignis), drohtJetzt ? DROHUNG_MS : takt.ms)
     return () => clearTimeout(t)
-  }, [stand, ohneSterne])
+  }, [stand, ohneSterne, drohtJetzt])
 
   // Stockfish rechnet still mit, damit er einen falschen Zug sofort erklären kann.
   const fenJetzt = stellung(r, stand)
@@ -183,15 +201,27 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
     if (stand.phase !== 'du') return []
     const pv = r.zuege.slice(stand.zuege.length)
     const matt = endetMatt(r) ? restZuege(r, stand) : undefined
-    return tipps(fenJetzt, { bestzug: pv[0], tiefe: 0, varianten: [{ tiefe: 0, pv, ...(matt ? { matt } : { cp: 300 }) }] }, stand.zuege.at(-1))
-  }, [r, stand, fenJetzt])
+    const liste = tipps(fenJetzt, { bestzug: pv[0], tiefe: 0, varianten: [{ tiefe: 0, pv, ...(matt ? { matt } : { cp: 300 }) }] }, stand.zuege.at(-1))
+    // Wer das Matt kennt, das der Zug droht, findet auch den Zug.
+    const gesucht = plan?.[stand.zuege.length]
+    const ziel = gesucht && istRuhig(gesucht) ? drohung(gesucht.after, plan.at(-1)) : null
+    if (ziel && liste[0]) liste[0].text = `Hier ist kein Schach gefragt. Such einen ruhigen Zug, der ${drohungText(ziel)} droht.`
+    return liste
+  }, [r, plan, stand, fenJetzt])
   const tipp = stand.tippJetzt > 0 ? tippListe[stand.tippJetzt - 1] : undefined
 
   const loesung = useMemo(() => (fertig && stand.zuege[0] ? folgezuege(stand.zuege[0].after, stand.zuege.slice(1).map(uciVon)) : []), [fertig, stand.zuege])
   const warum = useMemo(() => (fertig && stand.zuege[0] ? ursachen(stand.zuege[0], stand.zuege.slice(1), r.themen) : []), [fertig, stand.zuege, r.themen])
-  /** Dieser Grund ist gerade in der Ausgangsstellung markiert. */
-  const [grund, setGrund] = useState<Ursache | null>(null)
-  const gezeigterGrund = v?.schritt === 0 ? grund : null
+  const gezeigterGrund = !fertig || v?.schritt === 0 ? grund : null
+  const zeigeGrund = (g: Zeigbar | null) => {
+    if (fertig) {
+      if (g) vorschau.zeige(loesung, 0)
+      else vorschau.schliesse()
+    }
+    setGrund(g)
+  }
+  const blickStellung = plan && (fertig || stand.zuege.length === 0 ? plan[0].after : fenJetzt)
+  const blick = useMemo(() => (blickStellung ? blickAufKoenig(blickStellung, farbe) : null), [blickStellung, farbe])
   const ki = useKiText(
     useMemo(
       () => (fertig ? aufgabenAuftrag({ r, zuege: stand.zuege, versuch: stand.letzterFehler, gruende: gruende?.texte ?? [], ursachen: warum.map((u) => u.text), aufgedeckt: stand.aufgedeckt, niveau }) : null),
@@ -209,10 +239,14 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
   const motiv = motive(matt ? nurEchteMattbilder(r.themen, matt) : r.themen)
   /** Zu diesem Zug der Lösung steht die Erklärung da: der in der Vorschau, sonst der letzte. */
   const gezeigterZug = (v ? Math.max(1, v.schritt) : loesung.length) - 1
-  const satz = loesung[gezeigterZug] && zugMitGrund(loesung[gezeigterZug].zug, ki.text?.zuege[gezeigterZug] ?? erklaereFolgezug(loesung, gezeigterZug, stand.zuege[0]))
+  const zugJetzt = loesung[gezeigterZug]?.zug
+  const gezeigteDrohung = useMemo(() => (plan && zugJetzt?.color === farbe && istRuhig(zugJetzt) ? drohung(zugJetzt.after, plan.at(-1)) : null), [plan, zugJetzt, farbe])
+  const satz = zugJetzt && zugMitGrund(zugJetzt, ki.text?.zuege[gezeigterZug] ?? (gezeigteDrohung ? `Droht ${drohungText(gezeigteDrohung)}.` : erklaereFolgezug(loesung, gezeigterZug, stand.zuege[0])))
   const symbole = v ? [] : stand.falsch ? [{ feld: stand.falsch.to, art: 'falsch' as const }]
     : letzterRichtiger?.color === farbe && !stand.aufgedeckt ? [{ feld: letzterRichtiger.to, art: 'richtig' as const }] : []
-  const pfeile: Pfeil[] = tipp?.pfeil ? [tipp.pfeil] : matt && (!v || v.schritt === loesung.length) ? mattPfeile(matt).map((p) => ({ ...p, farbe: 'matt' })) : []
+  const drohpfeil = drohtJetzt ? droht : v && gezeigteDrohung
+  const pfeile: Pfeil[] = tipp?.pfeil ? [tipp.pfeil] : gezeigterGrund?.pfeile ? gezeigterGrund.pfeile
+    : drohpfeil ? [{ von: drohpfeil.zug.from, nach: drohpfeil.zug.to, farbe: 'matt' }] : matt && (!v || v.schritt === loesung.length) ? mattPfeile(matt).map((p) => ({ ...p, farbe: 'matt' })) : []
   const markierungen = new Map(
     gezeigterGrund ? gezeigterGrund.felder.map((f) => [f as string, { farbe: TIPP_FARBE, art: 'grund' }])
       : tipp?.feld ? [[tipp.feld, { farbe: TIPP_FARBE, art: 'tipp' }]] : [],
@@ -272,12 +306,9 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
                 gewertet={gewertet}
                 ki={ki}
                 warum={warum}
+                blick={blick}
                 gezeigt={gezeigterGrund}
-                onGrund={(g) => {
-                  if (g) vorschau.zeige(loesung, 0)
-                  else vorschau.schliesse()
-                  setGrund(g)
-                }}
+                onGrund={zeigeGrund}
               >
                 {ohneSterne && <p className="text-[16px] leading-[22px]">Alle drei Sterne sind weg. Sieh dir die Lösung an, dann beginnt das Level von vorn.</p>}
                 {satz && (
@@ -300,7 +331,7 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
                   farbe={farbe}
                   auftrag={mattGesucht ? mattText(restZuege(r, stand)) : null}
                 />
-                {quelle.art === 'thema' && quelle.thema !== 'mix' && quelle.thema !== 'matt' && !quelle.thema.startsWith('mateIn') && stand.zuege.length <= 1 && stand.tippJetzt === 0 && !stand.letzterFehler && <p className="mt-3 text-[16px] leading-[22px]">{THEMEN[quelle.thema].text}</p>}
+                {quelle.art === 'thema' && !['mix', 'matt', 'angriff'].includes(quelle.thema) && !quelle.thema.startsWith('mateIn') && stand.zuege.length <= 1 && stand.tippJetzt === 0 && !stand.letzterFehler && <p className="mt-3 text-[16px] leading-[22px]">{THEMEN[quelle.thema].text}</p>}
                 {stand.letzterFehler && (
                   <div className="mt-2.5 flex flex-col gap-1 text-[16px] leading-[22px]" aria-live="polite">
                     {gruende?.nach === stand.letzterFehler.after
@@ -308,6 +339,10 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
                       : <p className="flex items-center gap-2 text-leise">Stockfish prüft, warum<Denkpunkte /></p>}
                   </div>
                 )}
+                {droht && meinLetzter && !stand.letzterFehler && (
+                  <p aria-live="polite" className="mt-3 text-[16px] leading-[22px]"><b className="font-semibold">{sanDeutsch(meinLetzter.san)}</b> {drohtJetzt ? 'droht' : 'drohte'} {drohungText(droht)}.</p>
+                )}
+                {blick && <div className="mt-3.5"><KoenigsBlick blick={blick} gezeigt={grund?.art ?? null} onZeige={zeigeGrund} /></div>}
                 {meldung && <p role="alert" className="mt-2.5 text-[16px] leading-[22px] text-schlecht">{meldung}</p>}
                 {tipp && (
                   <p role="status" className="mt-3 rounded-[10px] bg-karte px-3 py-2.5 text-[16px] leading-[22px]">
@@ -383,7 +418,7 @@ function Lage({ phase, fehler, weiter: teilweise, farbe, auftrag }: { phase: Pha
   )
 }
 
-function Geschafft({ r, motiv, aufgedeckt, fehler, gewertet, ki, warum, gezeigt, onGrund, children }: {
+function Geschafft({ r, motiv, aufgedeckt, fehler, gewertet, ki, warum, blick, gezeigt, onGrund, children }: {
   r: Raetsel
   /** Das wichtigste zuerst. */
   motiv: Thema[]
@@ -393,8 +428,10 @@ function Geschafft({ r, motiv, aufgedeckt, fehler, gewertet, ki, warum, gezeigt,
   ki: KiStand<AufgabenText>
   /** Was in der Ausgangsstellung nicht in Ordnung war. */
   warum: Ursache[]
-  gezeigt: Ursache | null
-  onGrund: (u: Ursache | null) => void
+  /** Bei „Matt vorbereiten“: was in der Ausgangsstellung für den Angriff sprach. */
+  blick: Blickpunkt[] | null
+  gezeigt: Zeigbar | null
+  onGrund: (u: Zeigbar | null) => void
   children: ReactNode
 }) {
   const sauber = !aufgedeckt && fehler === 0
@@ -413,7 +450,12 @@ function Geschafft({ r, motiv, aufgedeckt, fehler, gewertet, ki, warum, gezeigt,
       </div>
       {children}
       {ki.text?.idee && <p className="ki-text text-[16px] leading-[22px]"><b className="font-semibold">Warum es klappt: </b>{ki.text.idee}</p>}
-      {warum.length > 0 && (
+      {blick ? (
+        <section aria-label="Daran erkennst du es">
+          <h3 className="mb-2 text-[16px] leading-[22px] font-semibold">Daran erkennst du es</h3>
+          <KoenigsBlick blick={blick} gezeigt={gezeigt?.art ?? null} onZeige={onGrund} />
+        </section>
+      ) : warum.length > 0 && (
         <section aria-label="Warum war das möglich?">
           <h3 className="mb-0.5 text-[16px] leading-[22px] font-semibold">Warum war das möglich?</h3>
           <ul className="flex flex-col gap-1">
@@ -427,11 +469,12 @@ function Geschafft({ r, motiv, aufgedeckt, fehler, gewertet, ki, warum, gezeigt,
         </section>
       )}
       {ki.text?.versuch && <p className="ki-text text-[16px] leading-[22px]"><b className="font-semibold">Dein Versuch: </b>{ki.text.versuch}</p>}
-      <p key={ki.text?.merksatz ? 'ki' : 'app'} className={`text-[16px] leading-[22px] ${ki.text?.merksatz ? 'ki-text' : ''}`}><b className="font-semibold">Beim nächsten Mal: </b>{ki.text?.merksatz ?? SIGNAL[motiv[0]]}</p>
+      <p key={ki.text?.merksatz ? 'ki' : 'app'} className={`text-[16px] leading-[22px] ${ki.text?.merksatz ? 'ki-text' : ''}`}><b className="font-semibold">Beim nächsten Mal: </b>{ki.text?.merksatz ?? SIGNAL[r.angriff ? 'angriff' : motiv[0]]}</p>
       {ki.phase !== 'aus' && <div className="-mt-3"><KiFuss stand={ki} /></div>}
       <p className="text-[16px] leading-[22px]"><b className="font-semibold">{THEMEN[motiv[0]].name}: </b>{THEMEN[motiv[0]].text}{motiv.length > 1 && <span className="text-leise"> Außerdem: {motiv.slice(1).map((t) => THEMEN[t].name).join(', ')}.</span>}</p>
       <div className="flex flex-col items-start">
         {r.eroeffnung && <a href={`#/lernen/verzeichnis/${kurzVon(r.eroeffnung)}`} className="flex min-h-9 items-center gap-1.5 text-[14px] text-weg"><BookOpen aria-hidden="true" className="size-4" />So begann die Partie: {r.eroeffnung}</a>}
+        {r.angriff && <a href="#/lernen/21" className="flex min-h-9 items-center gap-1.5 text-[14px] text-weg"><GraduationCap aria-hidden="true" className="size-4" />Lektion: Matt vorbereiten</a>}
         <a href={lichessAdresse(r)} target="_blank" rel="noopener noreferrer" className="flex min-h-9 items-center gap-1.5 text-[14px] text-weg"><ExternalLink aria-hidden="true" className="size-4" />{r.eigen ? 'Partie auf Lichess ansehen' : 'Aufgabe auf Lichess öffnen'}</a>
       </div>
     </div>
@@ -446,7 +489,7 @@ function ThemenBlatt({ offen, onZu, aktuell }: { offen: boolean; onZu: () => voi
   const feld = (t: Thema) => <Rasterfeld key={t} icon={THEMA_ICON[t]} titel={THEMEN[t].name} gewaehlt={t === aktuell} onClick={() => waehle(t)} />
   return (
     <Blatt titel="Thema wählen" offen={offen} onZu={onZu}>
-      <Raster>{feld('mix')}{feld('matt')}{feld('eigen')}</Raster>
+      <Raster>{feld('mix')}{feld('matt')}{feld('angriff')}{feld('eigen')}</Raster>
       {THEMEN_GRUPPEN.map((g) => (
         <section key={g.titel}>
           <Ueberschrift>{g.titel}</Ueberschrift>

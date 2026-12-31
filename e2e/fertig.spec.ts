@@ -70,7 +70,7 @@ test('Nach dem ersten Besuch läuft alles ohne Internet', async ({ page, server,
   await anDerReihe(page)
   await vorschlaege(page)
 
-  for (const thema of ['fork', 'matt']) {
+  for (const thema of ['fork', 'matt', 'angriff']) {
     await wechsle(page, `/aufgaben/t/${thema}`)
     await loese(page, await aufgabeAufDemBrett(page))
     await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()

@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
-import { anDerReihe, aufgabeAufDemBrett, brett, expect, feld, fen, knopf, loese, oeffne, spieleFalsch, spieleUci, sucheOeffnen, test, tippe, ueberbreite } from './hilfe'
+import { blickAufKoenig, drohung, drohungText, istRuhig } from '../src/taktik/angriff'
+import { loeserFarbe, loesungszuege } from '../src/taktik/aufgaben'
+import { anDerReihe, aufgabeAufDemBrett, aufgaben, brett, expect, feld, fen, knopf, loese, oeffne, spieleFalsch, spieleUci, sucheOeffnen, test, tippe, ueberbreite } from './hilfe'
 
 const wertung = async (page: Page) => Number((await page.getByText(/^Deine Wertung: \d+$/).innerText()).replace(/\D/g, ''))
 
@@ -78,6 +80,69 @@ test('Matt gemischt: Pfeile zeigen, welche Figur welche Felder nimmt', async ({ 
   // Die zusätzlichen Matts stehen auch im Verlauf.
   await oeffneVerlauf(page)
   await expect(page.getByRole('link', { name: /, Gelöst,/ })).toHaveCount(1)
+})
+
+test('Matt vorbereiten: Drei Zahlen zeigen vor dem Zug und nach der Lösung, was für den Angriff spricht', async ({ page }) => {
+  await oeffne(page, '/aufgaben')
+  await page.getByRole('link', { name: /^Matt vorbereiten/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Matt vorbereiten')
+  await expect(page.getByText('Übung ohne Wertung')).toBeVisible()
+  const r = await aufgabeAufDemBrett(page)
+  expect(r.angriff).toBe(true)
+  await expect(page.getByText(`Setz in ${r.zuege.length / 2} Zügen matt.`)).toBeVisible()
+
+  const start = await fen(page)
+  const punkte = page.getByRole('group', { name: 'Blick auf den König' })
+  const pruefe = async () => {
+    for (const p of blickAufKoenig(start, loeserFarbe(r))) {
+      const zahl = punkte.getByRole('button', { name: `${p.anzahl} ${p.name}` })
+      await zahl.click()
+      await expect(zahl).toHaveAttribute('aria-pressed', 'true')
+      await expect(punkte).toContainText(p.text)
+      await expect(brett(page)).toHaveAttribute('data-fen', start)
+      await expect(page.locator('[data-markierung="grund"]')).toHaveCount(p.felder.length)
+      await expect(page.locator('[data-pfeil]')).toHaveCount(p.pfeile.length)
+    }
+    await punkte.getByRole('button', { pressed: true }).click()
+    await expect(page.locator('[data-markierung="grund"], [data-pfeil][data-farbe="weg"]')).toHaveCount(0)
+  }
+  await pruefe()
+  await loese(page, r)
+  await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Daran erkennst du es' })).toBeVisible()
+  await pruefe()
+  await expect(brett(page)).not.toHaveAttribute('data-fen', start)
+
+  await page.getByRole('link', { name: 'Lektion: Matt vorbereiten' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Matt vorbereiten')
+  await expect(page.getByText('Lektion 21 von 21')).toBeVisible()
+})
+
+test('Matt vorbereiten: Der Tipp nennt die Drohung, und der ruhige Zug zeigt sie auf dem Brett', async ({ page }) => {
+  // Eine Aufgabe, die gleich mit dem ruhigen Zug beginnt.
+  const r = [...aufgaben().values()].find((x) => x.angriff && x.zuege.length === 4 && istRuhig(loesungszuege(x)[1]))!
+  const [, ruhig, , matt] = loesungszuege(r)
+  const droht = drohung(ruhig.after, matt)!
+  await oeffne(page, `/aufgaben/t/angriff/${r.id}`)
+  await anDerReihe(page)
+  await knopf(page, 'Tipp').click()
+  await expect(page.getByText(`Hier ist kein Schach gefragt. Such einen ruhigen Zug, der ${drohungText(droht)} droht.`)).toBeVisible()
+
+  await spieleUci(page, r.zuege[1])
+  await expect(page.getByText(new RegExp(`droht ${drohungText(droht)}\\.$`))).toBeVisible()
+  await expect(page.locator(`[data-pfeil="${droht.zug.from}${droht.zug.to}"]`)).toBeVisible()
+  await anDerReihe(page)
+  await expect(page.getByText(new RegExp(`drohte ${drohungText(droht)}\\.$`))).toBeVisible()
+  await expect(page.locator('[data-pfeil]')).toHaveCount(0)
+  await spieleUci(page, r.zuege[3])
+
+  // Beim Nachspielen steht die Drohung am ruhigen Zug.
+  await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()
+  await page.getByRole('region', { name: 'Aufgabe' }).getByRole('button', { name: /^Zug 1, du:/ }).click()
+  await expect(page.getByText(`Droht ${drohungText(droht)}.`)).toBeVisible()
+  // Der Verlauf nennt sie beim Namen.
+  await oeffneVerlauf(page)
+  await expect(page.getByRole('link', { name: /^Matt vorbereiten, Mit Tipp gelöst/ })).toHaveCount(1)
 })
 
 test('Taktik nach Eröffnung: suchen, lösen, und die gelernte Eröffnung steht oben', async ({ page }) => {

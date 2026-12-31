@@ -57,6 +57,7 @@ function Taktik() {
       <Liste className="mt-6">
         <Zeile icon={THEMA_ICON.mix} titel={THEMEN.mix.name} text={THEMEN.mix.text} zu="/aufgaben/t/mix" />
         <Zeile icon={THEMA_ICON.matt} titel={THEMEN.matt.name} text={THEMEN.matt.text} zu="/aufgaben/t/matt" />
+        <Zeile icon={THEMA_ICON.angriff} titel={THEMEN.angriff.name} text={THEMEN.angriff.text} zu="/aufgaben/t/angriff" />
         <Zeile icon={Repeat} titel="Meine Fehler" text="Stellungen aus deinen Partien" wert={offen > 0 ? `${offen} heute` : undefined} zu="/aufgaben/meine" />
         <Zeile icon={Timer} titel="Aufgaben-Sturm" text="So viele wie möglich in 3 Minuten" wert={rekord > 0 ? `Rekord ${rekord}` : undefined} zu="/aufgaben/sturm" />
         <Zeile icon={BookOpen} titel="Taktik nach Eröffnung" zu="/aufgaben/eroeffnungen" />
