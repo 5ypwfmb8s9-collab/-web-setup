@@ -1,7 +1,7 @@
 // Zeigt die Schlussstellung wirklich dieses Mattbild? Die Kennzeichen der Datenbank sind manchmal ungenau: „Eckmatt“
 // steht dort auch, wenn der König mitten auf dem Brett steht. Hier wird jede Beschreibung aus themen.ts nachgeprüft.
 import type { PieceSymbol, Square } from 'chess.js'
-import type { Helfer, Matt, Mattfigur } from './matt'
+import { sperrt, type Helfer, type Matt, type Mattfigur } from './matt.ts'
 import type { Thema } from './themen'
 
 /** Weg von einem Feld zum anderen in Linien und Reihen. */
@@ -24,7 +24,7 @@ function versperrt(m: Matt, linien: number, reihen: number): boolean {
 }
 
 const hilft = (m: Matt, art: PieceSymbol, wie: (h: Helfer) => boolean) => m.helfer.some((h) => h.art === art && wie(h))
-const nimmtFelder = (h: Helfer) => h.nimmt.length > 0
+const nimmtFelder = (m: Matt) => (h: Helfer) => sperrt(h, m).length > 0
 const deckt = (f: Mattfigur) => (h: Helfer) => h.deckt.some((d) => d.feld === f.feld)
 
 /** Diagonale durch zwei Felder: ihre Richtung und welche von den parallelen es ist. */
@@ -38,7 +38,7 @@ function diagonale(a: Square, b: Square): { steigt: boolean; nummer: number } | 
 /** Die Diagonale des Läufers mit dem Schach und alle, auf denen der zweite Läufer hilft. */
 function laeufer(m: Matt, g: Mattfigur, passt: (gleicheRichtung: boolean, versatz: number) => boolean): boolean {
   const schach = diagonale(g.feld, m.koenig)
-  return g.art === 'b' && schach !== null && hilft(m, 'b', (h) => h.nimmt.some((f) => {
+  return g.art === 'b' && schach !== null && hilft(m, 'b', (h) => sperrt(h, m).some((f) => {
     const d = diagonale(h.feld, f)
     return d !== null && passt(d.steigt === schach.steigt, Math.abs(d.nummer - schach.nummer))
   }))
@@ -49,22 +49,22 @@ const PASST: Partial<Record<Thema, (m: Matt, g: Mattfigur) => boolean>> = {
   backRankMate: (m, g) => m.koenig[1] === grundreihe(m) && 'rq'.includes(g.art) && gleicheReihe(g.feld, m.koenig) && m.versperrt.some((f) => !gleicheReihe(f, m.koenig)),
   smotheredMate: (m, g) => g.art === 'n' && m.bedroht.length === 0,
   operaMate: (m, g) => g.art === 'r' && neben(g.feld, m.koenig) && hilft(m, 'b', deckt(g)),
-  pillsburysMate: (m, g) => g.art === 'r' && hilft(m, 'b', nimmtFelder),
+  pillsburysMate: (m, g) => g.art === 'r' && hilft(m, 'b', nimmtFelder(m)),
   epauletteMate: (m) => versperrt(m, -1, 0) && versperrt(m, 1, 0),
   arabianMate: (m, g) => inDerEcke(m.koenig) && g.art === 'r' && neben(g.feld, m.koenig) && hilft(m, 'n', deckt(g)),
-  anastasiaMate: (m, g) => amRand(m.koenig) && 'rq'.includes(g.art) && hilft(m, 'n', nimmtFelder) && m.versperrt.length > 0,
+  anastasiaMate: (m, g) => amRand(m.koenig) && 'rq'.includes(g.art) && hilft(m, 'n', nimmtFelder(m)) && m.versperrt.length > 0,
   bodenMate: (m, g) => laeufer(m, g, (gleich) => !gleich),
   doubleBishopMate: (m, g) => laeufer(m, g, (gleich, versatz) => gleich && versatz === 1),
   hookMate: (m, g) => g.art === 'r' && m.helfer.some((n) => n.art === 'n' && deckt(g)(n) && hilft(m, 'p', deckt(n))),
-  cornerMate: (m, g) => inDerEcke(m.koenig) && g.art === 'n' && (hilft(m, 'r', nimmtFelder) || hilft(m, 'q', nimmtFelder)),
+  cornerMate: (m, g) => inDerEcke(m.koenig) && g.art === 'n' && (hilft(m, 'r', nimmtFelder(m)) || hilft(m, 'q', nimmtFelder(m))),
   triangleMate: (m, g) => g.art === 'q' && neben(g.feld, m.koenig) && hilft(m, 'r', (t) => neben(t.feld, m.koenig) && abstand(g.feld, t.feld) === 2 && weg(g.feld, t.feld).includes(0)),
   swallowstailMate: (m, g) => gedeckteDame(m, g) && weg(g.feld, m.koenig).includes(0) && hinterDemKoenig(m, g),
   dovetailMate: (m, g) => gedeckteDame(m, g) && !weg(g.feld, m.koenig).includes(0) && hinterDemKoenig(m, g),
-  morphysMate: (m, g) => g.art === 'b' && hilft(m, 'r', nimmtFelder),
+  morphysMate: (m, g) => g.art === 'b' && hilft(m, 'r', nimmtFelder(m)),
   blindSwineMate: (m, g) => g.art === 'r' && g.feld[1] === vorletzte(m) && hilft(m, 'r', (t) => t.feld[1] === vorletzte(m)),
-  killBoxMate: (m, g) => g.art === 'r' && neben(g.feld, m.koenig) && hilft(m, 'q', (d) => deckt(g)(d) && nimmtFelder(d)),
-  vukovicMate: (m, g) => amRand(m.koenig) && g.art === 'r' && neben(g.feld, m.koenig) && m.helfer.some(deckt(g)) && hilft(m, 'n', nimmtFelder),
-  balestraMate: (m, g) => g.art === 'b' && hilft(m, 'q', nimmtFelder),
+  killBoxMate: (m, g) => g.art === 'r' && neben(g.feld, m.koenig) && hilft(m, 'q', (d) => deckt(g)(d) && nimmtFelder(m)(d)),
+  vukovicMate: (m, g) => amRand(m.koenig) && g.art === 'r' && neben(g.feld, m.koenig) && m.helfer.some(deckt(g)) && hilft(m, 'n', nimmtFelder(m)),
+  balestraMate: (m, g) => g.art === 'b' && hilft(m, 'q', nimmtFelder(m)),
 }
 
 const gedeckteDame = (m: Matt, g: Mattfigur) => g.art === 'q' && neben(g.feld, m.koenig) && m.helfer.some(deckt(g))

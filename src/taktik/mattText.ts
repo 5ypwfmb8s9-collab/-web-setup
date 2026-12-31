@@ -34,6 +34,8 @@ export function mattRollen(m: Matt): Rolle[] {
 function taten({ art, deckt, fesselt, verstellt, nimmt }: Helfer, alle: Mattfigur[]): string[] {
   /** Sind mehrere gleiche Figuren beteiligt, muss klar sein, welche gemeint ist. */
   const gedeckt = (f: Mattfigur) => {
+    // Sie hilft selbst nicht mit und wird sonst nirgends genannt. Schlagen könnte der König sie trotzdem.
+    if (!alle.some((x) => x.feld === f.feld)) return `${DEN[f.art]} auf ${f.feld}`
     const gleiche = alle.filter((x) => x.art === f.art).length
     if (gleiche === 2 && f.art === art) return DEN[art].replace('den ', 'den anderen ').replace('die ', 'die andere ')
     return DEN[f.art] + (gleiche > 1 ? ` auf ${f.feld}` : '')

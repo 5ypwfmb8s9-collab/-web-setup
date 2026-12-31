@@ -46,6 +46,20 @@ describe('Welche Figuren setzen matt?', () => {
     expect(saetze('4R2k/6pp/8/5P2/8/8/5r2/6K1')).toEqual(['Dein Turm gibt Schach.', 'Dein Bauer verstellt dem Turm auf f2 den Weg.'])
   })
 
+  it('durch eine eigene Figur hindurch hilft niemand', () => {
+    // Der Turm f1 steht hinter dem Bauern f2. Die Dame auf f7 deckt der Springer.
+    expect(saetze('r2qk2r/pp3Qp1/3bp3/3pN2p/2nP2b1/2P3P1/PP3PBP/R1B2RK1')).toEqual(['Deine Dame gibt Schach.', 'Dein Springer deckt die Dame.'])
+    // Der Turm h1 steht hinter dem Bauern h4. Die Dame auf h7 deckt der Läufer.
+    expect(saetze('r4rk1/5ppQ/4b3/p1p5/7P/3B4/PPPq1PP1/R4K1R')).toEqual(['Deine Dame gibt Schach.', 'Dein Läufer deckt die Dame.'])
+    // Steht hinter dem gefesselten Bauern erst eine eigene Figur, fesselt nur die vordere.
+    expect(saetze('6rk/6p1/7R/8/8/2Q5/1B6/6K1')).toEqual(['Dein Turm gibt Schach.', 'Deine Dame fesselt den Bauern auf g7.'])
+  })
+
+  it('auch eine Figur, die nicht mithilft, muss gedeckt sein, wenn der König sie schlagen könnte', () => {
+    // Auf g4 steht ein weißer Bauer neben dem König h4.
+    expect(saetze('8/1p6/2p4Q/1p4p1/1P4Pk/Pq5P/7K/8')).toEqual(['Deine Dame gibt Schach.', 'Dein König nimmt dem gegnerischen König g3.', 'Dein Bauer deckt den Bauern auf g4.'])
+  })
+
   it('Doppelschach', () => {
     expect(mattTitel(matt('3qkb2/5p2/8/1B6/8/8/8/4R1K1'))).toBe('Matt mit Turm und Läufer')
     expect(saetze('3qkb2/5p2/8/1B6/8/8/8/4R1K1')).toEqual(['Dein Läufer gibt Schach.', 'Dein Turm gibt zugleich Schach.'])
@@ -125,9 +139,19 @@ describe('Bei echten Aufgaben', async () => {
     }
   })
 
-  it('stimmt jede Aussage über die Felder', () => {
+  it('stimmt jede Aussage über die Felder, auch mit allen anderen Figuren auf dem Brett', () => {
     for (const { r, spiel, m } of enden) {
       const greiftAn = (von: Square, nach: Square) => spiel.attackers(nach, m.farbe).includes(von)
+      // Zieht der König weg, reicht eine Linie auch durch sein altes Feld. Zieht eine gefesselte Figur weg, steht er im Schach.
+      const ohne = (feld: Square) => {
+        const brett = new Chess(spiel.fen())
+        brett.remove(feld)
+        return (von: Square, nach: Square) => brett.attackers(nach, m.farbe).includes(von)
+      }
+      for (const h of m.helfer) {
+        for (const f of [...h.deckt.map((d) => d.feld), ...h.nimmt]) expect(ohne(m.koenig)(h.feld, f), `${r.id} ${h.feld} ${f}`).toBe(true)
+        for (const f of h.fesselt) expect(ohne(f.feld)(h.feld, m.koenig), `${r.id} ${h.feld} fesselt ${f.feld}`).toBe(true)
+      }
       for (const g of m.geber) expect(greiftAn(g.feld, m.koenig), r.id).toBe(true)
       for (const h of m.helfer) {
         expect(h.deckt.length + h.nimmt.length + h.fesselt.length + h.verstellt.length, r.id).toBeGreaterThan(0)
