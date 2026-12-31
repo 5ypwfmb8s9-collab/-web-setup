@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Color, Move } from 'chess.js'
 import { Chess } from 'chess.js'
-import { Copy, Pencil, RefreshCw, Share } from 'lucide-react'
+import { Blocks, Copy, Pencil, RefreshCw, Share } from 'lucide-react'
+import { fenZu, rueckschau, sucheAufbauten, type EigenerAufbau } from '../aufbau/eigene'
+import { merkeAufbauten } from '../aufbau/nutzung'
 import { GewinnKurve } from '../analyse/GewinnKurve'
-import { istAktuell, wertePartieAus } from '../analyse/auswerten'
+import { istAktuell, pruefeAngriffe, wertePartieAus } from '../analyse/auswerten'
 import type { PartieAnalyse } from '../analyse/partie'
 import { Knopf, Reiter } from '../bausteine/Bedienung'
 import { Denkpunkte } from '../bausteine/Denkpunkte'
@@ -23,10 +25,11 @@ import { merkeAusAnalyse } from '../fehler/merken'
 import { zugAuftrag } from '../ki/auftrag'
 import { useKiText } from '../ki/useKiText'
 import { Tipphaptik } from '../haptik/Tipphaptik'
-import { gehe, useOrt } from '../navigation'
+import { gehe, merkeStand, useOrt } from '../navigation'
 import { CoachZug } from '../partie/CoachZug'
 import { Fehleruebung } from '../partie/Fehleruebung'
 import { useElo, usePartien } from '../partie/gespeichert'
+import { stammVon } from '../partie/steuerung'
 import { kannTeilen, kopiere, teileDatei } from '../partie/teilen'
 import { useVorschau } from '../partie/vorschau'
 import { Zugleiste } from '../partie/Zugleiste'
@@ -34,10 +37,11 @@ import { useNiveau } from '../speicher/niveau'
 import { partieLesen, type GespeichertePartie } from '../speicher/partien'
 import { spiele, spieleZug } from '../ton/ton'
 
-type Ansicht = 'ueberblick' | 'zug' | 'fehler'
+const REITER = ['ueberblick', 'zug', 'fehler'] as const
+type Ansicht = (typeof REITER)[number]
 
 export function AnalyseSeite() {
-  const { teile: [, id] } = useOrt()
+  const { teile: [, id, reiter, zug] } = useOrt()
   const [stand, setStand] = useState<{ id: string; p: GespeichertePartie | null } | null>(null)
   useEffect(() => {
     let da = true
@@ -53,7 +57,7 @@ export function AnalyseSeite() {
       </Rahmen>
     )
   }
-  return <Analyse key={id} p={stand.p} />
+  return <Analyse key={id} p={stand.p} start={{ reiter: REITER.find((r) => r === reiter) ?? 'ueberblick', zug: Number(zug) }} />
 }
 
 function Rahmen({ children }: { children: ReactNode }) {
@@ -65,7 +69,8 @@ function Rahmen({ children }: { children: ReactNode }) {
   )
 }
 
-function Analyse({ p }: { p: GespeichertePartie }) {
+/** `start`: Reiter und Zug, zu denen man aus einer Übung zurückkommt. */
+function Analyse({ p, start }: { p: GespeichertePartie; start: { reiter: Ansicht; zug: number } }) {
   const ich: Color = p.farbe ?? 'w'
   const niveau = useNiveau(niveauAusStufenname(p.stufe))
   const zuege = useMemo(() => {
@@ -76,8 +81,8 @@ function Analyse({ p }: { p: GespeichertePartie }) {
   const [anteil, setAnteil] = useState(0)
   const [fehlschlag, setFehlschlag] = useState(false)
   const [versuch, setVersuch] = useState(0)
-  const [gezeigt, setGezeigt] = useState(zuege.length)
-  const [reiter, setReiter] = useState<Ansicht>('ueberblick')
+  const [gezeigt, setGezeigt] = useState(start.zug >= 0 && start.zug <= zuege.length ? start.zug : zuege.length)
+  const [reiter, setReiter] = useState<Ansicht>(start.reiter)
   const [uebung, setUebung] = useState<number | null>(null)
   const [meldung, setMeldung] = useState<string | null>(null)
   const [gedreht, setGedreht] = useState(false)
@@ -91,12 +96,25 @@ function Analyse({ p }: { p: GespeichertePartie }) {
     )
     return () => { weg = true }
   }, [p, fertig, versuch])
+  // Ältere Auswertungen kennen die möglichen Angriffe noch nicht. Sie kommen nach, während man schon liest.
+  useEffect(() => {
+    if (!a || a.nachpruefung) return
+    let weg = false
+    void pruefeAngriffe(p, a, () => weg).then((e) => { if (!weg && e) setA(e) })
+    return () => { weg = true }
+  }, [a, p])
 
   // Bei älteren Partien steht die Elo erst nach der Auswertung fest.
   const elo = useElo(usePartien(a)).zu.get(p.id)?.elo
 
-  // Die eigenen Fehler dieser Partie kommen in die persönliche Übung.
-  useEffect(() => { if (a) merkeAusAnalyse(a, zuege, ich, p.id, p.vorgabe) }, [a, zuege, ich, p.id, p.vorgabe])
+  // Die eigenen Fehler dieser Partie kommen in die persönliche Übung, mögliche Angriffe zu „Matt aufbauen“.
+  useEffect(() => {
+    if (!a) return
+    merkeAusAnalyse(a, zuege, ich, p.id, p.vorgabe)
+    merkeAufbauten(a, zuege, ich, p.id, p.vorgabe)
+  }, [a, zuege, ich, p.id, p.vorgabe])
+  const angriffe = useMemo(() => (a ? sucheAufbauten(a, zuege, ich, stammVon(p.id), p.vorgabe) : []), [a, zuege, ich, p.id, p.vorgabe])
+  const angriffHier = angriffe.find((e) => e.halbzug === gezeigt - 1)
 
   const vorschau = useVorschau(String(gezeigt))
   const v = vorschau.aktiv
@@ -121,6 +139,11 @@ function Analyse({ p }: { p: GespeichertePartie }) {
     if (ziel === gezeigt + 1) spieleZug(zuege[ziel - 1], ich)
     else spiele('zug')
     setGezeigt(ziel)
+  }
+  /** In die Übung und wieder zurück an dieselbe Stelle. */
+  function denkeDurch(e: EigenerAufbau) {
+    merkeStand(`/analyse/${p.id}/${reiter}/${gezeigt}`)
+    gehe(rueckschau(e))
   }
   const blaettere = useRef<(r: -1 | 1) => void>(() => undefined)
   useEffect(() => {
@@ -208,9 +231,17 @@ function Analyse({ p }: { p: GespeichertePartie }) {
             ) : reiter === 'zug' ? (
               gezeigt === 0
                 ? <p className="text-[16px] leading-[22px]">Das ist die Ausgangsstellung. Tippe unter dem Brett auf den Pfeil nach rechts, um die Partie Zug für Zug durchzugehen.</p>
-                : <CoachZug zuege={zuege.slice(0, gezeigt + 1)} urteile={a.zuege} index={gezeigt - 1} ich={ich} niveau={niveau} nachDerPartie vorgabe={p.vorgabe} vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
+                : (
+                    <>
+                      <CoachZug zuege={zuege.slice(0, gezeigt + 1)} urteile={a.zuege} index={gezeigt - 1} ich={ich} niveau={niveau} nachDerPartie vorgabe={p.vorgabe} vorschau={v} onZeige={vorschau.zeige} onZu={vorschau.schliesse} ki={kiZug} />
+                      {angriffHier && !v && <Knopf className="mt-3 w-full" onClick={() => denkeDurch(angriffHier)}><Blocks aria-hidden="true" className="size-5" />Lohnte sich hier ein Angriff?</Knopf>}
+                    </>
+                  )
             ) : (
-              <Fehlerliste a={a} ich={ich} zuege={zuege} onUeben={setUebung} />
+              <>
+                <Fehlerliste a={a} ich={ich} zuege={zuege} onUeben={setUebung} />
+                <Angriffsliste angriffe={angriffe} ich={ich} zuege={zuege} onWahl={denkeDurch} />
+              </>
             )}
           </div>
         </section>
@@ -317,5 +348,30 @@ function Fehlerliste({ a, ich, zuege, onUeben }: { a: PartieAnalyse; ich: Color;
         })}
       </ul>
     </>
+  )
+}
+
+/** Stellungen, in denen ein Königsangriff zur Frage stand. Was richtig war, steht erst nach der eigenen Antwort da. */
+function Angriffsliste({ angriffe, ich, zuege, onWahl }: { angriffe: EigenerAufbau[]; ich: Color; zuege: Move[]; onWahl: (e: EigenerAufbau) => void }) {
+  if (angriffe.length === 0) return null
+  return (
+    <section aria-label="Dein Königsangriff" className="mt-5">
+      <h2 className="text-[18px] leading-6 font-semibold">Dein Königsangriff</h2>
+      <p className="mt-0.5 mb-2 text-[16px] leading-[22px] text-leise">Geh {angriffe.length === 1 ? 'diese Stellung' : 'diese Stellungen'} mit den fünf Fragen durch.</p>
+      <ul>
+        {angriffe.map((e) => (
+          <li key={e.id}>
+            <button type="button" onClick={() => onWahl(e)} className="-mx-1.5 flex w-[calc(100%+12px)] items-center gap-3 rounded-[10px] p-1.5 text-left hover:bg-karte active:bg-karte-hoch">
+              <MiniBrett fen={fenZu(e)} unten={ich} letzter={zuege[e.halbzug - 1] ?? null} className="w-[84px] shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15.5px] font-semibold">Zug {Math.floor(e.halbzug / 2) + 1}</span>
+                <span className="mt-0.5 block text-[15px] leading-[20px] text-leise">Lohnte sich hier ein Angriff?</span>
+              </span>
+              <Tipphaptik />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

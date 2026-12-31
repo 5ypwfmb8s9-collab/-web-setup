@@ -1,4 +1,7 @@
 // Verbindet die Partie-Analyse mit Stockfish und dem Speicher.
+import { Chess } from 'chess.js'
+import { spieleNach } from '../aufbau/aufgabe'
+import { pruefeNach } from '../aufbau/eigene'
 import { analyseEngine } from '../engine/engines'
 import type { Suche } from '../engine/EngineClient'
 import { partie } from '../partie/laufend'
@@ -19,6 +22,9 @@ export function istAktuell(a: PartieAnalyse | undefined, p: GespeichertePartie):
   return Boolean(a && a.fassung === FASSUNG && a.kurve?.length === p.uci.length + 1 && a.zuege?.length === p.uci.length)
 }
 
+/** Inzwischen kann das Urteil über den letzten Zug dazugekommen sein. Ergänzt wird, was jetzt gespeichert ist. */
+const behalte = async (p: GespeichertePartie, auswertung: PartieAnalyse) => partieMerken({ ...((await partieLesen(p.id)) ?? p), auswertung })
+
 /**
  * Rechnet die ganze Partie durch und speichert das Ergebnis bei der Partie. War es gerade die
  * laufende Partie, sind die meisten Stellungen schon bekannt und müssen nicht neu gerechnet werden.
@@ -36,14 +42,31 @@ export async function wertePartieAus(p: GespeichertePartie, fortschritt: (anteil
       suche = analyseEngine.suche({ zuege: p.uci.slice(0, halbzug), optionen: { MultiPV: 2 }, ...grenze })
       return suche.ergebnis
     },
-    { farbe: p.farbe ?? 'w', vorgabe: p.vorgabe, fortschritt: (n, gesamt) => fortschritt(n / gesamt), abbruch, theorie: theorieZug },
+    { farbe: p.farbe ?? 'w', vorgabe: p.vorgabe, fortschritt: (n, gesamt) => fortschritt((n / gesamt) * 0.95), abbruch, theorie: theorieZug },
   )
   if (!ergebnis) {
     ;(suche as Suche | null)?.verwerfen()
     return null
   }
-  // Inzwischen kann das Urteil über den letzten Zug dazugekommen sein. Ergänzt wird, was jetzt gespeichert ist.
-  await partieMerken({ ...((await partieLesen(p.id)) ?? p), auswertung: ergebnis })
+  // Ab hier ist die Auswertung fertig. Wer die Seite jetzt verlässt, behält sie.
+  await behalte(p, ergebnis)
   merkeAktivitaet({ typ: 'analyse', thema: 'analyse', richtig: true })
-  return ergebnis
+  const auswertung = await pruefeAngriffe(p, ergebnis, abbruch)
+  if (abbruch()) return null
+  fortschritt(1)
+  return auswertung ?? ergebnis
+}
+
+/** Sucht zu einer fertigen Auswertung die Angriffe, die möglich gewesen wären, und speichert sie dazu. null: abgebrochen oder ohne Stockfish. */
+export async function pruefeAngriffe(p: GespeichertePartie, a: PartieAnalyse, abbruch: () => boolean): Promise<PartieAnalyse | null> {
+  const grenze = JE_STELLUNG[einstellung('engine').gruendlichkeit]
+  const rechne = (stellung: { zuege: string[] } | { fen: string }) => analyseEngine.suche({ ...stellung, optionen: { MultiPV: 1 }, ...grenze }).ergebnis
+  const nachpruefung = await pruefeNach(a, spieleNach(new Chess().fen(), p.uci), p.farbe ?? 'w', p.vorgabe ?? 0, {
+    zug: (halbzug, uci) => rechne({ zuege: [...p.uci.slice(0, halbzug), uci] }),
+    stellung: (fen) => rechne({ fen }),
+  }, abbruch).catch(() => null)
+  if (!nachpruefung) return null
+  const auswertung: PartieAnalyse = { ...a, nachpruefung }
+  await behalte(p, auswertung)
+  return auswertung
 }
