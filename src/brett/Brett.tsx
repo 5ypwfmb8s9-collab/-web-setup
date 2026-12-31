@@ -44,6 +44,10 @@ interface Props {
   gefallen?: Color | null
   /** Gewöhnliches Antippen, also kein Zeichnen. Gemeldet wird es erst, wenn kein zweites Tippen mehr folgt. */
   onAntippen?: () => void
+  /** Statt zu ziehen tippt man auf ein Feld, zum Beispiel als Antwort auf eine Frage. Gemeldet wird sofort. */
+  onFeld?: (feld: Square) => void
+  /** Diese Figur ist schon ausgewählt, weil man sie gerade gefunden hat. Ein Tipp auf das Zielfeld genügt, und wer sie noch einmal antippt, wählt sie nicht ab. */
+  vorwahl?: Square | null
 }
 
 /** Grün ist der beste Zug, violett führt der Plan weiter, rot droht. Alle anderen Ideen bleiben neutral. */
@@ -129,7 +133,7 @@ function Brettsymbol({ feld, art, unten, nachgereicht }: Brettzeichen & { unten:
   )
 }
 
-export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerlaubt, pfeile, markierungen, symbole, stift: vonAussen, gefallen, onAntippen }: Props) {
+export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerlaubt, pfeile, markierungen, symbole, stift: vonAussen, gefallen, onAntippen, onFeld, vorwahl = null }: Props) {
   const optionen = useEinstellung('brett')
   const spiel = useMemo(() => new Chess(fen), [fen])
   const brettRef = useRef<HTMLDivElement>(null)
@@ -153,6 +157,11 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
   const [wahl, setWahl] = useState<{ fen: string; feld: Square } | null>(null)
   const [umwandlung, setUmwandlung] = useState<{ fen: string; von: Square; nach: Square } | null>(null)
   const [fokus, setFokus] = useState<Square>(unten === 'w' ? 'e2' : 'e7')
+  const [vorgewaehlt, setVorgewaehlt] = useState<Square | null>(null)
+  if (vorgewaehlt !== vorwahl) {
+    setVorgewaehlt(vorwahl)
+    if (vorwahl) setWahl({ fen, feld: vorwahl })
+  }
   const auswahl = wahl?.fen === fen ? wahl.feld : null
   const offeneWahl = umwandlung?.fen === fen ? umwandlung : null
   // Nicht isGameOver(): In den Lektionen steht auch mal nur ein Springer neben den Königen. Das wäre
@@ -211,7 +220,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     zielRef.current?.removeAttribute('data-sichtbar')
   }, [fen])
 
-  const beruehrbar = amZug !== null || stift.an
+  const beruehrbar = amZug !== null || onFeld !== undefined || stift.an
   const mitTastbrett = useHaptik() === 'schalter' && beruehrbar
   const tastbrett = useRef<Tastbrett | null>(null)
   useEffect(() => {
@@ -309,6 +318,12 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       stift.leere()
       onAntippen?.()
     }
+    if (onFeld) {
+      // Eine Antwort gilt sofort. Das nächste Tippen auf dasselbe Feld ist kein Doppeltippen, sondern der Zug danach.
+      raeume()
+      getippt.current = feld
+      return
+    }
     tipp.current = { feld, fen, raeume, uhr: setTimeout(() => beendeTipp(true), DOPPELT_MS) }
     if (!kannZiehen || !feld) return
     const figur = bild.figuren.find((f) => f.feld === feld)
@@ -318,7 +333,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       e.currentTarget.setPointerCapture(e.pointerId)
       griff.current = {
         feld, el, rect, startX: e.clientX, startY: e.clientY, zieht: false,
-        warGewaehlt: auswahl === feld, finger: e.pointerType === 'touch', ueber: feld,
+        warGewaehlt: auswahl === feld && feld !== vorwahl, finger: e.pointerType === 'touch', ueber: feld,
       }
       setWahl({ fen, feld })
       vibriere('tick')
@@ -387,6 +402,13 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
     if (!g) {
       const feld = getippt.current
       getippt.current = null
+      if (feld && onFeld) {
+        if (feldAn(e, e.currentTarget.getBoundingClientRect()) !== feld) return
+        tastbrett.current?.bestaetige()
+        vibriere('tick')
+        onFeld(feld)
+        return
+      }
       if (!feld || !auswahl) return
       if (feldAn(e, e.currentTarget.getBoundingClientRect()) === feld && ziele.has(feld)) {
         tastbrett.current?.bestaetige()
@@ -442,10 +464,11 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       setWahl(null)
       stift.setzeAn(false)
     }
-    if ((e.key !== 'Enter' && e.key !== ' ') || !kannZiehen || offeneWahl) return
+    if ((e.key !== 'Enter' && e.key !== ' ') || (!kannZiehen && !onFeld) || offeneWahl) return
     e.preventDefault()
+    if (onFeld) return onFeld(fokus)
     if (auswahl && ziele.has(fokus)) versuche(auswahl, fokus)
-    else if (auswahl !== fokus && spiel.get(fokus)?.color === amZug) setWahl({ fen, feld: fokus })
+    else if ((auswahl !== fokus || fokus === vorwahl) && spiel.get(fokus)?.color === amZug) setWahl({ fen, feld: fokus })
     else setWahl(null)
   }
 
@@ -464,6 +487,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
       className="brett"
       data-fen={fen}
       data-aktiv={kannZiehen || undefined}
+      data-antippen={onFeld ? '' : undefined}
       data-stift={stift.an || undefined}
       data-bewertet={bewertet ? '' : undefined}
       style={{ '--stift': ZEICHENFARBEN[stift.farbe].knopf, ...(bewertet && { '--letzter': ZUG_SYMBOLE[bewertet.art].farbe }) } as CSSProperties}
@@ -491,7 +515,7 @@ export function Brett({ fen, unten = 'w', letzter, amZug = null, onZug, onUnerla
                 data-ziel={ziel ? (bild.figuren.some((f) => f.feld === feld) ? 'schlagen' : 'frei') : undefined}
                 aria-label={feldName(spiel, feld)}
                 aria-selected={auswahl === feld}
-                tabIndex={amZug !== null && fokus === feld ? 0 : -1}
+                tabIndex={(amZug !== null || onFeld) && fokus === feld ? 0 : -1}
                 onFocus={() => setFokus(feld)}
                 className={`feld ${istHell(feld) ? 'feld-hell' : 'feld-dunkel'}`}
               >

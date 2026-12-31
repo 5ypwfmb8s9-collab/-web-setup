@@ -1,6 +1,7 @@
 // Einstellungen: liegen im Speicher der App und werden beim Start einmal aus IndexedDB gelesen.
 // Danach sind sie sofort verfügbar, ohne dass eine Ansicht auf die Datenbank warten muss.
 import { useSyncExternalStore } from 'react'
+import type { EigenerAufbau } from '../aufbau/eigene'
 import type { Niveau } from '../coach/niveau'
 import type { Netz } from '../engine/netz'
 import type { Eigenfehler } from '../fehler/gedaechtnis'
@@ -31,6 +32,8 @@ export interface Einstellungen {
   laufendePartie: PartieSicherung | null
   /** Fehler aus eigenen Partien, siehe src/fehler. */
   eigeneFehler: Eigenfehler[]
+  /** Verpasste Angriffe aus eigenen Partien, siehe src/aufbau/eigene.ts. */
+  eigeneAufbauten: EigenerAufbau[]
   /** Eröffnungen, die ohne Hilfe nachgespielt wurden, als „kennung:linie“. */
   eroeffnungen: string[]
   /** Eröffnungen mit Herz, die neueste zuerst, siehe src/eroeffnung/lieblinge.ts. */
@@ -66,6 +69,7 @@ export const STANDARD: Einstellungen = {
   lektionen: [],
   laufendePartie: null,
   eigeneFehler: [],
+  eigeneAufbauten: [],
   eroeffnungen: [],
   lieblinge: [],
   level: {},

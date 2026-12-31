@@ -155,6 +155,10 @@
 .brett[data-stift] {
   touch-action: none;
 }
+/* Hier zieht man nicht, sondern tippt auf ein Feld. */
+.brett[data-antippen]:not([data-stift]) {
+  cursor: pointer;
+}
 /* Solange der Stift an ist, bewegt sich keine Figur. Der Rahmen in der Stiftfarbe zeigt das. */
 .brett[data-stift] {
   cursor: crosshair;

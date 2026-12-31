@@ -12,6 +12,7 @@ import { AufgabenListe } from './seiten/AufgabenListe'
 import { AufgabeSeite } from './seiten/Aufgabe'
 import { AufgabenUebersicht } from './seiten/AufgabenUebersicht'
 import { AufgabenVerlauf } from './seiten/AufgabenVerlauf'
+import { AufbauSeite } from './seiten/Aufbau'
 import { AnalyseSeite } from './seiten/Analyse'
 import { Erkunden } from './seiten/Erkunden'
 import { Eroeffnungen } from './seiten/Eroeffnungen'
@@ -38,6 +39,7 @@ function Seite({ ort }: { ort: Ort }): ReactNode {
     if (b === undefined) return <AufgabenListe />
     if (b === 'sturm') return <Sturm />
     if (b === 'plan') return <StrategieSeite />
+    if (b === 'aufbau') return <AufbauSeite />
     if (b === 'strategie') return <AufgabenListe bereich="strategie" />
     if (b === 'meine') return c === 'ueben' ? <MeineFehlerUeben /> : <MeineFehler />
     if (b === 'uebersicht') return <AufgabenUebersicht />

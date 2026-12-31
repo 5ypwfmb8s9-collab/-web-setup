@@ -18,6 +18,8 @@ const NACHHER = { bedenkzeitMs: 700, tiefe: 16 }
 const GEWONNEN = 90
 
 let vorbereitet: { fen: string; ergebnis: Promise<Ergebnis | null>; verwerfen: () => void } | null = null
+/** Die laufende Prüfung eines Versuchs. */
+let nachsuche: Suche | null = null
 
 /** Rechnet die Ausgangsstellung im Hintergrund vor, damit die Erklärung schnell da ist. */
 export function bereiteVor(fen: string): Promise<Ergebnis | null> {
@@ -28,9 +30,12 @@ export function bereiteVor(fen: string): Promise<Ergebnis | null> {
   return suche.ergebnis
 }
 
+/** Beim Verlassen einer Aufgabe: Niemand wartet mehr auf ein Ergebnis. Ein laufendes Urteil wird null. */
 export function verwerfeVorbereitung(): void {
   vorbereitet?.verwerfen()
   vorbereitet = null
+  nachsuche?.verwerfen()
+  nachsuche = null
 }
 
 /** Wie gut ist dieser Zug in dieser Stellung? null, wenn Stockfish nicht verfügbar ist. */
@@ -43,7 +48,9 @@ export async function beurteileVersuch(fen: string, zug: Move): Promise<Zugurtei
   if (vorher.varianten.some((v) => v.pv[0] === uci) || new Chess(zug.after).isGameOver()) return urteil(null)
   const fest = sobaldFest(urteil)
   const suche: Suche = analyseEngine.suche({ fen: zug.after, optionen: { MultiPV: 1 }, ...NACHHER, beiStand: (stand) => { if (fest(stand)) suche.stoppen() } })
+  nachsuche = suche
   const nachher = await suche.ergebnis
+  if (nachsuche === suche) nachsuche = null
   // Fällt Stockfish mittendrin aus, gibt es kein Urteil statt eines geratenen.
   return nachher && urteil(nachher)
 }

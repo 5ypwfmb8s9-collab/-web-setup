@@ -17,6 +17,8 @@
   hat sie gefunden, Lösungen, Motive und Schwierigkeit sind selbst berechnet und nicht von Lichess.
   Für die Aufgaben „Matt vorbereiten“ (`src/taktik/angriffe.json`) und die Stellungen in Lektion 21 hat
   `scripts/angriffe.mjs` auch den Anfang der Dateien von April bis Juni 2016 durchsucht und nachgerechnet.
+  Aus Partien von März bis Juni 2016 stammen auch die Stellungen für „Matt aufbauen“ (`src/aufbau/aufgaben.json`).
+  `scripts/aufbau.mjs` hat sie gefunden, die Züge und Gewinnchancen darin hat Stockfish 19 berechnet.
 - **Eröffnungsnamen** (`src/eroeffnung/buch.json`, `src/eroeffnung/verzeichnis.json`): Sammlung „chess-openings“ von Lichess,
   https://github.com/lichess-org/chess-openings. Lizenz CC0 (gemeinfrei). `scripts/eroeffnungen.mjs`
   rechnet daraus das Eröffnungsbuch der App, `scripts/eroeffnungsnamen.mjs` überträgt die Namen ins Deutsche.

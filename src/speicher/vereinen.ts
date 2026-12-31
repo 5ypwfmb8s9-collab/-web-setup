@@ -1,5 +1,6 @@
 // Führt zwei Stände derselben Einstellung zusammen, ohne dass Fortschritt verloren geht: nach einer
 // Störung beim Laden und beim Einspielen einer Sicherung.
+import type { EigenerAufbau } from '../aufbau/eigene'
 import type { Eigenfehler } from '../fehler/gedaechtnis'
 import type { Einstellungen } from './einstellungen'
 
@@ -14,11 +15,15 @@ function fehler(a: Eigenfehler[], b: Eigenfehler[]): Eigenfehler[] {
   return [...nach.values()].sort((x, y) => x.zeit.localeCompare(y.zeit))
 }
 
+const aufbauten = (a: EigenerAufbau[], b: EigenerAufbau[]) =>
+  [...new Map([...b, ...a].map((e) => [e.id, e])).values()].sort((x, y) => x.zeit.localeCompare(y.zeit))
+
 const REGELN: { [N in keyof Einstellungen]?: (alt: Einstellungen[N], neu: Einstellungen[N]) => Einstellungen[N] } = {
   lektionen: beide,
   eroeffnungen: beide,
   lieblinge: beide,
   eigeneFehler: fehler,
+  eigeneAufbauten: aufbauten,
   sturm: (a, b) => (b.rekord > a.rekord ? b : a),
   level: (a, b) => ({ ...a, ...Object.fromEntries(Object.entries(b).map(([nr, sterne]) => [nr, Math.max(sterne, a[Number(nr)] ?? 0)])) }),
   taktikWertung: (a, b) => (b.anzahl > a.anzahl ? b : a),

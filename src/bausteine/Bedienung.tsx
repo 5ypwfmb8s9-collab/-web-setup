@@ -64,7 +64,7 @@ export function Segmente<T extends string>({ wert, onChange, wahl, name }: {
 }) {
   return (
     <div role="radiogroup" aria-label={name} className="relative flex rounded-[10px] bg-karte p-1" style={{ '--n': wahl.findIndex((w) => w.wert === wert), '--zahl': wahl.length } as CSSProperties}>
-      <span aria-hidden="true" className="wahlfeld" />
+      {wahl.some((w) => w.wert === wert) && <span aria-hidden="true" className="wahlfeld" />}
       {wahl.map((w) => (
         <button
           key={w.wert}

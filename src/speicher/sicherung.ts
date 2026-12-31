@@ -1,8 +1,12 @@
 // Der ganze Fortschritt als Datei, zum Aufheben und zum Umziehen auf ein anderes Gerät oder aus Safari
 // in die App. Beim Einspielen kommt nur etwas dazu, nichts wird ersetzt. Der Claude-Schlüssel und die
 // Vorlieben bleiben draußen.
+import type { Zugwert } from '../aufbau/aufgabe'
+import { amZugWaere } from '../aufbau/bild'
+import type { EigenerAufbau } from '../aufbau/eigene'
 import type { Aktivitaet } from '../fortschritt/statistik'
 import type { Zugurteil } from '../coach/einstufung'
+import { andere } from '../coach/profil'
 import { Chess } from 'chess.js'
 import type { Leistung } from '../analyse/elo'
 import { ZUG_SYMBOLE } from '../coach/symbole'
@@ -18,7 +22,7 @@ import { vereine } from './vereinen'
 const KENNUNG = 'zentrum-sicherung'
 const FASSUNG = 1
 /** Aus diesen Einstellungen besteht der Fortschritt. Eine laufende Partie gehört nicht in eine Sicherung. */
-const NAMEN = ['lektionen', 'eroeffnungen', 'lieblinge', 'eigeneFehler', 'sturm', 'taktikWertung', 'level'] as const satisfies readonly (keyof Einstellungen)[]
+const NAMEN = ['lektionen', 'eroeffnungen', 'lieblinge', 'eigeneFehler', 'eigeneAufbauten', 'sturm', 'taktikWertung', 'level'] as const satisfies readonly (keyof Einstellungen)[]
 
 export interface Umfang {
   uebungen: number
@@ -54,7 +58,7 @@ const istZeit = (w: unknown): w is string => istText(w) && !Number.isNaN(Date.pa
 const liste = (w: unknown): unknown[] => (Array.isArray(w) ? w : [])
 const texte = (w: unknown) => liste(w).filter(istText)
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/
-const ARTEN = new Set(['taktik', 'strategie', 'lektion', 'analyse', 'sturm'])
+const ARTEN = new Set(['taktik', 'strategie', 'lektion', 'analyse', 'sturm', 'aufbau'])
 
 function alsAktivitaet(w: unknown): Omit<Aktivitaet, 'id'> | null {
   if (!istObjekt(w) || !istZeit(w.zeit) || !ARTEN.has(w.typ as string) || !istText(w.thema) || typeof w.richtig !== 'boolean') return null
@@ -62,7 +66,7 @@ function alsAktivitaet(w: unknown): Omit<Aktivitaet, 'id'> | null {
   if (Array.isArray(w.themen)) a.themen = texte(w.themen)
   if (istText(w.raetselId)) a.raetselId = w.raetselId
   for (const n of ['aufgabenWertung', 'wertung', 'punkte'] as const) if (istZahl(w[n])) a[n] = w[n]
-  for (const n of ['hilfe', 'wiederholt', 'plan'] as const) if (typeof w[n] === 'boolean') a[n] = w[n]
+  for (const n of ['hilfe', 'wiederholt', 'plan', 'figur', 'zielfeld', 'folge', 'zeitpunkt'] as const) if (typeof w[n] === 'boolean') a[n] = w[n]
   return a
 }
 
@@ -113,6 +117,38 @@ function alsFehler(w: unknown): Eigenfehler | null {
   return { ...(w as unknown as Eigenfehler), partien: texte(w.partien) }
 }
 
+/** Was der Gegner drohte: ein paar Züge, als wäre er gleich noch einmal dran. Leer, wenn es nicht eilte. */
+function istDrohung(w: unknown, fen: string): boolean {
+  if (!Array.isArray(w) || w.length > 3 || !w.every(istUci)) return false
+  const spiel = amZugWaere(fen, andere(new Chess(fen).turn()))
+  return w.length === 0 || (spiel !== null && w.every((u) => spieleUci(spiel, u as string) !== null))
+}
+
+const FUNDE = new Set(['drohung', 'helfer', 'reihenfolge', 'verfrueht'])
+const PAARE = new Set(['dl', 'dt', 'ds', 'db', 'tl', 'ts'])
+
+/** Jeder Zug muss in seiner Stellung gehen, auch die nach der Antwort des Gegners. */
+function sindZugwerte(w: unknown, fen: string, tiefer = true): w is Zugwert[] {
+  return Array.isArray(w) && w.length > 0 && w.length <= 20 && w.every((z) => {
+    if (!istObjekt(z) || !istStellungMitZug(fen, z.uci) || !istZahl(z.gewinn) || !Array.isArray(z.folge)) return false
+    const spiel = new Chess(fen)
+    spieleUci(spiel, z.uci as string)
+    if (!z.folge.every((u) => istUci(u) && spieleUci(spiel, u) !== null)) return false
+    if (z.danach === undefined) return true
+    const danach = new Chess(fen)
+    if (!tiefer || !spieleUci(danach, z.uci as string) || !z.folge[0] || !spieleUci(danach, z.folge[0])) return false
+    return sindZugwerte(z.danach, danach.fen(), false)
+  })
+}
+
+function alsAufbau(w: unknown): EigenerAufbau | null {
+  if (!istObjekt(w) || !istText(w.id) || !w.id.startsWith('e') || !FUNDE.has(w.fund as string) || !(w.paar === null || PAARE.has(w.paar as string))) return null
+  if (typeof w.klar !== 'boolean' || !istStellungMitZug(w.start, w.davor) || !istText(w.partie) || !istZahl(w.halbzug) || !istZeit(w.zeit)) return null
+  const spiel = new Chess(w.start as string)
+  spieleUci(spiel, w.davor as string)
+  return istDrohung(w.droht, spiel.fen()) && sindZugwerte(w.zuege, spiel.fen()) ? (w as unknown as EigenerAufbau) : null
+}
+
 /** Spielt eine Sicherung ein. „fremd“: keine Datei von Zentrum. „gestoert“: Die Datenbank antwortet nicht, nichts wurde geändert. */
 export async function spieleEin(text: string): Promise<Umfang | 'fremd' | 'gestoert'> {
   let d: unknown
@@ -137,6 +173,7 @@ export async function spieleEin(text: string): Promise<Umfang | 'fremd' | 'gesto
   nimm('eroeffnungen', texte(e.eroeffnungen))
   nimm('lieblinge', texte(e.lieblinge))
   nimm('eigeneFehler', liste(e.eigeneFehler).map(alsFehler).filter((f) => f !== null))
+  nimm('eigeneAufbauten', liste(e.eigeneAufbauten).map(alsAufbau).filter((f) => f !== null))
   if (istObjekt(e.level)) {
     nimm('level', Object.fromEntries(Object.entries(e.level).filter(([nr, s]) => /^[1-9]\d{0,2}$/.test(nr) && Number(nr) <= ANZAHL && (s === 1 || s === 2 || s === 3))) as Record<number, number>)
   }

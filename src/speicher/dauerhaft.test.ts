@@ -245,6 +245,45 @@ describe('Sicherung', () => {
     expect(app.aktivitaeten()).toHaveLength(3)
   })
 
+  it('sichert die Stellungen aus eigenen Partien für „Matt aufbauen“ und prüft sie beim Einspielen', async () => {
+    const start = 'r2qkbnr/3n2pp/2pp1p2/p3P3/1p2P3/1P1B1QN1/P1P2PPP/R1B1K2R b KQkq - 0 11'
+    const eigene = (id: string, zeit: string) => ({
+      id, start, davor: 'f6e5', partie: 'p1', halbzug: 22, zeit, fund: 'drohung' as const, paar: 'dl' as const, klar: true, droht: ['g8f6', 'd3c4'],
+      zuege: [{ uci: 'd3c4', gewinn: 71.6, folge: ['g8f6', 'h2h4'] }, { uci: 'c1b2', gewinn: 61.8, folge: ['g8f6'] }],
+    })
+    let app = await starteApp()
+    await app.ladeEinstellungen()
+    await app.ladeAktivitaeten()
+    app.setzeEinstellung('eigeneAufbauten', [eigene('ep1-22', '2026-12-30T10:00:00.000Z')])
+    app.merkeAktivitaet({ typ: 'aufbau', thema: 'dl', richtig: true, raetselId: 'ep1-22', figur: true, zielfeld: false })
+    const text = (await app.erstelleSicherung())!
+
+    // Auf einem neuen Gerät mit einer anderen eigenen Stellung bleiben beide.
+    localStorage.clear()
+    verbindung?.close()
+    await new Promise((ok) => { indexedDB.deleteDatabase('zentrum').onsuccess = ok })
+    app = await starteApp()
+    await app.ladeEinstellungen()
+    await app.ladeAktivitaeten()
+    app.setzeEinstellung('eigeneAufbauten', [eigene('ep2-22', '2026-12-31T10:00:00.000Z')])
+    expect(await app.spieleEin(text)).toMatchObject({ uebungen: 1, geaendert: true })
+    expect(app.einstellung('eigeneAufbauten').map((e) => e.id)).toEqual(['ep1-22', 'ep2-22'])
+    expect(app.aktivitaeten()).toMatchObject([{ typ: 'aufbau', figur: true, zielfeld: false }])
+    expect(await app.spieleEin(text)).toMatchObject({ uebungen: 0, geaendert: false })
+
+    // Unmögliche Züge, fremde Kennungen und fehlende Angaben kommen nicht hinein.
+    const d = JSON.parse(text)
+    const gut = d.einstellungen.eigeneAufbauten[0]
+    d.einstellungen.eigeneAufbauten = [
+      { ...gut, id: 'ex1', davor: 'a1a8' }, { ...gut, id: 'ex2', zuege: [] }, { ...gut, id: 'ex3', zuege: [{ uci: 'd3h8', gewinn: 1, folge: [] }] },
+      { ...gut, id: 'ex4', zuege: [{ ...gut.zuege[0], folge: ['a1a8'] }] }, { ...gut, id: 'ex5', fund: 'toString' }, { ...gut, id: 'ex6', paar: 'xx' },
+      { ...gut, id: 'ex7', klar: 'ja' }, { ...gut, id: 'fremd' }, { ...gut, id: 'ex8', zeit: 'gestern' }, null,
+      { ...gut, id: 'ex9', droht: undefined }, { ...gut, id: 'ex10', droht: ['g8g4'] }, { ...gut, id: 'ex11', droht: 'g8f6' },
+    ]
+    await app.spieleEin(JSON.stringify(d))
+    expect(app.einstellung('eigeneAufbauten').map((e) => e.id)).toEqual(['ep1-22', 'ep2-22'])
+  })
+
   it('sichert und übernimmt nichts, solange die Datenbank nicht antwortet', async () => {
     const text = await gefuellt()
     verbindung!.close()

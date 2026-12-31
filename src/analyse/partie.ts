@@ -5,6 +5,7 @@ import type { Ergebnis } from '../engine/EngineClient'
 import { gewinnVon, genauigkeitPartie } from '../engine/gewinn'
 import { spieleUci } from '../game/notation'
 import { beurteile, SCHLECHT, type Zugurteil } from '../coach/einstufung'
+import type { Nachpruefung } from '../aufbau/eigene'
 
 /** Bewertet die Stellung nach den ersten `halbzug` Zügen. null, wenn die Engine ausfällt. */
 export type Auswerter = (halbzug: number, fen: string) => Promise<Ergebnis | null>
@@ -30,6 +31,8 @@ export interface PartieAnalyse {
   genauigkeit: { w: number; b: number }
   /** Die drei teuersten Fehler der eigenen Seite, der schlimmste zuerst. */
   fehler: number[]
+  /** Mögliche Königsangriffe. Fehlt bei älteren Auswertungen und wenn man die Seite vorher verlassen hat. Dann kommt es nach. */
+  nachpruefung?: Nachpruefung
 }
 
 export async function analysierePartie(
