@@ -1,5 +1,6 @@
 import { Chess, type Color, type Square } from 'chess.js'
 import { describe, expect, it } from 'vitest'
+import { blickAufKoenig, drohung, istRuhig } from '../taktik/angriff'
 import { KAPITEL, LEKTIONEN } from './daten'
 
 function zugPruefen(fen: string, uci: string) {
@@ -13,9 +14,9 @@ function zugPruefen(fen: string, uci: string) {
 }
 
 describe('Lektionen: Aufbau', () => {
-  it('enthält genau 20 Lektionen mit fortlaufenden Nummern', () => {
-    expect(LEKTIONEN).toHaveLength(20)
-    expect(LEKTIONEN.map((l) => l.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1))
+  it('enthält genau 21 Lektionen mit fortlaufenden Nummern', () => {
+    expect(LEKTIONEN).toHaveLength(21)
+    expect(LEKTIONEN.map((l) => l.id)).toEqual(Array.from({ length: 21 }, (_, i) => i + 1))
   })
 
   it('ordnet jede Lektion einem bekannten Kapitel zu und hat Text und Aufgaben', () => {
@@ -100,6 +101,22 @@ describe('Lektionen: Das Bild auf dem Brett stimmt', () => {
     expect(new Chess(bild(15).fen).moves({ square: 'e7' })).toHaveLength(0)
     expect(zugPruefen(bild(16).fen, 'e4d3').spiel.inCheck()).toBe(true)
     expect(zugPruefen(bild(20).fen, 'd3h7').spiel.isCheckmate()).toBe(true)
+  })
+
+  it('Matt vorbereiten: Der ruhige Zug droht genau das Matt, von dem der Text spricht', () => {
+    const { bild: b, aufgaben } = LEKTIONEN[20]
+    const ruhig = [{ fen: b.fen, uci: 'd2h6', ziel: 'g7' }, ...[[0, 'h7'], [2, 'g7'], [3, 'g7']].map(([i, ziel]) => ({ fen: aufgaben[i as number].fen, uci: aufgaben[i as number].loesungen[0], ziel }))]
+    for (const { fen, uci, ziel } of ruhig) {
+      const { zug } = zugPruefen(fen, uci)
+      expect(blickAufKoenig(fen, 'w')[0].felder, fen).toContain(ziel)
+      expect(istRuhig(zug), uci).toBe(true)
+      expect(drohung(zug.after), uci).toMatchObject({ in: 1, zug: { to: ziel, piece: 'q' } })
+      // Kein anderer ruhiger Zug droht dasselbe, sonst wäre eine richtige Antwort falsch.
+      const andere = new Chess(fen).moves({ verbose: true }).filter((z) => istRuhig(z) && drohung(z.after)?.in === 1)
+      expect(andere.map((z) => z.from + z.to)).toEqual([uci])
+    }
+    // Der voreilige Zug der Dame kostet sie wirklich.
+    for (const a of aufgaben) for (const f of a.falsch ?? []) expect(zugPruefen(a.fen, f.zug).spiel.moves({ verbose: true }).map((z) => z.captured)).toEqual(['q'])
   })
 
   it('Gabel, gedeckte und ungedeckte Figuren, Freibauer und Außenposten stimmen', () => {

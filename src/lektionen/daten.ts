@@ -1,4 +1,4 @@
-// Die 20 Lektionen. Jede Aufgabe hat eine Stellung, akzeptierte Lösungen in UCI-Notation
+// Die 21 Lektionen. Jede Aufgabe hat eine Stellung, akzeptierte Lösungen in UCI-Notation
 // und optional Fehlzüge mit Erklärung. Die Tests prüfen alle Züge und Bilder gegen chess.js.
 import type { Square } from 'chess.js'
 import type { Pfeil } from '../brett/Brett'
@@ -528,6 +528,57 @@ export const LEKTIONEN: Lektion[] = [
         erklaerung: 'Die Dame auf g6 steht auf der g-Linie und greift den König auf g8 an. Kein schwarzer Stein kann sie schlagen.',
         hinweis: 'Die Dame zieht diagonal von d3 über e4 und f5 nach g6.',
         erwartet: 'schach',
+      },
+    ],
+  },
+  {
+    // Alle Stellungen stammen aus echten Partien, siehe src/taktik/angriffe.json.
+    id: 21,
+    kapitel: 'Strategie',
+    titel: 'Matt vorbereiten',
+    text: [
+      'Such ein Zielfeld: ein Feld am König, das nur er selbst deckt. Dort brauchst du zwei Figuren. Eine setzt matt, die andere deckt sie.',
+      'Fehlt noch eine, hol sie mit einem ruhigen Zug heran. Dann droht Matt, und dein Gegner hat nur einen Zug Zeit.',
+      'Zähl auch die Fluchtfelder: Je weniger der König hat, desto besser stehen deine Chancen.',
+    ],
+    bild: {
+      fen: 'r3r1k1/2p2p1p/p1n1pBp1/1p1qP3/3P4/5P2/P2Q1P1P/R4RK1 w - - 0 22',
+      text: 'Das Feld g7 deckt nur der König, und der Läufer zielt schon darauf. Zieht die Dame nach h6, droht sie dort matt.',
+      pfeile: [{ von: 'f6', nach: 'g7', farbe: 'gruen' }, { von: 'd2', nach: 'h6', farbe: 'weg' }],
+      felder: ['g7'],
+    },
+    aufgaben: [
+      {
+        anweisung: 'Die Dame zielt auf h7. Hol den Springer dazu, damit dort Matt droht.',
+        fen: 'rnb1qrk1/ppp2pp1/2n1p3/4P2Q/5P2/b1P2NB1/PP4PP/3RK2R w K - 0 15',
+        loesungen: ['f3g5'],
+        erklaerung: 'Der Springer auf g5 deckt h7. Jetzt droht die Dame dort matt.',
+        hinweis: 'Von f3 aus erreicht der Springer ein Feld, von dem er h7 deckt.',
+        falsch: [{ zug: 'h5h7', text: 'Auf h7 deckt noch niemand deine Dame. Der König schlägt sie einfach.' }],
+      },
+      {
+        anweisung: 'Schwarz konnte das Matt nicht verhindern. Setz matt.',
+        fen: 'rnb1qrk1/1pp2pp1/p1n1p3/4P1NQ/5P2/b1P3B1/PP4PP/3RK2R w K - 0 16',
+        loesungen: ['h5h7'],
+        erklaerung: 'Der Springer deckt die Dame auf h7, und der König hat kein freies Feld mehr.',
+        hinweis: 'Welches Feld am König deckt nur er selbst?',
+        erwartet: 'matt',
+      },
+      {
+        anweisung: 'Diesmal ist g7 das Zielfeld. Welcher Turm hilft der Dame?',
+        fen: '5r1k/5p1p/1qr1pp2/p7/1b1P2Q1/2NR3P/PP3PP1/1KR5 w - - 2 24',
+        loesungen: ['d3g3'],
+        erklaerung: 'Der Turm auf g3 steht hinter der Dame. Jetzt droht sie auf g7 matt.',
+        hinweis: 'Der Turm muss auf dieselbe Linie wie die Dame.',
+        falsch: [{ zug: 'g4g7', text: 'Auf g7 deckt noch niemand deine Dame. Der König schlägt sie einfach.' }],
+      },
+      {
+        anweisung: 'Jetzt ohne Hilfe: Finde das Zielfeld und droh dort Matt.',
+        fen: 'r2qr1k1/2p2p2/1p1p1nnQ/p2Pp2b/P1P1P2N/2PB4/5PP1/2KR3R w - - 5 19',
+        loesungen: ['h4f5'],
+        erklaerung: 'Das Feld g7 deckt nur der König. Der Springer auf f5 zielt darauf, und die Dame droht dort matt.',
+        hinweis: 'Die Dame zielt schon auf g7. Welche Figur kann das auch?',
+        falsch: [{ zug: 'h6g7', text: 'Das Feld stimmt. Aber noch deckt niemand deine Dame, und der König schlägt sie.' }],
       },
     ],
   },
