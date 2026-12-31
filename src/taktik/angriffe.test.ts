@@ -19,7 +19,7 @@ const blick = (fen: string, ich: Color) => Object.fromEntries(blickAufKoenig(fen
 
 describe('Matt vorbereiten (scripts/angriffe.mjs)', () => {
   it('jede Lösung ist legal, endet matt und braucht früh einen ruhigen Zug, der Matt droht', () => {
-    expect(angriffe.length).toBeGreaterThan(300)
+    expect(angriffe.length).toBeGreaterThan(700)
     for (const { r, zuege, eigene, ruhig } of loesungen) {
       expect(zuege.length, r.id).toBe(r.zuege.length)
       expect(zuege.at(-1)!.san.endsWith('#'), r.id).toBe(true)

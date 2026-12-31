@@ -18,8 +18,8 @@ const ORDNER = resolve(process.argv[2] ?? 'angriffe')
 const [KURZ, LANG] = [2, 6]
 /** Bis zu dieser Gewinnchance gilt eine Stellung als noch nicht entschieden. */
 const OFFEN = 80
-/** So gut darf der zweitbeste Zug je nach Länge höchstens sein, wo der ruhige gefragt ist. Kurze Matts übt man auch, wenn anderes gewinnt. */
-const ZWEITER = { 2: 100, 3: 97 }
+/** So gut darf der zweitbeste Zug höchstens sein, wo der ruhige gefragt ist. Ein Matt in zwei Zügen übt man auch, wenn anderes gewinnt. */
+const ZWEITER = 97
 /** Diese Mattbilder erkennt die App auch ohne den Namen aus der Datenbank fast immer richtig. */
 const MATTBILDER = ['smotheredMate', 'operaMate', 'hookMate']
 const WERT = { p: 1, n: 3, b: 3, r: 5, q: 9 }
@@ -85,7 +85,7 @@ function taugt(r) {
   const eigene = zuege.filter((_, i) => i % 2 === 1)
   const ruhig = eigene.findIndex((z) => istRuhig(z) && z.piece !== 'k' && drohung(z.after, zuege.at(-1)))
   const wirftWeg = zuege.filter((z, i) => i > 0 && i % 2 === 0 && zuege[i + 1].to === z.to && WERT[z.piece] > WERT[z.captured] || i > 0 && i % 2 === 0 && !z.captured && zuege[i + 1].to === z.to).length
-  return ruhig >= 0 && ruhig < 2 && r.zweiter[ruhig] <= (ZWEITER[eigene.length] ?? 90) && wirftWeg <= 1
+  return ruhig >= 0 && ruhig < 2 && (eigene.length === 2 || r.zweiter[ruhig] <= ZWEITER) && wirftWeg <= 1
 }
 
 /** Der Blick auf den König, wenn man selbst an der Reihe ist. */
