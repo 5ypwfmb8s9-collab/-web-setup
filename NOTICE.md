@@ -15,6 +15,8 @@
   (`src/eroeffnung/verzeichnis.json`, `src/eroeffnung/zuege.json`). Schwache Züge hat Stockfish 19 markiert.
   Aus denselben Partien stammen die eigenen Taktikaufgaben (`src/taktik/eigene.json`). `scripts/eigene_aufgaben.mjs`
   hat sie gefunden, Lösungen, Motive und Schwierigkeit sind selbst berechnet und nicht von Lichess.
+  Für die Aufgaben „Matt vorbereiten“ (`src/taktik/angriffe.json`) und die Stellungen in Lektion 21 hat
+  `scripts/angriffe.mjs` auch den Anfang der Dateien von April bis Juni 2016 durchsucht und nachgerechnet.
 - **Eröffnungsnamen** (`src/eroeffnung/buch.json`, `src/eroeffnung/verzeichnis.json`): Sammlung „chess-openings“ von Lichess,
   https://github.com/lichess-org/chess-openings. Lizenz CC0 (gemeinfrei). `scripts/eroeffnungen.mjs`
   rechnet daraus das Eröffnungsbuch der App, `scripts/eroeffnungsnamen.mjs` überträgt die Namen ins Deutsche.

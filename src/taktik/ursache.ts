@@ -280,6 +280,7 @@ export function ursachen(fehler: Move, loesung: Move[], themen: Thema[]): Ursach
 export const SIGNAL: Record<Thema, string> = {
   mix: 'Prüf vor jedem Zug alle Schachs, Schlagzüge und Drohungen.',
   matt: 'Zähl die Felder, die dem König bleiben, und prüf dann jedes Schach.',
+  angriff: 'Such ein Zielfeld am König, das nur er selbst deckt. Hol dann mit einer Drohung die Figur dazu, die dir dort noch fehlt.',
   eigen: 'Prüf nach jedem Zug des Gegners, was er damit ungedeckt oder offen gelassen hat.',
   opening: 'Hängt in der Eröffnung eine Figur oder steht der König noch in der Mitte, such nach Taktik.',
   middlegame: 'Such nach ungedeckten Figuren und einem offenen König. Dort steckt fast immer etwas.',

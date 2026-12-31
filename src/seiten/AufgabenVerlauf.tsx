@@ -16,7 +16,7 @@ import { BrettKachel, KACHELN } from './BrettKachel'
 const SEITE = 36
 
 export function AufgabenVerlauf() {
-  const { alle } = useAufgaben(true)
+  const { alle } = useAufgaben('alles')
   const aktivitaeten = useAktivitaeten()
   const heute = useHeute()
   const [anzahl, setAnzahl] = useState(SEITE)
@@ -52,7 +52,7 @@ export function AufgabenVerlauf() {
           <Ueberschrift>{g.name}</Ueberschrift>
           <ul className={KACHELN}>
             {g.eintraege.map(({ a, r }) => {
-              const name = istThema(a.thema) ? THEMEN[a.thema].name : 'Aufgabe'
+              const name = r.angriff ? THEMEN.angriff.name : istThema(a.thema) ? THEMEN[a.thema].name : 'Aufgabe'
               const ausgang = !a.richtig ? 'Nicht gelöst' : a.hilfe ? 'Mit Tipp gelöst' : 'Gelöst'
               return (
                 <BrettKachel

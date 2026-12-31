@@ -1,13 +1,15 @@
 // Aufgabendaten in der Oberfläche.
 import { nachgeladen, type Nachgeladen } from '../bausteine/nachladen'
-import { ladeAufgaben, ladeMitMatts, type Raetsel } from './aufgaben'
+import { ladeAlles, ladeAngriffe, ladeAufgaben, type Raetsel } from './aufgaben'
 
-const useGrundbestand = nachgeladen(ladeAufgaben)
-const useMitMatts = nachgeladen(ladeMitMatts)
+const useGrund = nachgeladen(ladeAufgaben)
+const useAlles = nachgeladen(ladeAlles)
+const useAngriffe = nachgeladen(ladeAngriffe)
 
-/** Die zusätzlichen Matts sind eine große Datei. Geladen werden sie erst, wenn eine Seite sie braucht. */
-export function useAufgaben(mitMatts = false): Nachgeladen<Raetsel[]> {
-  const grundbestand = useGrundbestand(!mitMatts)
-  const alles = useMitMatts(mitMatts)
-  return mitMatts ? alles : grundbestand
+export type Vorrat = 'grund' | 'alles' | 'angriff'
+
+/** Die zusätzlichen Matts sind eine große Datei. Geladen wird immer nur der Vorrat, den eine Seite braucht. */
+export function useAufgaben(vorrat: Vorrat = 'grund'): Nachgeladen<Raetsel[]> {
+  const je = { grund: useGrund(vorrat === 'grund'), alles: useAlles(vorrat === 'alles'), angriff: useAngriffe(vorrat === 'angriff') }
+  return je[vorrat]
 }

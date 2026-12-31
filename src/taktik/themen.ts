@@ -1,7 +1,7 @@
 // Themen der Aufgaben mit deutschen Namen und Erklärungen.
 
 export type Thema =
-  | 'mix' | 'matt' | 'eigen' | 'opening' | 'middlegame' | 'endgame'
+  | 'mix' | 'matt' | 'angriff' | 'eigen' | 'opening' | 'middlegame' | 'endgame'
   | 'fork' | 'pin' | 'skewer' | 'discoveredAttack' | 'discoveredCheck' | 'doubleCheck' | 'hangingPiece' | 'trappedPiece'
   | 'deflection' | 'attraction' | 'capturingDefender' | 'sacrifice' | 'quietMove' | 'intermezzo' | 'defensiveMove'
   | 'xRayAttack' | 'interference' | 'clearance' | 'zugzwang'
@@ -15,6 +15,7 @@ export type Thema =
 export const THEMEN: Record<Thema, { name: string; text: string }> = {
   mix: { name: 'Gemischte Aufgaben', text: 'Welches Motiv kommt, erkennst du selbst' },
   matt: { name: 'Matt gemischt', text: 'Alle Mattbilder und Matt in 1 bis 5' },
+  angriff: { name: 'Matt vorbereiten', text: 'Figuren heranholen, drohen, matt setzen' },
   eigen: { name: 'Von Stockfish entdeckt', text: 'Diese Aufgaben hat Stockfish in echten Partien gefunden.' },
   opening: { name: 'Eröffnung', text: 'Taktik in den ersten Zügen, wenn noch nicht alle Figuren entwickelt sind.' },
   middlegame: { name: 'Mittelspiel', text: 'Alle Figuren sind im Spiel. Hier fallen die meisten Entscheidungen.' },

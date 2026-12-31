@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess, type Square } from 'chess.js'
-import { ladeMitMatts } from './aufgaben'
+import { ladeAlles } from './aufgaben'
 import { mattAus, mattPfeile, type Matt } from './matt'
 import { nurEchteMattbilder } from './mattbild'
 import { mattRollen, mattTitel } from './mattText'
@@ -104,7 +104,7 @@ describe('Mattbilder', () => {
 })
 
 describe('Bei echten Aufgaben', async () => {
-  const enden = (await ladeMitMatts()).filter((r) => r.themen.some((t) => t.startsWith('mateIn'))).filter((_, i) => i % 40 === 0).map((r) => {
+  const enden = (await ladeAlles()).filter((r) => r.themen.some((t) => t.startsWith('mateIn'))).filter((_, i) => i % 40 === 0).map((r) => {
     const spiel = new Chess(r.fen)
     for (const u of r.zuege) spiel.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] })
     return { r, spiel, m: mattAus(spiel.fen())! }

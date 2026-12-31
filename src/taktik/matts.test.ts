@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import { spieleUci } from '../game/notation'
-import { aufgabenStellung, endetMatt, imFach, ladeMitMatts, naechsteAufgabe, type Raetsel } from './aufgaben'
+import { aufgabenStellung, endetMatt, imFach, ladeAlles, naechsteAufgabe, type Raetsel } from './aufgaben'
 import { mattAus } from './matt'
 import { nurEchteMattbilder } from './mattbild'
 import { THEMEN, istMattThema, type Thema } from './themen'
 
-const alle = await ladeMitMatts()
+const alle = await ladeAlles()
 const zusatz = alle.filter((r) => r.zusatz)
 const matts = alle.filter((r) => imFach(r, 'matt'))
 const mattbilder = (r: Raetsel) => r.themen.filter((t) => t.endsWith('Mate'))
