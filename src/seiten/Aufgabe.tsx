@@ -20,13 +20,14 @@ import { aufgabenAuftrag, type AufgabenText } from '../ki/auftrag'
 import { KiFuss } from '../ki/KiFuss'
 import { useKiText, type KiStand } from '../ki/useKiText'
 import { Tipphaptik } from '../haptik/Tipphaptik'
-import { gehe, useOrt, zurueck } from '../navigation'
+import { gehe, leiteWeiter, useOrt, zurueck } from '../navigation'
 import { useVorschau } from '../partie/vorschau'
 import { warumUnerlaubt } from '../partie/regeln'
 import { geseheneAufgaben, useAktivitaeten } from '../speicher/aktivitaeten'
 import { einstellung, useEinstellung } from '../speicher/einstellungen'
 import { useNiveau } from '../speicher/niveau'
 import { blickAufKoenig, drohung, drohungText, istRuhig, type Blickpunkt } from '../taktik/angriff'
+import { angriffszuege } from '../taktik/vorbereitung'
 import { aufgabeDesTages, endetMatt, lichessAdresse, loeserFarbe, loesungszuege, naechsteAufgabe, type Fach, type Raetsel } from '../taktik/aufgaben'
 import { ANFANG, neuesErgebnis, restZuege, stellung, weiter, werIstDran, type Ereignis, type Ergebnis, type Phase } from '../taktik/loesen'
 import { mattAus, mattPfeile } from '../taktik/matt'
@@ -39,6 +40,7 @@ import { werteAufgabe } from '../taktik/werten'
 import { bereiteVor, erklaereFehler, verwerfeVorbereitung } from '../taktik/widerlegung'
 import { spiele, spieleZug } from '../ton/ton'
 import { HeuteReihe } from './HeuteReihe'
+import { Angriffsweg } from './Angriffsweg'
 import { KoenigsBlick } from './KoenigsBlick'
 import { MattFiguren } from './MattFiguren'
 
@@ -91,7 +93,8 @@ const vorratFuer = (art?: string, thema = ''): Vorrat => (art === 't' ? (thema =
 
 /** Findet zur Adresse die Aufgabe. */
 export function AufgabeSeite() {
-  const { teile: [, art, a, b] } = useOrt()
+  const ort = useOrt()
+  const [, art, a, b] = ort.teile
   const { alle, fehler, erneut } = useAufgaben(vorratFuer(art, a))
   const aktivitaeten = useAktivitaeten()
   const [heute] = useState(() => new Date())
@@ -108,8 +111,8 @@ export function AufgabeSeite() {
       : quelle.art === 'fehler' && !id && offeneFehler(aktivitaeten).length > 0 ? `/aufgaben/fehler/${offeneFehler(aktivitaeten)[0]}`
         : '/aufgaben'
   useEffect(() => {
-    if (ziel) gehe(ziel, { ersetzen: true, art: 'gleich' })
-  }, [ziel])
+    if (ziel) leiteWeiter(ort, ziel)
+  }, [ort, ziel])
 
   if (raetsel && alle) return <Aufgabe key={`${quelle.art}:${raetsel.id}:${runde}`} r={raetsel} alle={alle} quelle={quelle} onNochmal={() => setRunde((n) => n + 1)} />
   return (
@@ -211,6 +214,8 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
   const tipp = stand.tippJetzt > 0 ? tippListe[stand.tippJetzt - 1] : undefined
 
   const loesung = useMemo(() => (fertig && stand.zuege[0] ? folgezuege(stand.zuege[0].after, stand.zuege.slice(1).map(uciVon)) : []), [fertig, stand.zuege])
+  /** Bei „Matt vorbereiten“: wozu jeder eigene Zug gut war und wo die Drohung entstand. */
+  const weg = useMemo(() => (plan && loesung.length > 0 ? angriffszuege(loesung.map((f) => f.zug)) : null), [plan, loesung])
   const warum = useMemo(() => (fertig && stand.zuege[0] ? ursachen(stand.zuege[0], stand.zuege.slice(1), r.themen) : []), [fertig, stand.zuege, r.themen])
   const gezeigterGrund = !fertig || v?.schritt === 0 ? grund : null
   const zeigeGrund = (g: Zeigbar | null) => {
@@ -313,11 +318,13 @@ export function Aufgabe({ r, alle, quelle, onNochmal }: { r: Raetsel; alle: Raet
                 {ohneSterne && <p className="text-[16px] leading-[22px]">Alle drei Sterne sind weg. Sieh dir die Lösung an, dann beginnt das Level von vorn.</p>}
                 {satz && (
                   <>
-                    {loesung.length > 1 && <LinienRaster folge={loesung} ich={farbe} spalten={Math.ceil(loesung.length / 2)} schritt={v?.schritt ?? loesung.length} onSchritt={(n) => vorschau.zeige(loesung, n)} />}
-                    <p className="text-[16px] leading-[22px] text-text" aria-live="polite">
-                      <b className="font-semibold text-text">{satz.zug} </b>
-                      {satz.grund}
-                    </p>
+                    {loesung.length > 1 && <LinienRaster folge={loesung} ich={farbe} spalten={Math.ceil(loesung.length / 2)} schritt={v?.schritt ?? loesung.length} onSchritt={(n) => vorschau.zeige(loesung, n)} drohungen={weg?.filter((z) => z.vorbereitung).map((z) => z.i)} />}
+                    {weg ? <Angriffsweg zuege={weg} texte={ki.text?.zuege} schritt={v?.schritt ?? loesung.length} onSchritt={(n) => vorschau.zeige(loesung, n)} /> : (
+                      <p className="text-[16px] leading-[22px] text-text" aria-live="polite">
+                        <b className="font-semibold text-text">{satz.zug} </b>
+                        {satz.grund}
+                      </p>
+                    )}
                   </>
                 )}
                 {matt && <MattFiguren matt={matt} bild={motiv[0].endsWith('Mate') ? THEMEN[motiv[0]].name : undefined} />}

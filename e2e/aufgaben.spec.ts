@@ -147,8 +147,15 @@ test('Matt vorbereiten: Der Tipp nennt die Drohung, und der ruhige Zug zeigt sie
 
   // Beim Nachspielen steht die Drohung am ruhigen Zug.
   await expect(page.getByRole('heading', { name: 'Gelöst' })).toBeVisible()
-  await page.getByRole('region', { name: 'Aufgabe' }).getByRole('button', { name: /^Zug 1, du:/ }).click()
-  await expect(page.getByText(`Droht ${drohungText(droht)}.`)).toBeVisible()
+  await page.getByRole('region', { name: 'Aufgabe' }).getByRole('button', { name: /^Zug 1, du:.*, hier entsteht die Mattdrohung$/ }).click()
+  const [vorbereitung, schluss, ...rest] = await page.getByRole('list', { name: 'So lief der Angriff' }).getByRole('listitem').all()
+  expect(rest).toEqual([])
+  await expect(vorbereitung).toContainText(`Droht ${drohungText(droht)}.`)
+  await expect(vorbereitung.getByLabel('Hier entsteht die Mattdrohung')).toBeVisible()
+  await expect(vorbereitung.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+  await expect(schluss).toContainText('Matt.')
+  await schluss.getByRole('button').click()
+  await expect(brett(page)).toHaveAttribute('data-fen', matt.after)
   // Der Verlauf nennt sie beim Namen.
   await oeffneVerlauf(page)
   await expect(page.getByRole('link', { name: /^Matt vorbereiten, Mit Tipp gelöst/ })).toHaveCount(1)

@@ -26,7 +26,7 @@ interface Kraft {
   ziel: Square
 }
 
-const abstand = (a: Square, b: Square) => Math.max(Math.abs(linieVon(a) - linieVon(b)), Math.abs(reiheVon(a) - reiheVon(b)))
+export const abstand = (a: Square, b: Square) => Math.max(Math.abs(linieVon(a) - linieVon(b)), Math.abs(reiheVon(a) - reiheVon(b)))
 
 /** Felder, auf die der König ziehen könnte, wenn er dürfte. Geschlagene Figuren zählen mit, die Rochade nicht. */
 function fluchtfelder(fen: string, koenig: Square, er: Color): Square[] {
@@ -58,16 +58,38 @@ function zielenAuf(fen: string, feld: Square, farbe: Color): Square[] {
 
 const kurz = (k: { feld: Square; art: PieceSymbol }) => `${NAME[k.art]} ${k.feld}`
 
+interface Zonenfeld {
+  feld: Square
+  /** Direkt neben dem König. */
+  nah: boolean
+  /** Eigene Figuren, die darauf zielen, auch hintereinander. */
+  meine: Square[]
+}
+
+export interface Koenigslage {
+  koenig: Square
+  /** Alle Felder am König, mit einer Reihe Vorsprung in deine Richtung. */
+  am: Zonenfeld[]
+  /** Die Zielfelder: Nur der König deckt sie, und du zielst schon darauf. */
+  ziele: Zonenfeld[]
+  flucht: Square[]
+}
+
+/** Die gemessenen Merkmale eines Angriffs als Felder. `ich` greift an. */
+export function koenigslage(fen: string, ich: Color): Koenigslage {
+  const spiel = new Chess(fen)
+  const er = andere(ich)
+  const koenig = spiel.findPiece({ type: 'k', color: er })[0]
+  const am = koenigszone(koenig, er).filter((f) => f !== koenig).map((feld) => ({ feld, nah: abstand(feld, koenig) === 1, meine: zielenAuf(fen, feld, ich) }))
+  const nurKoenig = (f: Square) => spiel.attackers(f, er).every((a) => a === koenig)
+  return { koenig, am, ziele: am.filter((f) => f.nah && spiel.get(f.feld)?.color !== ich && f.meine.length > 0 && nurKoenig(f.feld)), flucht: fluchtfelder(fen, koenig, er) }
+}
+
 /** Was man vor einem Angriff prüft: Wo könnte das Matt kommen, wohin kann der König, und wer hilft mit? `ich` greift an. */
 export function blickAufKoenig(fen: string, ich: Color): Blickpunkt[] {
   const spiel = new Chess(fen)
-  const er = andere(ich)
   const figuren = figurenAuf(spiel)
-  const koenig = figuren.find((f) => f.art === 'k' && f.farbe === er)!.feld
-  const am = koenigszone(koenig, er).filter((f) => f !== koenig).map((feld) => ({ feld, nah: abstand(feld, koenig) === 1, meine: zielenAuf(fen, feld, ich) }))
-  const nurKoenig = (f: Square) => spiel.attackers(f, er).every((a) => a === koenig)
-  const ziele = am.filter((f) => f.nah && spiel.get(f.feld)?.color !== ich && f.meine.length > 0 && nurKoenig(f.feld))
-  const flucht = fluchtfelder(fen, koenig, er)
+  const { koenig, am, ziele, flucht } = koenigslage(fen, ich)
   // Jede Figur zeigt auf das Feld, um das es geht: zuerst ein Zielfeld, sonst das Feld, auf das die meisten zielen.
   const wert = (f: (typeof am)[number]) => (ziele.includes(f) ? 20 : 0) + (f.nah ? 10 : 0) + f.meine.length
   const felder = [...am].sort((a, b) => wert(b) - wert(a))

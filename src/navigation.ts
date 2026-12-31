@@ -51,9 +51,10 @@ function wechselArt(alt: Ort, neu: Ort, rueckwaerts: boolean): Wechsel {
 function uebergang(neu: Ort, art: Wechsel, schonGezeigt = false): void {
   if (neu.pfad === ziel.pfad) return
   if (neu.pfad === ort.pfad) {
-    // Umgekehrt, bevor die andere Seite überhaupt zu sehen war.
-    ziel = ort
+    // Umgekehrt, bevor die andere Seite überhaupt zu sehen war. Der neue Ort sagt der Seite, dass sie wieder dran ist.
+    ziel = ort = neu
     laufend?.skipTransition()
+    for (const f of hoerer) f()
     return
   }
   ziel = neu
@@ -126,6 +127,14 @@ export function gehe(pfad: string, { ersetzen = false, art }: { ersetzen?: boole
   uebergang(neu, art ?? wechselArt(ziel, neu, false))
 }
 
+/**
+ * Eine Seite leitet von selbst weiter, zum Beispiel zur nächsten Aufgabe, sobald die Daten da sind. `von` ist der Ort,
+ * für den sie gezeichnet wurde: Ist der Nutzer inzwischen woandershin unterwegs, holt ihn das nicht zurück.
+ */
+export function leiteWeiter(von: Ort, pfad: string): void {
+  if (ziel === von) gehe(pfad, { ersetzen: true, art: 'gleich' })
+}
+
 /** Schreibt den Stand einer Seite in die Adresse, ohne sie zu wechseln. So ist er nach „Zurück“ und nach dem Neuladen noch da. */
 export function merkeStand(pfad: string): void {
   // Geht es schon woandershin, gehört die Adresse nicht mehr dieser Seite.
@@ -166,6 +175,6 @@ export function istVollbild(o: Ort): boolean {
   const [a, b, c] = o.teile
   if (a === 'partie' && b === undefined) return true
   if (a === 'analyse' || (a === 'level' && b !== undefined)) return true
-  if (a === 'aufgaben') return b === 't' || b === 'e' || b === 'plan' || b === 'tag' || b === 'id' || b === 'sturm' || b === 'fehler' || (b === 'meine' && c === 'ueben')
+  if (a === 'aufgaben') return b === 't' || b === 'e' || b === 'plan' || (b === 'aufbau' && c !== 'ende') || b === 'tag' || b === 'id' || b === 'sturm' || b === 'fehler' || (b === 'meine' && c === 'ueben')
   return a === 'lernen' && b !== undefined && b !== 'eroeffnungen' && b !== 'verzeichnis'
 }

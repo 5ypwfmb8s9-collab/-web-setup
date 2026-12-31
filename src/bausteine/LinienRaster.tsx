@@ -1,4 +1,5 @@
 import type { Color } from 'chess.js'
+import { Crosshair } from 'lucide-react'
 import { figurBild } from '../brett/figuren'
 import type { Folgezug } from '../coach/folge'
 import { sanTeile, zugInWorten } from '../game/notation'
@@ -23,13 +24,15 @@ export function Randzug({ san, farbe }: { san: string; farbe: Color }) {
 }
 
 /** Die nächsten Züge als Tabelle: oben du, unten der Gegner, von links nach rechts. Jeder Zug lässt sich antippen. */
-export function LinienRaster({ folge, ich, schritt, onSchritt, spalten = 5 }: {
+export function LinienRaster({ folge, ich, schritt, onSchritt, spalten = 5, drohungen = [] }: {
   folge: Folgezug[]
   ich: Color
   /** Zuletzt gezeigter Zug, 1 = erster Zug der Folge, 0 = noch keiner. */
   schritt: number
   onSchritt: (schritt: number) => void
   spalten?: number
+  /** An diesen Stellen der Folge entsteht eine Mattdrohung. */
+  drohungen?: number[]
 }) {
   if (folge.length === 0) return null
   const reihen = [folge[0].farbe, folge[0].farbe === 'w' ? 'b' : 'w'] as Color[]
@@ -43,16 +46,18 @@ export function LinienRaster({ folge, ich, schritt, onSchritt, spalten = 5 }: {
           if (!f) return <span key={farbe + s} className="min-h-10 bg-karte/35" />
           const aktiv = schritt === i + 1
           const gezeigt = schritt > i + 1
+          const droht = drohungen.includes(i)
           return (
             <button
               key={farbe + s}
               type="button"
               onClick={() => onSchritt(i + 1)}
               aria-pressed={aktiv}
-              aria-label={`Zug ${s + 1}, ${farbe === ich ? 'du' : 'Gegner'}: ${zugInWorten(f.zug)}`}
-              className={`flex min-h-10 min-w-0 items-center justify-center text-[15px] font-medium transition-colors ${aktiv ? 'bg-weg text-tinte' : gezeigt ? 'bg-karte-hoch' : 'bg-karte hover:bg-karte-hoch'}`}
+              aria-label={`Zug ${s + 1}, ${farbe === ich ? 'du' : 'Gegner'}: ${zugInWorten(f.zug)}${droht ? ', hier entsteht die Mattdrohung' : ''}`}
+              className={`relative flex min-h-10 min-w-0 items-center justify-center text-[15px] font-medium transition-colors ${aktiv ? 'bg-weg text-tinte' : gezeigt ? 'bg-karte-hoch' : 'bg-karte hover:bg-karte-hoch'}`}
             >
               <ZugBild san={f.san} farbe={f.farbe} bild="size-[21px]" />
+              {droht && <Crosshair aria-hidden="true" className={`absolute top-1 right-1 size-3 ${aktiv ? '' : 'text-weg'}`} strokeWidth={2.6} />}
               <Tipphaptik />
             </button>
           )

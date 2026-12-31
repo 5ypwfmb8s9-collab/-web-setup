@@ -15,7 +15,7 @@ import { spieleUci, zugInWorten } from '../game/notation'
 import { planAuftrag } from '../ki/auftrag'
 import { useKiText } from '../ki/useKiText'
 import { Tipphaptik } from '../haptik/Tipphaptik'
-import { gehe, useOrt, zurueck } from '../navigation'
+import { gehe, leiteWeiter, useOrt, zurueck } from '../navigation'
 import { ideenAus } from '../partie/ideen'
 import { Antworten } from '../partie/LernFrage'
 import { PlanTafel } from '../partie/PlanTafel'
@@ -38,7 +38,8 @@ type Wahl = PlanArt | 'mix'
 
 /** Findet zur Adresse die Stellung: /aufgaben/plan/<Art oder mix>/<Kennung>. */
 export function StrategieSeite() {
-  const { teile: [, , a, id] } = useOrt()
+  const ort = useOrt()
+  const [, , a, id] = ort.teile
   const { alle, fehler, erneut } = usePlanaufgaben()
   const aktivitaeten = useAktivitaeten()
   const [runde, setRunde] = useState(0)
@@ -47,8 +48,8 @@ export function StrategieSeite() {
   const frage = useMemo(() => aufgabe && planfrageZu(aufgabe), [aufgabe])
   const naechste = !alle || frage ? null : naechstePlanaufgabe(alle, wahl, aktivitaeten, aufgabe?.id)?.id
   useEffect(() => {
-    if (naechste) gehe(`/aufgaben/plan/${wahl}/${naechste}`, { ersetzen: true, art: 'gleich' })
-  }, [naechste, wahl])
+    if (naechste) leiteWeiter(ort, `/aufgaben/plan/${wahl}/${naechste}`)
+  }, [naechste, ort, wahl])
 
   if (aufgabe && frage && alle) return <Training key={`${aufgabe.id}:${runde}`} a={aufgabe} frage={frage} alle={alle} wahl={wahl} onNochmal={() => setRunde((n) => n + 1)} />
   return (
