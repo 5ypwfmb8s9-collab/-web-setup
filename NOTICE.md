@@ -22,10 +22,12 @@
 - **Eröffnungsnamen** (`src/eroeffnung/buch.json`, `src/eroeffnung/verzeichnis.json`): Sammlung „chess-openings“ von Lichess,
   https://github.com/lichess-org/chess-openings. Lizenz CC0 (gemeinfrei). `scripts/eroeffnungen.mjs`
   rechnet daraus das Eröffnungsbuch der App, `scripts/eroeffnungsnamen.mjs` überträgt die Namen ins Deutsche.
-- **Schachfiguren** (`public/pieces/`) und App-Symbol (`public/icon.svg`, `public/favicon.svg`, `public/icons/`):
-  Satz „papercut“ von Nikolay Anzarov, https://nikoichu.itch.io/
-  Lizenz: Creative Commons Attribution 4.0 (CC BY 4.0). Übernommen aus https://github.com/lichess-org/lila,
-  umbenannt und vereinfacht. Was geändert wurde, steht in `public/pieces/QUELLE.txt`.
+- **Schachfiguren** (`public/pieces/`): eigene Zeichnung im klassischen Turnierstil, erzeugt mit `scripts/figuren.mjs`.
+  Sie stehen wie die App unter GPLv3.
+- **App-Symbol** (`public/icon.svg`, `public/favicon.svg`, `public/icons/`): Bauer aus dem Satz „papercut“ von Nikolay
+  Anzarov, https://nikoichu.itch.io/, Lizenz Creative Commons Attribution 4.0 (CC BY 4.0),
+  https://creativecommons.org/licenses/by/4.0/deed.de. Übernommen aus https://github.com/lichess-org/lila. Geändert: Der
+  weiche Schatten im SVG-Filter ist durch eine einfache Fläche ersetzt und der Rand ist etwas kräftiger.
 - **Schriften** Jost (Copyright 2020 The Jost Project Authors) und Familjen Grotesk (The Familjen Grotesk
   Project Authors): SIL Open Font License 1.1. Der Lizenztext liegt in `public/schriften-lizenz.txt`.
 - **chess.js** (Schachregeln): BSD-2-Clause.

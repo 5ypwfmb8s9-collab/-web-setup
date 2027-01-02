@@ -7,7 +7,7 @@ import { Raster, Rasterfeld, Ueberschrift } from '../bausteine/Liste'
 import { BrettSeite, Kopf, Werkzeug, Werkzeugleiste } from '../bausteine/Rahmen'
 import { Sterne } from '../bausteine/Sterne'
 import { Brett, type Pfeil } from '../brett/Brett'
-import { figurBild } from '../brett/figuren'
+import { figurBild, freistehend } from '../brett/figuren'
 import { useStift } from '../brett/stift'
 import { Stiftleiste } from '../brett/Stiftleiste'
 import { erklaereFolgezug, folgezuege } from '../coach/folge'
@@ -399,7 +399,7 @@ function mattText(n: number): string {
 
 function Lage({ phase, fehler, weiter: teilweise, farbe, auftrag }: { phase: Phase; fehler: boolean; weiter: boolean; farbe: 'w' | 'b'; auftrag: string | null }) {
   const seite = farbe === 'w' ? 'Weiß' : 'Schwarz'
-  let bild: ReactNode = <img src={figurBild(farbe, 'k')} alt="" className="-my-1 -ml-1 size-14 shrink-0" />
+  let bild: ReactNode = <img src={figurBild(farbe, 'k')} alt="" className={`-my-1 -ml-1 size-14 shrink-0 ${freistehend(farbe)}`} />
   let titel = 'Du bist am Zug'
   let text = auftrag ?? `Finde den besten Zug für ${seite}.`
   if (phase === 'zeigen') {

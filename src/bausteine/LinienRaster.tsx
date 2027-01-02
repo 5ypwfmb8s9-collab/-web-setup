@@ -1,6 +1,6 @@
 import type { Color } from 'chess.js'
 import { Crosshair } from 'lucide-react'
-import { figurBild } from '../brett/figuren'
+import { figurBild, freistehend } from '../brett/figuren'
 import type { Folgezug } from '../coach/folge'
 import { sanTeile, zugInWorten } from '../game/notation'
 import { Tipphaptik } from '../haptik/Tipphaptik'
@@ -11,7 +11,7 @@ export function ZugBild({ san, farbe, className, bild = 'size-[23px]' }: { san: 
   const rochade = san.startsWith('O')
   return (
     <span className={`inline-flex items-center gap-[1px] whitespace-nowrap tabular-nums ${className ?? ''}`}>
-      {!rochade && <img src={figurBild(farbe, figur)} alt="" className={`${bild} shrink-0`} />}
+      {!rochade && <img src={figurBild(farbe, figur)} alt="" className={`${bild} shrink-0 ${freistehend(farbe)}`} />}
       <span>{rest}</span>
     </span>
   )

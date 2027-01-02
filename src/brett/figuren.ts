@@ -5,6 +5,9 @@ export function figurBild(farbe: Color, art: PieceSymbol): string {
   return `${import.meta.env.BASE_URL}pieces/${farbe}${art}.svg`
 }
 
+/** Klasse für Figuren ohne Feld dahinter. Schwarze gingen auf dem dunklen Grund der App sonst unter. */
+export const freistehend = (farbe: Color): string => (farbe === 'b' ? 'figur-frei' : '')
+
 /** Lädt alle Figuren vor, damit das erste Brett sofort vollständig ist. */
 export function figurenVorladen(): void {
   for (const farbe of ['w', 'b'] as const) {

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { ArrowDown, ArrowUp, Star } from 'lucide-react'
 import { Blatt, Knopf } from '../bausteine/Bedienung'
 import { Sterne } from '../bausteine/Sterne'
-import { figurBild } from '../brett/figuren'
+import { figurBild, freistehend } from '../brett/figuren'
 import { Tipphaptik } from '../haptik/Tipphaptik'
 import { gemerkt } from '../level/karte'
 import { platzVon, REIHEN, SPALTEN } from '../level/pfad'
@@ -124,7 +124,7 @@ function Levelfeld({ plan, stand, aktuell, figur, onWahl }: { plan: LevelPlan; s
       >
         {hier || waechter ? <span className="absolute top-1 left-1.5 text-[15px] leading-[18px] font-bold tabular-nums">{nr}</span>
           : <span className="font-titel text-[27px] leading-8 font-semibold tabular-nums">{nr}</span>}
-        {waechter && <img src={figurBild('b', WELTEN[welt].waechter)} alt="" className="absolute right-[3%] bottom-[2%] size-[80%]" />}
+        {waechter && <img src={figurBild('b', WELTEN[welt].waechter)} alt="" className={`absolute right-[3%] bottom-[2%] size-[80%] ${erreicht ? '' : freistehend('b')}`} />}
         {hier && <img ref={figur} src={figurBild('w', WELTEN[welt].figur)} alt="" className="absolute right-[3%] bottom-[2%] z-1 size-[82%]" />}
         {sterne > 0 && !hier && <Sterne n={sterne} stumm className="size-[17px]" />}
         {sterne > 0 && hier && <span className="absolute top-1 right-1.5 z-2"><Sterne n={sterne} stumm className="size-3" /></span>}

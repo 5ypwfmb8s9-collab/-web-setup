@@ -55,7 +55,7 @@ const QUELLEN: { name: string; wofuer: string; lizenz: string; adresse: string }
   { name: 'Töne der Figuren', wofuer: 'Echte Figuren und Go-Steine auf einem Brett, aufgenommen von zachrau, Hongsungbock und IENBA.', lizenz: 'CC0, gemeinfrei', adresse: 'https://freesound.org/s/556387/' },
   { name: 'Töne der Signale', wofuer: 'Echte Klangstäbe, Marimba, Flügel und Harfe, aufgenommen von Versilian Studios.', lizenz: 'CC0, gemeinfrei', adresse: 'https://github.com/sgossner/VCSL' },
   { name: 'Eröffnungsnamen', wofuer: 'Gesammelt von Lichess, für die App ins Deutsche übertragen.', lizenz: 'CC0, gemeinfrei', adresse: 'https://github.com/lichess-org/chess-openings' },
-  { name: 'Schachfiguren „papercut“ von Nikolay Anzarov', wofuer: 'Leicht vereinfacht, auch im App-Symbol.', lizenz: 'CC BY 4.0', adresse: 'https://nikoichu.itch.io/' },
+  { name: '„papercut“ von Nikolay Anzarov', wofuer: 'Der Bauer im App-Symbol, leicht vereinfacht.', lizenz: 'CC BY 4.0', adresse: 'https://nikoichu.itch.io/' },
   { name: 'Jost und Familjen Grotesk', wofuer: 'Die beiden Schriften der App.', lizenz: 'SIL OFL 1.1', adresse: 'https://fontsource.org/fonts/jost' },
   { name: 'chess.js', wofuer: 'Prüft alle Schachregeln.', lizenz: 'BSD 2-Clause', adresse: 'https://github.com/jhlywa/chess.js' },
   { name: 'Anthropic SDK', wofuer: 'Verbindung zu Claude.', lizenz: 'Apache 2.0', adresse: 'https://github.com/anthropics/anthropic-sdk-typescript' },

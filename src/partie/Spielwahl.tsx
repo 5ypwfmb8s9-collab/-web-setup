@@ -24,7 +24,7 @@ export function Staerke({ stufe, gegner, onChange }: { stufe: number; gegner: Co
         {STUFEN.map((s, i) => (
           <Feld key={s.nummer} an={stufe === s.nummer} hell={i % 2 === 1} name={`Stufe ${s.nummer}, ${s.name}`} onClick={() => onChange(s.nummer)} className="aspect-square">
             {stufe === s.nummer
-              ? <><img src={figurBild(gegner, 'k')} alt="" className="size-full" /><span className="absolute top-0.5 left-1 text-[13px] leading-4 font-semibold tabular-nums">{s.nummer}</span></>
+              ? <><img src={figurBild(gegner, 'k')} alt="" className="absolute right-0 bottom-0 size-[84%]" /><span className="absolute top-0.5 left-1 text-[13px] leading-4 font-semibold tabular-nums">{s.nummer}</span></>
               : <span className="font-titel text-[21px] font-medium tabular-nums">{s.nummer}</span>}
           </Feld>
         ))}

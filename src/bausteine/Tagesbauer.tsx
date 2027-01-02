@@ -34,7 +34,7 @@ export function Tagesbauer({ uebungen }: { uebungen: number }) {
           <span key={i} className={`relative aspect-square ${i % 2 === 0 ? 'bg-dunkel' : 'bg-hell'}`}>
             <span className={`absolute inset-0 bg-[rgb(158_128_255/0.55)] transition-opacity duration-500 ${i >= 1 && i < steht - 1 ? '' : 'opacity-0'}`} />
             <span className={`absolute top-0.5 left-1 text-[11px] leading-[14px] font-bold ${i % 2 === 0 ? 'text-tinte' : 'text-[#4f5f92]'}`}>{i + 1}</span>
-            {i === 7 && !dame && <img src={figurBild('w', 'q')} alt="" className="relative size-full opacity-30" />}
+            {i === 7 && !dame && <img src={figurBild('w', 'q')} alt="" className="absolute right-0 bottom-0 size-[84%] opacity-30" />}
           </span>
         ))}
         <span className="absolute inset-y-0 left-0 w-1/8 transition-transform duration-600 ease-[cubic-bezier(0.3,0.1,0.25,1)] motion-reduce:transition-none" style={{ transform: `translateX(${(steht - 1) * 100}%)` }}>

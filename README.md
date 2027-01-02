@@ -145,6 +145,7 @@ https://github.com/lichess-org/chess-openings. Wie sie aufgerufen werden, steht 
 | `scripts/motive.mjs` | erkennt das Motiv einer Aufgabe und schätzt ihre Schwierigkeit, gemessen an den Aufgaben von Lichess |
 | `scripts/level.mjs` | wählt für jedes Level die passenden Taktikaufgaben aus (`src/level/level.json`) |
 | `scripts/verzeichnis.mjs` | alle Eröffnungen und die üblichen Züge, gezählt in echten Partien, mit Stockfish geprüft |
+| `scripts/figuren.mjs` | zeichnet die zwölf Schachfiguren (`public/pieces`) |
 | `scripts/eroeffnungen.mjs` | Eröffnungsbuch für den Coach (`src/eroeffnung/buch.json`) |
 | `scripts/kurse_pruefen.mjs` | prüft jeden Zug der Eröffnungskurse mit Stockfish |
 | `scripts/elo.mjs` | eicht die Elo-Einschätzung an bewerteten Partien von Lichess und zeigt, wie genau sie ist |

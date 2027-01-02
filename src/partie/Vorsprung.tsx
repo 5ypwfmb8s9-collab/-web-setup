@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { Color } from 'chess.js'
-import { figurBild } from '../brett/figuren'
+import { figurBild, freistehend } from '../brett/figuren'
 import { vorsprung } from '../coach/material'
 import { anzahl, liste } from '../coach/sprache'
 
@@ -19,7 +19,7 @@ export function Vorsprung({ fen, ich, gegner = 'Stockfish' }: { fen: string; ich
   return (
     <span role="img" aria-label={`${vorn ? 'Du hast' : `${gegner} hat`} ${was} mehr`} className="flex shrink-0 items-center">
       {figuren.slice(0, 7).map((f, i) => (
-        <img key={i} src={figurBild(gewonnen, f)} alt="" className="-mr-[7px] size-[23px] max-[399px]:hidden" />
+        <img key={i} src={figurBild(gewonnen, f)} alt="" className={`-mr-[7px] size-[23px] max-[399px]:hidden ${freistehend(gewonnen)}`} />
       ))}
       <span className={`ml-[9px] max-[399px]:ml-0 text-[15px] font-medium tabular-nums ${vorn ? 'text-gut' : 'text-schlecht'}`}>{vorn ? '+' : '−'}{wert}</span>
     </span>
