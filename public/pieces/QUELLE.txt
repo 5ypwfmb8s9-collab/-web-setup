@@ -1,5 +1,0 @@
-Schachfiguren (SVG): Satz „papercut“ von Nikolay Anzarov, https://nikoichu.itch.io/
-Lizenz: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/deed.de
-Übernommen aus https://github.com/lichess-org/lila (public/piece/papercut, siehe COPYING.md dort).
-Geändert: Dateien umbenannt (wk.svg = weißer König usw.), der weiche Schatten im SVG-Filter ist durch
-eine einfache Fläche ersetzt, damit die Figuren überall scharf bleiben, und der Rand ist etwas kräftiger.

@@ -105,9 +105,8 @@ async function doppelt(page: Page, von: string, nach: string, finger: boolean): 
   }
   const cdp = await page.context().newCDPSession(page)
   const sende = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
-  await sende('touchStart', [a])
-  await sende('touchEnd', [])
-  await sende('touchStart', [a])
+  // Ein Finger wartet nicht auf die Seite. Mit einer Antwort nach jeder Berührung dauerte es auf einem ausgelasteten Rechner zu lange für ein Doppeltippen.
+  await Promise.all([sende('touchStart', [a]), sende('touchEnd', []), sende('touchStart', [a])])
   if (von !== nach) for (const p of weg) await sende('touchMove', [p])
   await sende('touchEnd', [])
 }
