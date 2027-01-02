@@ -335,30 +335,45 @@ test('Dein Plan: Ziel, beste Züge und Vorschau auf dem Brett', async ({ page })
 })
 
 test('Dein Plan bleibt stehen, sobald er da ist, und Stockfish hört bald auf zu rechnen', async ({ page }) => {
-  // Zählt mit, was die App an Stockfish schickt und wann er fertig ist.
+  // Zählt die Suchen, auf deren Antwort die App noch wartet. Oft beginnt die nächste schon, während die App den letzten
+  // „bestmove“ liest. Deshalb wird gezählt und nicht nur gemerkt, ob Stockfish gerade rechnet.
   await page.addInitScript(() => {
-    const offen = new Set<Worker>()
-    Object.assign(window, { rechnende: offen })
+    const suchen = { offen: 0 }
+    Object.assign(window, { suchen })
+    const bekannt = new WeakSet<Worker>()
     const sende = Worker.prototype.postMessage
     Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
-      if (String(a[0]).startsWith('go ')) {
-        offen.add(this)
-        this.addEventListener('message', (e) => { if (String(e.data).startsWith('bestmove')) offen.delete(this) })
-      }
+      if (!bekannt.has(this)) this.addEventListener('message', (e) => { if (String(e.data).startsWith('bestmove')) suchen.offen-- })
+      bekannt.add(this)
+      if (String(a[0]).startsWith('go ')) suchen.offen++
       return Reflect.apply(sende, this, a) as void
     }
   })
   await setzeFort(page, 'e2e4 e7e5', { einstellungen: { engine: { gruendlichkeit: 'normal' } } })
   await planOeffnen(page)
-  const plan = () => coach(page).getByRole('region', { name: /^(Dein Ziel|Beste Züge)$/ }).allInnerTexts()
+  // Die Texte und die Züge der Folge getrennt: Nennt Stockfish zu wenige Züge, kommen die fehlenden gleich darauf dazu.
+  const plan = () => coach(page).getByRole('region', { name: /^(Dein Ziel|Beste Züge)$/ }).evaluateAll((teile) => {
+    const folge = '[aria-label="Die nächsten Züge"]'
+    const ohneFolge = (teil: Element) => {
+      const kopie = teil.cloneNode(true) as Element
+      kopie.querySelector(folge)?.remove()
+      return kopie.textContent
+    }
+    return { texte: teile.map(ohneFolge), zuege: teile.flatMap((t) => [...t.querySelectorAll(`${folge} button`)].map((z) => z.getAttribute('aria-label'))) }
+  })
   const zuerst = await plan()
-  expect(zuerst).toHaveLength(2)
+  expect(zuerst.texte).toHaveLength(2)
+  expect(zuerst.zuege.length).toBeGreaterThan(0)
 
-  const rechnet = () => page.evaluate(() => (window as unknown as { rechnende: Set<Worker> }).rechnende.size)
+  const rechnet = () => page.evaluate(() => (window as unknown as { suchen: { offen: number } }).suchen.offen)
   await expect.poll(rechnet, { timeout: 8000 }).toBe(0)
   await page.waitForTimeout(1500)
   expect(await rechnet()).toBe(0)
-  expect(await plan()).toEqual(zuerst)
+  const danach = await plan()
+  expect(danach.texte).toEqual(zuerst.texte)
+  // Jeder Zug steht mit Nummer und Seite da. Was schon zu sehen war, steht also noch an derselben Stelle.
+  expect(danach.zuege).toEqual(expect.arrayContaining(zuerst.zuege))
+  expect(danach.zuege).toHaveLength(10)
 })
 
 test('Tipp in drei Stufen, jede verrät mehr', async ({ page }) => {
